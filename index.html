@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spile Auto — Open-World 3D</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <!-- Top Left: Biome & Time -->
+    <div id="top-left" class="panel">
+      <div class="row">
+        <span class="badge" id="biome-badge">Stadt</span>
+        <span class="surface-tag" id="surface-tag">Asphalt</span>
+      </div>
+      <div class="row sub-row">
+        <span id="time-display">12:00</span>
+        <span id="mode-display">Im Fahrzeug</span>
+      </div>
+    </div>
+
+    <!-- Top Right: Minimap -->
+    <div id="minimap-wrap" class="panel">
+      <canvas id="minimap" width="180" height="180"></canvas>
+      <div class="minimap-legend">
+        <span><i style="background:#5a6577"></i>Stadt</span>
+        <span><i style="background:#d9b36c"></i>Wüste</span>
+        <span><i style="background:#3e7a43"></i>Wald</span>
+        <span><i style="background:#5c432b"></i>Matsch</span>
+        <span><i style="background:#8899aa"></i>Flughafen</span>
+      </div>
+    </div>
+
+    <!-- Center Bottom: Interaction Prompt -->
+    <div id="prompt" class="hidden">
+      <kbd>E</kbd> <span id="prompt-text">Einsteigen</span>
+    </div>
+
+    <!-- Bottom Left: Controls Help -->
+    <div id="controls-panel" class="panel">
+      <div class="controls-title">Steuerung <button id="toggle-help" title="Ein-/Ausblenden">?</button></div>
+      <div id="controls-body">
+        <div><kbd>W A S D</kbd> / <kbd>Pfeile</kbd> Fahren / Laufen</div>
+        <div><kbd>Maus</kbd> Umsehen &amp; <kbd>Mausrad</kbd> Zoom</div>
+        <div><kbd>Leertaste</kbd> Handbremse / Springen</div>
+        <div><kbd>Shift</kbd> Sprinten (zu Fuß) / Boost</div>
+        <div><kbd>E</kbd> Ein- / Aussteigen</div>
+        <div><kbd>L</kbd> Scheinwerfer an/aus</div>
+        <div><kbd>T</kbd> Tageszeit vorspulen</div>
+        <div><kbd>C</kbd> Kamera wechseln &middot; <kbd>Esc</kbd> Maus lösen</div>
+        <div><kbd>R</kbd> Fahrzeug aufrichten</div>
+      </div>
+    </div>
+
+    <!-- Bottom Right: Speedometer & Vehicle Info -->
+    <div id="speed-panel" class="panel">
+      <div id="vehicle-name">Sportwagen</div>
+      <div class="speed-row">
+        <span id="speed-value">0</span>
+        <span class="speed-unit">km/h</span>
+      </div>
+      <div class="speed-bar-bg">
+        <div id="speed-bar"></div>
+      </div>
+      <div class="status-icons">
+        <span id="lights-indicator" class="icon-pill">Scheinwerfer: AUS</span>
+        <span id="mud-indicator" class="icon-pill hidden">MATSCH!</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Welcome Overlay -->
+  <div id="start-overlay">
+    <div class="start-card">
+      <h1>SPILE AUTO</h1>
+      <p>Erkunde eine offene 3D-Welt mit <strong>Stadt</strong>, <strong>Wüste</strong>, <strong>Wald &amp; Matsch</strong>, <strong>Flughafen</strong> und <strong>Autobahn</strong>.</p>
+      <ul>
+        <li>Steige jederzeit mit <kbd>E</kbd> aus und wechsle zwischen Sportwagen, Offroader, Buggy &amp; Stadtauto.</li>
+        <li>Jeder Untergrund fährt sich anders: Asphalt ist schnell, Sand driftet, Matsch bremst (Offroader meistert ihn!).</li>
+        <li>Erlebe KI-Verkehr, startende Flugzeuge und Tag/Nacht-Wechsel mit Scheinwerfern.</li>
+      </ul>
+      <button id="start-btn">Losfahren</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
