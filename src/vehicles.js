@@ -157,11 +157,27 @@ export class Vehicle {
     this.headlightMeshes = [];
     this.brakeLightMeshes = [];
     this.spotLights = [];
+    this.upgradeStats = {
+      speedMult: 1,
+      accelMult: 1,
+      boostBonus: 0,
+      handlingMult: 1,
+      mudBonus: 0,
+      sandBonus: 0,
+    };
 
     this._buildMesh();
     this.group.position.copy(this.pos);
     this.group.rotation.y = this.yaw;
     scene.add(this.group);
+  }
+
+  setUpgradeStats(stats) {
+    this.upgradeStats = { ...this.upgradeStats, ...stats };
+  }
+
+  setBodyColor(hex) {
+    if (this.bodyMat) this.bodyMat.color.setHex(hex);
   }
 
   _buildMesh() {
@@ -171,6 +187,7 @@ export class Vehicle {
       roughness: 0.35,
       metalness: 0.35,
     });
+    this.bodyMat = bodyMat;
     const darkMat = new THREE.MeshStandardMaterial({
       color: p.accent,
       roughness: 0.7,
@@ -328,17 +345,20 @@ export class Vehicle {
     const p = this.preset;
     const surf = getSurfaceInfo(this.pos.x, this.pos.z);
 
-    // Effective surface modifiers based on vehicle capabilities
+    // Effective surface modifiers based on vehicle capabilities + upgrades
+    const u = this.upgradeStats;
+    const effMudRes = Math.min(0.98, p.mudResistance + u.mudBonus);
+    const effSandBonus = p.sandBonus + u.sandBonus;
     let maxSpeedMult = surf.maxSpeedMult;
     let drag = surf.drag;
-    let lateralGrip = surf.lateralGrip;
+    let lateralGrip = surf.lateralGrip * (1 + (u.handlingMult - 1) * 0.5);
 
     if (surf.isMud) {
-      maxSpeedMult = THREE.MathUtils.lerp(surf.maxSpeedMult, 0.92, p.mudResistance);
-      drag = THREE.MathUtils.lerp(surf.drag, 0.14, p.mudResistance);
-      lateralGrip = THREE.MathUtils.lerp(surf.lateralGrip, 0.82, p.mudResistance);
+      maxSpeedMult = THREE.MathUtils.lerp(surf.maxSpeedMult, 0.96, effMudRes);
+      drag = THREE.MathUtils.lerp(surf.drag, 0.1, effMudRes);
+      lateralGrip = THREE.MathUtils.lerp(surf.lateralGrip, 0.85, effMudRes);
     } else if (surf.isSand) {
-      maxSpeedMult = Math.min(1.05, surf.maxSpeedMult + p.sandBonus);
+      maxSpeedMult = Math.min(1.12, surf.maxSpeedMult + effSandBonus);
     }
 
     const forward = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
@@ -361,21 +381,23 @@ export class Vehicle {
       boost = input.boost;
     }
 
-    const topSpeed = p.maxSpeed * maxSpeedMult * (boost ? 1.2 : 1.0);
-    const accelRate = p.accel * surf.grip * (boost ? 1.35 : 1.0);
+    const boostSpeedMult = boost ? 1.2 + u.boostBonus : 1.0;
+    const topSpeed = p.maxSpeed * u.speedMult * maxSpeedMult * boostSpeedMult;
+    const accelRate = p.accel * u.accelMult * surf.grip * (boost ? 1.35 + u.boostBonus : 1.0);
+    const brakeRate = p.brake * u.handlingMult;
 
     this.isBraking = false;
 
     if (throttle > 0) {
       if (forwardSpeed < -1) {
-        forwardSpeed += p.brake * dt;
+        forwardSpeed += brakeRate * dt;
         this.isBraking = true;
       } else {
         forwardSpeed += accelRate * dt;
       }
     } else if (throttle < 0) {
       if (forwardSpeed > 1) {
-        forwardSpeed -= p.brake * dt;
+        forwardSpeed -= brakeRate * dt;
         this.isBraking = true;
       } else {
         forwardSpeed -= accelRate * 0.55 * dt;
@@ -412,8 +434,8 @@ export class Vehicle {
 
     const speedFactor = Math.min(1, Math.abs(forwardSpeed) / 7);
     const dirSign = forwardSpeed >= -0.1 ? 1 : -1;
-    const highSpeedDamp = 1 / (1 + Math.abs(forwardSpeed) * 0.015);
-    this.yaw += steerInput * p.turnSpeed * speedFactor * highSpeedDamp * dirSign * dt;
+    const highSpeedDamp = 1 / (1 + Math.abs(forwardSpeed) * 0.014);
+    this.yaw += steerInput * p.turnSpeed * u.handlingMult * speedFactor * highSpeedDamp * dirSign * dt;
 
     // Recompute basis after yaw update
     forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));

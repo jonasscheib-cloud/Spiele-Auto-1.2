@@ -5,6 +5,8 @@ import { Vehicle, VEHICLE_PRESETS, ParticleSystem } from './vehicles.js';
 import { PlayerCharacter } from './player.js';
 import { TrafficAndPlanes } from './trafficAndPlanes.js';
 import { Minimap } from './minimap.js';
+import { GarageSystem, GARAGES } from './garageAndUpgrades.js';
+import { RaceSystem, RACES } from './races.js';
 
 // Renderer & Scene
 const canvas = document.getElementById('game-canvas');
@@ -59,6 +61,8 @@ const particles = new ParticleSystem(scene, 160);
 const vehicles = VEHICLE_PRESETS.map((p) => new Vehicle(scene, p));
 const player = new PlayerCharacter(scene);
 const trafficAndPlanes = new TrafficAndPlanes(scene);
+const garageSystem = new GarageSystem(scene, vehicles);
+const raceSystem = new RaceSystem(scene, garageSystem);
 const minimap = new Minimap(document.getElementById('minimap'), world.buildingPositions);
 
 // Game state
@@ -91,6 +95,7 @@ const elBiome = document.getElementById('biome-badge');
 const elSurface = document.getElementById('surface-tag');
 const elTime = document.getElementById('time-display');
 const elMode = document.getElementById('mode-display');
+const elMoney = document.getElementById('money-display');
 const elPrompt = document.getElementById('prompt');
 const elPromptText = document.getElementById('prompt-text');
 const elVehicleName = document.getElementById('vehicle-name');
@@ -214,8 +219,35 @@ window.addEventListener('keydown', (e) => {
     case 'Space': input.handbrake = true; break;
     case 'ShiftLeft': case 'ShiftRight': input.boost = true; break;
     case 'KeyE':
+      if (!e.repeat && started) {
+        if (garageSystem.isOpen) {
+          garageSystem.close();
+          break;
+        }
+        if (activeVehicle) {
+          const nearGarage = garageSystem.findNearbyGarage(activeVehicle.pos);
+          if (nearGarage && raceSystem.state === 'idle') {
+            garageSystem.open(nearGarage, activeVehicle);
+            break;
+          }
+          const nearRace = raceSystem.findNearbyRaceStart(activeVehicle.pos);
+          if (nearRace) {
+            raceSystem.startRace(nearRace, activeVehicle);
+            break;
+          }
+        }
+        if (raceSystem.state === 'idle') toggleEnterExit();
+      }
+      break;
     case 'KeyF':
-      if (!e.repeat && started) toggleEnterExit();
+      if (!e.repeat && started && !garageSystem.isOpen && raceSystem.state === 'idle') {
+        toggleEnterExit();
+      }
+      break;
+    case 'KeyX':
+      if (!e.repeat && raceSystem.state !== 'idle') {
+        raceSystem.cancelRace();
+      }
       break;
     case 'KeyL':
       if (!e.repeat && activeVehicle) {
@@ -363,9 +395,10 @@ function animate(now) {
   const nowSec = now * 0.001;
 
   // Update all vehicles
+  const controlsPaused = !started || garageSystem.isOpen || raceSystem.isFrozenForCountdown();
   let currentSurf = null;
   for (const v of vehicles) {
-    const isCtrl = started && v === activeVehicle;
+    const isCtrl = !controlsPaused && v === activeVehicle;
     const surf = v.update(dt, isCtrl ? input : null, isCtrl, particles, vehicles);
     if (v === activeVehicle) currentSurf = surf;
   }
@@ -373,7 +406,12 @@ function animate(now) {
   // Update player if on foot
   let playerSpeed = 0;
   if (!activeVehicle) {
-    const res = player.update(dt, started ? input : { forward: false, backward: false, left: false, right: false, handbrake: false, boost: false }, camYaw, vehicles);
+    const res = player.update(
+      dt,
+      !controlsPaused ? input : { forward: false, backward: false, left: false, right: false, handbrake: false, boost: false },
+      camYaw,
+      vehicles
+    );
     if (res) {
       currentSurf = res.surf;
       playerSpeed = res.speed;
@@ -385,10 +423,12 @@ function animate(now) {
 
   if (!currentSurf) currentSurf = getSurfaceInfo(focusPos.x, focusPos.z);
 
-  // Day/Night, World animations, AI traffic, Planes, Particles
+  // Day/Night, World animations, AI traffic, Planes, Garages, Races, Particles
   const nightFactor = updateDayNight(dt, focusPos);
   world.update(dt, nightFactor);
   trafficAndPlanes.update(dt, nightFactor, focusPos);
+  garageSystem.update(dt, nowSec);
+  raceSystem.update(dt, nowSec, activeVehicle);
   particles.update(dt);
   updateCamera(dt, nowSec);
 
@@ -396,6 +436,7 @@ function animate(now) {
   elBiome.textContent = currentSurf.biome;
   elBiome.style.background = currentSurf.badgeColor;
   elSurface.textContent = currentSurf.surface;
+  elMoney.textContent = `${garageSystem.money.toLocaleString('de-DE')} €`;
   elMud.classList.toggle('hidden', !currentSurf.isMud);
 
   if (activeVehicle) {
@@ -403,12 +444,28 @@ function animate(now) {
     elVehicleName.textContent = activeVehicle.name;
     const kmh = Math.round(Math.abs(activeVehicle.speed) * 3.6);
     elSpeedVal.textContent = kmh;
-    const pct = Math.min(100, (kmh / (activeVehicle.preset.maxSpeed * 3.6 * 1.15)) * 100);
+    const pct = Math.min(100, (kmh / (activeVehicle.preset.maxSpeed * activeVehicle.upgradeStats.speedMult * 3.6 * 1.15)) * 100);
     elSpeedBar.style.width = `${pct}%`;
     elLights.textContent = activeVehicle.lightsOn ? 'Scheinwerfer: AN' : 'Scheinwerfer: AUS';
     elLights.classList.toggle('active', activeVehicle.lightsOn);
     elLights.classList.remove('hidden');
-    elPrompt.classList.add('hidden');
+
+    // Contextual prompt for Garage or Race Start while driving
+    if (!garageSystem.isOpen && raceSystem.state === 'idle') {
+      const nearGarage = garageSystem.findNearbyGarage(activeVehicle.pos);
+      const nearRace = nearGarage ? null : raceSystem.findNearbyRaceStart(activeVehicle.pos);
+      if (nearGarage) {
+        elPromptText.textContent = `${nearGarage.name} öffnen (F = Aussteigen)`;
+        elPrompt.classList.remove('hidden');
+      } else if (nearRace) {
+        elPromptText.textContent = `Rennen starten: ${nearRace.name} (1. Platz: ${nearRace.rewards[0]} €)`;
+        elPrompt.classList.remove('hidden');
+      } else {
+        elPrompt.classList.add('hidden');
+      }
+    } else {
+      elPrompt.classList.add('hidden');
+    }
   } else {
     elMode.textContent = 'Zu Fuß';
     elVehicleName.textContent = 'Zu Fuß';
@@ -427,7 +484,12 @@ function animate(now) {
   }
 
   // Update Minimap
-  minimap.draw(focusPos, focusYaw, vehicles, activeVehicle, trafficAndPlanes.traffic, trafficAndPlanes.planes);
+  minimap.draw(focusPos, focusYaw, vehicles, activeVehicle, trafficAndPlanes.traffic, trafficAndPlanes.planes, {
+    garages: GARAGES,
+    races: RACES,
+    nextCheckpoint: raceSystem.getNextCheckpoint(),
+    opponents: raceSystem.opponents,
+  });
 
   renderer.render(scene, camera);
 }

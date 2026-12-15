@@ -97,14 +97,70 @@ export class Minimap {
     ctx.setLineDash([]);
   }
 
-  draw(playerPos, playerYaw, vehicles, activeVehicle, traffic, planes) {
+  draw(playerPos, playerYaw, vehicles, activeVehicle, traffic, planes, extras = {}) {
     const ctx = this.ctx;
     ctx.drawImage(this.bgCanvas, 0, 0);
+
+    // Garages (orange squares)
+    if (extras.garages) {
+      ctx.fillStyle = '#f97316';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      for (const g of extras.garages) {
+        const gx = this._toMap(g.padX);
+        const gz = this._toMap(g.padZ);
+        ctx.fillRect(gx - 3.5, gz - 3.5, 7, 7);
+        ctx.strokeRect(gx - 3.5, gz - 3.5, 7, 7);
+      }
+    }
+
+    // Race starts (green diamonds)
+    if (extras.races) {
+      ctx.fillStyle = '#22c55e';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1;
+      for (const r of extras.races) {
+        const rx = this._toMap(r.startX);
+        const rz = this._toMap(r.startZ);
+        ctx.beginPath();
+        ctx.moveTo(rx, rz - 4.5);
+        ctx.lineTo(rx + 4.5, rz);
+        ctx.lineTo(rx, rz + 4.5);
+        ctx.lineTo(rx - 4.5, rz);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Active race checkpoint (pulsing yellow circle)
+    if (extras.nextCheckpoint) {
+      const cx = this._toMap(extras.nextCheckpoint[0]);
+      const cz = this._toMap(extras.nextCheckpoint[1]);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cz, 5.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // AI traffic dots
     ctx.fillStyle = '#94a3b8';
     for (const c of traffic) {
       ctx.fillRect(this._toMap(c.x) - 1.5, this._toMap(c.z) - 1.5, 3, 3);
+    }
+
+    // AI race opponents (bright cyan/magenta dots)
+    if (extras.opponents) {
+      ctx.fillStyle = '#e879f9';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1;
+      for (const op of extras.opponents) {
+        ctx.beginPath();
+        ctx.arc(this._toMap(op.pos.x), this._toMap(op.pos.z), 3.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
     }
 
     // Airplanes

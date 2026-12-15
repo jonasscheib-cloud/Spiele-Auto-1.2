@@ -17,10 +17,12 @@ Das Spiel öffnet sich direkt im Standard-Browser (Chrome, Chromium, Edge oder F
   - **Wald & Matschiger Wald** (Südwesten): Bäume, Waldwege, Forsthaus und tiefe Matsch-Zonen (normale Autos bleiben langsam, der **Offroader 4x4** fährt problemlos durch)
   - **Flughafen** (Südosten): Landebahn mit Beleuchtung, Terminal, Tower mit drehendem Radar, Hangars und startende/landende Flugzeuge
   - **Autobahn**: 4-spurige Autobahn quer über die gesamte Karte mit Leitplanken, blauen Schildern, Beleuchtung und KI-Verkehr
+- **Werkstätten & Tuning-System**: 2 Werkstätten auf der Map (orange Symbole auf der Minimap), um Motor, Turbo/Boost, Reifen/Lenkung, Offroad-Fahrwerk und Lackierung für Geld (`€`) zu verbessern (Spielstand wird automatisch gespeichert)
+- **Rennen gegen 3 KI-Autos**: 3 Rennstrecken (Autobahn-Sprint, Wüsten-Rallye, Wald- & Matsch-Cup — grüne Symbole auf der Minimap) mit Checkpoints, Live-Platzierung und Preisgeld (extra Siegesbonus für Platz 1!)
 - **4 fahrbare Fahrzeuge** zum freien Wechseln: Sportwagen, Offroader 4x4, Wüsten-Buggy und Stadtauto
 - **Ein- & Aussteigen**: Jederzeit aussteigen, herumlaufen, sprinten und springen
 - **Tag/Nacht-Wechsel** mit Scheinwerfern und Bremslichtern
-- **Live-Minimap** mit allen Biomen, Fahrzeugen, KI-Verkehr und Flugzeugen
+- **Live-Minimap** mit allen Biomen, Werkstätten, Rennstarts, Fahrzeugen, KI-Verkehr und Flugzeugen
 
 ## Steuerung (Maus & Tastatur)
 
