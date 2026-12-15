@@ -31,7 +31,6 @@ function createRng(seed = 42) {
 export function buildWorld(scene) {
   const rng = createRng(1337);
   const nightEmissives = []; // { mat, maxIntensity }
-  const streetLampLights = [];
 
   // 1. TERRAIN MESH (vertex colored)
   const segs = 160;
@@ -145,9 +144,6 @@ export function buildWorld(scene) {
       }
       for (const item of nightEmissives) {
         item.mat.emissiveIntensity = nightFactor * item.maxIntensity;
-      }
-      for (const l of streetLampLights) {
-        l.intensity = nightFactor * 1.6;
       }
     },
   };

@@ -284,24 +284,37 @@ export class TrafficAndPlanes {
         roll = 0.28;
         pitch = Math.cos(u * Math.PI) * 0.14;
       } else {
-        // Final approach & landing roll on runway
+        // Final approach, touchdown, and smooth taxi back to runway start
         const u = (t - 42) / 12; // 0..1
-        x = THREE.MathUtils.lerp(RUNWAY.xMin - 110, RUNWAY.xMin + 15 + 240, u);
-        if (x > RUNWAY.xMax - 15) x = RUNWAY.xMin + 15;
-        // Descend from y=18 to y=0 at u=0.45, then roll out
         if (u < 0.45) {
+          // Approach from west and touch down at RUNWAY.xMin + 40
           const d = u / 0.45;
+          x = THREE.MathUtils.lerp(RUNWAY.xMin - 110, RUNWAY.xMin + 40, d);
           y = THREE.MathUtils.lerp(18, 0, d);
-          pitch = -0.09;
-        } else {
+          pitch = -0.09 * (1 - d);
+          z = rwZ;
+          yaw = 0;
+        } else if (u < 0.72) {
+          // Roll out smoothly forward along runway to deceleration point
+          const d = (u - 0.45) / 0.27;
+          const eased = 1 - (1 - d) * (1 - d);
+          x = THREE.MathUtils.lerp(RUNWAY.xMin + 40, RUNWAY.xMin + 170, eased);
           y = 0;
           pitch = 0;
-          // Smooth deceleration to runway start for next cycle
-          const rollU = (u - 0.45) / 0.55;
-          x = THREE.MathUtils.lerp(RUNWAY.xMin + 140, RUNWAY.xMin + 15, rollU);
+          z = rwZ;
+          yaw = 0;
+        } else {
+          // U-turn via southern edge back to takeoff position
+          const d = (u - 0.72) / 0.28;
+          const ang = d * Math.PI;
+          const midX = RUNWAY.xMin + 92.5;
+          const rx = 77.5;
+          x = midX + Math.cos(ang) * rx;
+          z = rwZ + Math.sin(ang) * 18;
+          y = 0;
+          pitch = 0;
+          yaw = Math.atan2(-Math.cos(ang) * 18, -Math.sin(ang) * rx);
         }
-        z = rwZ;
-        yaw = 0;
       }
 
       pl.group.position.set(x, y, z);

@@ -25,11 +25,11 @@ if (cssFile) {
   );
 }
 if (jsFile) {
-  // Use a plain classic script (IIFE) or module inline; replace script tag
   out = out.replace(
     new RegExp(`<script[^>]*src="[^"]*${jsFile.replace('.', '\\.')}"[^>]*></script>`),
-    () => `<script type="module">\n${jsCode}\n</script>`
+    ''
   );
+  out = out.replace('</body>', () => `<script>\n${jsCode}\n</script>\n</body>`);
 }
 
 const outPath = path.join(root, 'Spile-Auto.html');

@@ -535,9 +535,10 @@ export class Vehicle {
   }
 
   getExitPosition() {
-    // Exit to the left side of the car
+    // Exit to the left side of the car and push out of any nearby wall/tree
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const exitPos = this.pos.clone().addScaledVector(right, -(this.preset.width * 0.5 + 1.4));
+    resolveCollisions(exitPos, 0.55);
     exitPos.y = getTerrainHeight(exitPos.x, exitPos.z);
     return exitPos;
   }

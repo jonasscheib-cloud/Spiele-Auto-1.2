@@ -1,11 +1,13 @@
 # Spile Auto — Open-World 3D
 
-Ein Open-World-3D-Fahr- und Erkundungsspiel für den Browser (direkt startbar unter Windows mit Maus und Tastatur).
+Ein Open-World-3D-Fahr- und Erkundungsspiel für den Browser (direkt startbar unter **Windows** und **Linux** mit Maus und Tastatur).
 
-## Direkt starten unter Windows (ohne Installation)
+## Direkt starten (ohne Installation)
 
-1. Doppelklick auf **`Spile-Auto.html`** (oder **`Start-Spiel.bat`**).
-2. Das Spiel öffnet sich direkt im Browser (Chrome, Edge oder Firefox) — komplett offline spielbar.
+- **Windows:** Doppelklick auf **`Spile-Auto.html`** (oder **`Start-Spiel.bat`**).
+- **Linux:** Doppelklick auf **`Spile-Auto.html`** oder im Terminal **`./Start-Spiel.sh`** ausführen.
+
+Das Spiel öffnet sich direkt im Standard-Browser (Chrome, Chromium, Edge oder Firefox) — komplett offline spielbar.
 
 ## Features
 

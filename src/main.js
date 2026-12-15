@@ -101,16 +101,28 @@ const elMud = document.getElementById('mud-indicator');
 const startOverlay = document.getElementById('start-overlay');
 const startBtn = document.getElementById('start-btn');
 
-document.getElementById('toggle-help').addEventListener('click', () => {
+function safeRequestPointerLock() {
+  if (!canvas.requestPointerLock) return;
+  try {
+    const res = canvas.requestPointerLock();
+    if (res && typeof res.catch === 'function') {
+      res.catch(() => {});
+    }
+  } catch {
+    // Pointer lock unavailable (e.g. sandboxed or Linux Wayland fallback: mouse-drag still works)
+  }
+}
+
+document.getElementById('toggle-help').addEventListener('click', (e) => {
   document.getElementById('controls-body').classList.toggle('collapsed');
+  e.currentTarget.blur();
 });
 
 startBtn.addEventListener('click', () => {
   started = true;
   startOverlay.style.display = 'none';
-  if (canvas.requestPointerLock) {
-    canvas.requestPointerLock();
-  }
+  startBtn.blur();
+  safeRequestPointerLock();
 });
 
 // Click canvas while playing to lock mouse for smooth PC 3D camera
@@ -121,8 +133,8 @@ canvas.addEventListener('mousedown', (e) => {
     isDraggingMouse = true;
     lastDragX = e.clientX;
     lastDragY = e.clientY;
-    if (e.button === 0 && canvas.requestPointerLock) {
-      canvas.requestPointerLock();
+    if (e.button === 0) {
+      safeRequestPointerLock();
     }
   }
 });
@@ -187,6 +199,9 @@ function toggleEnterExit() {
 }
 
 window.addEventListener('keydown', (e) => {
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+    e.preventDefault();
+  }
   if (!started && (e.code === 'Enter' || e.code === 'Space')) {
     startBtn.click();
     return;
