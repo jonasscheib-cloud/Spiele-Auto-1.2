@@ -1,52 +1,132 @@
+import * as THREE from 'three';
 import {
   WORLD_SIZE,
   HALF_WORLD,
+  ISLAND_RADIUS,
   HIGHWAY_HALF_W,
+  HIGHWAY_EXTENT,
   CONNECTOR_HALF_W,
+  CONNECTOR_EXTENT,
+  VILLAGE_ROAD_Z,
+  VILLAGE_CENTER,
+  LAKE,
   RUNWAY,
   MUD_PITS,
   CITY_STREETS_X,
   CITY_STREETS_Z,
+  getTerrainHeight,
 } from './worldData.js';
 
 export class Minimap {
-  constructor(canvas, buildingPositions) {
+  constructor(canvas, buildingPositions, scene) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.size = canvas.width;
     this.bgCanvas = document.createElement('canvas');
     this.bgCanvas.width = this.size;
     this.bgCanvas.height = this.size;
+    this.routeTarget = null; // { x, z }
+
+    // 3D GPS Beacon in the world for the Route Planner!
+    this.beaconGroup = new THREE.Group();
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0x06b6d4,
+      transparent: true,
+      opacity: 0.25,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 95, 16, 1, true), beamMat);
+    beam.position.y = 47.5;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(3.2, 4.4, 24),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.25;
+    this.beaconGroup.add(beam, ring);
+    this.beaconGroup.visible = false;
+    if (scene) scene.add(this.beaconGroup);
+
     this._renderStaticMap(buildingPositions);
+    this._bindRouteClick();
   }
 
   _toMap(val) {
     return ((val + HALF_WORLD) / WORLD_SIZE) * this.size;
   }
 
+  _toWorld(px) {
+    return (px / this.size) * WORLD_SIZE - HALF_WORLD;
+  }
+
   _scale(len) {
     return (len / WORLD_SIZE) * this.size;
+  }
+
+  _bindRouteClick() {
+    this.canvas.addEventListener('click', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      const px = ((e.clientX - rect.left) / rect.width) * this.size;
+      const pz = ((e.clientY - rect.top) / rect.height) * this.size;
+      this.setRouteTarget(this._toWorld(px), this._toWorld(pz));
+    });
+  }
+
+  setRouteTarget(x, z) {
+    this.routeTarget = { x, z };
+    const y = Math.max(0, getTerrainHeight(x, z));
+    this.beaconGroup.position.set(x, y, z);
+    this.beaconGroup.visible = true;
+  }
+
+  clearRoute() {
+    this.routeTarget = null;
+    this.beaconGroup.visible = false;
   }
 
   _renderStaticMap(buildings) {
     const ctx = this.bgCanvas.getContext('2d');
     const half = this.size / 2;
 
-    // 4 Biomes background
-    // NW: City
-    ctx.fillStyle = '#5a6577';
+    // Ocean background
+    ctx.fillStyle = '#0369a1';
+    ctx.fillRect(0, 0, this.size, this.size);
+
+    // Island clip shape (sandy beach ring + biomes inside)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(half, half, this._scale(ISLAND_RADIUS + 14), 0, Math.PI * 2);
+    ctx.fillStyle = '#e3c88d';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(half, half, this._scale(ISLAND_RADIUS - 8), 0, Math.PI * 2);
+    ctx.clip();
+
+    // 4 Biomes
+    ctx.fillStyle = '#5a6577'; // NW City
     ctx.fillRect(0, 0, half, half);
-    // NE: Desert
-    ctx.fillStyle = '#d9b36c';
+    ctx.fillStyle = '#d9b36c'; // NE Desert
     ctx.fillRect(half, 0, half, half);
-    // SW: Forest
-    ctx.fillStyle = '#3e7a43';
+    ctx.fillStyle = '#3e7a43'; // SW Forest
     ctx.fillRect(0, half, half, half);
-    // SE: Airport grass
-    ctx.fillStyle = '#538a4b';
+    ctx.fillStyle = '#538a4b'; // SE Airport
     ctx.fillRect(half, half, half, half);
 
-    // Mud pits in Forest
+    // Village patch
+    ctx.fillStyle = '#0f766e';
+    ctx.beginPath();
+    ctx.arc(this._toMap(VILLAGE_CENTER.x), this._toMap(VILLAGE_CENTER.z), this._scale(54), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Scenic Lake
+    ctx.fillStyle = '#0ea5e9';
+    ctx.beginPath();
+    ctx.ellipse(this._toMap(LAKE.x), this._toMap(LAKE.z), this._scale(LAKE.rx), this._scale(LAKE.rz), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mud pits
     ctx.fillStyle = '#5c432b';
     for (const p of MUD_PITS) {
       ctx.beginPath();
@@ -56,7 +136,7 @@ export class Minimap {
 
     // Airport apron & runway
     ctx.fillStyle = '#64748b';
-    ctx.fillRect(this._toMap(45), this._toMap(60), this._scale(185), this._scale(105));
+    ctx.fillRect(this._toMap(55), this._toMap(75), this._scale(205), this._scale(110));
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(
       this._toMap(RUNWAY.xMin),
@@ -68,13 +148,16 @@ export class Minimap {
     // City streets
     ctx.fillStyle = '#334155';
     for (const sx of CITY_STREETS_X) {
-      ctx.fillRect(this._toMap(sx - 8), this._toMap(-355), this._scale(16), this._scale(340));
+      ctx.fillRect(this._toMap(sx - 8), this._toMap(-375), this._scale(16), this._scale(360));
     }
     for (const sz of CITY_STREETS_Z) {
-      ctx.fillRect(this._toMap(-355), this._toMap(sz - 8), this._scale(340), this._scale(16));
+      ctx.fillRect(this._toMap(-375), this._toMap(sz - 8), this._scale(360), this._scale(16));
     }
 
-    // City buildings
+    // Village road
+    ctx.fillRect(this._toMap(-340), this._toMap(VILLAGE_ROAD_Z - 7), this._scale(340), this._scale(14));
+
+    // Buildings
     ctx.fillStyle = '#94a3b8';
     for (const b of buildings) {
       ctx.fillRect(this._toMap(b.x - b.w / 2), this._toMap(b.z - b.d / 2), this._scale(b.w), this._scale(b.d));
@@ -82,24 +165,75 @@ export class Minimap {
 
     // Connector road
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(this._toMap(-CONNECTOR_HALF_W), 0, this._scale(CONNECTOR_HALF_W * 2), this.size);
+    ctx.fillRect(
+      this._toMap(-CONNECTOR_HALF_W),
+      this._toMap(-CONNECTOR_EXTENT),
+      this._scale(CONNECTOR_HALF_W * 2),
+      this._scale(CONNECTOR_EXTENT * 2)
+    );
 
-    // Autobahn (East-West)
+    // Autobahn
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, this._toMap(-HIGHWAY_HALF_W), this.size, this._scale(HIGHWAY_HALF_W * 2));
+    ctx.fillRect(
+      this._toMap(-HIGHWAY_EXTENT),
+      this._toMap(-HIGHWAY_HALF_W),
+      this._scale(HIGHWAY_EXTENT * 2),
+      this._scale(HIGHWAY_HALF_W * 2)
+    );
     ctx.strokeStyle = '#60a5fa';
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
-    ctx.moveTo(0, half);
-    ctx.lineTo(this.size, half);
+    ctx.moveTo(this._toMap(-HIGHWAY_EXTENT), half);
+    ctx.lineTo(this._toMap(HIGHWAY_EXTENT), half);
     ctx.stroke();
     ctx.setLineDash([]);
+    ctx.restore();
   }
 
   draw(playerPos, playerYaw, vehicles, activeVehicle, traffic, planes, extras = {}) {
     const ctx = this.ctx;
     ctx.drawImage(this.bgCanvas, 0, 0);
+
+    // Auto-clear route once arrived within 14m
+    let routeDist = null;
+    if (this.routeTarget) {
+      const dist = Math.hypot(this.routeTarget.x - playerPos.x, this.routeTarget.z - playerPos.z);
+      if (dist < 14) {
+        this.clearRoute();
+      } else {
+        routeDist = Math.round(dist);
+        // Draw GPS route polyline (routed via Autobahn/Connector hub if crossing quadrants!)
+        const pMx = this._toMap(playerPos.x);
+        const pMz = this._toMap(playerPos.z);
+        const tMx = this._toMap(this.routeTarget.x);
+        const tMz = this._toMap(this.routeTarget.z);
+
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([5, 3]);
+        ctx.beginPath();
+        ctx.moveTo(pMx, pMz);
+        // Route cleanly via nearest road axis if far apart
+        if (dist > 140) {
+          const midX = Math.abs(playerPos.x) < Math.abs(playerPos.z) ? this._toMap(0) : tMx;
+          const midZ = Math.abs(playerPos.x) < Math.abs(playerPos.z) ? tMz : this._toMap(0);
+          ctx.lineTo(midX, midZ);
+        }
+        ctx.lineTo(tMx, tMz);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Target pin
+        ctx.fillStyle = '#22d3ee';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(tMx, tMz, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
 
     // Garages (orange squares)
     if (extras.garages) {
@@ -107,8 +241,8 @@ export class Minimap {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1;
       for (const g of extras.garages) {
-        const gx = this._toMap(g.padX);
-        const gz = this._toMap(g.padZ);
+        const gx = this._toMap(g.x);
+        const gz = this._toMap(g.z);
         ctx.fillRect(gx - 3.5, gz - 3.5, 7, 7);
         ctx.strokeRect(gx - 3.5, gz - 3.5, 7, 7);
       }
@@ -133,7 +267,7 @@ export class Minimap {
       }
     }
 
-    // Active race checkpoint (pulsing yellow circle)
+    // Active race checkpoint
     if (extras.nextCheckpoint) {
       const cx = this._toMap(extras.nextCheckpoint[0]);
       const cz = this._toMap(extras.nextCheckpoint[1]);
@@ -144,13 +278,13 @@ export class Minimap {
       ctx.stroke();
     }
 
-    // AI traffic dots
+    // AI traffic
     ctx.fillStyle = '#94a3b8';
     for (const c of traffic) {
-      ctx.fillRect(this._toMap(c.x) - 1.5, this._toMap(c.z) - 1.5, 3, 3);
+      ctx.fillRect(this._toMap(c.x) - 1.3, this._toMap(c.z) - 1.3, 2.6, 2.6);
     }
 
-    // AI race opponents (bright cyan/magenta dots)
+    // AI race opponents
     if (extras.opponents) {
       ctx.fillStyle = '#e879f9';
       ctx.strokeStyle = '#0f172a';
@@ -169,7 +303,7 @@ export class Minimap {
       const px = this._toMap(pl.group.position.x);
       const py = this._toMap(pl.group.position.z);
       ctx.beginPath();
-      ctx.arc(px, py, 3, 0, Math.PI * 2);
+      ctx.arc(px, py, 2.8, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -180,7 +314,7 @@ export class Minimap {
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(this._toMap(v.pos.x), this._toMap(v.pos.z), 3.4, 0, Math.PI * 2);
+      ctx.arc(this._toMap(v.pos.x), this._toMap(v.pos.z), 3.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
@@ -190,7 +324,6 @@ export class Minimap {
     const mz = this._toMap(playerPos.z);
     ctx.save();
     ctx.translate(mx, mz);
-    // In our 3D world, yaw=0 faces +Z (down on minimap), yaw=PI/2 faces +X (right)
     ctx.rotate(-playerYaw + Math.PI);
     ctx.fillStyle = '#ef4444';
     ctx.strokeStyle = '#ffffff';
@@ -204,5 +337,7 @@ export class Minimap {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+
+    return routeDist;
   }
 }

@@ -1,92 +1,93 @@
 import * as THREE from 'three';
-import { getTerrainHeight, getSurfaceInfo, resolveCollisions } from './worldData.js';
+import {
+  getTerrainHeight,
+  getSurfaceInfo,
+  getWaterDepth,
+  findNearestRoadSpawn,
+  resolveCollisions,
+} from './worldData.js';
 
 export const VEHICLE_PRESETS = [
   {
     id: 'sport',
-    name: 'Sportwagen',
     color: 0xdc2626,
     accent: 0x111827,
     startPos: [-28, -32],
     startYaw: Math.PI * 0.5,
-    maxSpeed: 54, // ~195 km/h display
-    accel: 34,
-    brake: 48,
-    turnSpeed: 2.35,
+    maxSpeed: 56,
+    accel: 35,
+    brake: 50,
+    turnSpeed: 2.4,
     mudResistance: 0.15,
     sandBonus: 0.0,
-    width: 2.15,
+    width: 2.18,
     height: 1.05,
-    length: 4.5,
-    wheelRadius: 0.42,
-    rideHeight: 0.35,
+    length: 4.55,
+    wheelRadius: 0.43,
+    rideHeight: 0.36,
     style: 'sport',
   },
   {
     id: 'offroad',
-    name: 'Offroader 4x4',
     color: 0x2f6f3e,
     accent: 0x1f2937,
-    startPos: [-45, 45],
+    startPos: [-48, 52],
     startYaw: Math.PI * 0.8,
-    maxSpeed: 42,
-    accel: 28,
-    brake: 42,
-    turnSpeed: 2.1,
-    mudResistance: 0.88, // Powers through mud!
-    sandBonus: 0.25,
-    width: 2.35,
-    height: 1.55,
-    length: 4.7,
+    maxSpeed: 44,
+    accel: 29,
+    brake: 44,
+    turnSpeed: 2.15,
+    mudResistance: 0.9,
+    sandBonus: 0.28,
+    width: 2.38,
+    height: 1.56,
+    length: 4.75,
     wheelRadius: 0.58,
-    rideHeight: 0.62,
+    rideHeight: 0.64,
     style: 'suv',
   },
   {
     id: 'buggy',
-    name: 'Wüsten-Buggy',
     color: 0xf59e0b,
     accent: 0x1e293b,
-    startPos: [65, -55],
+    startPos: [72, -55],
     startYaw: -Math.PI * 0.3,
-    maxSpeed: 48,
-    accel: 36,
-    brake: 44,
-    turnSpeed: 2.7,
-    mudResistance: 0.55,
-    sandBonus: 0.35,
-    width: 2.1,
+    maxSpeed: 50,
+    accel: 37,
+    brake: 46,
+    turnSpeed: 2.75,
+    mudResistance: 0.58,
+    sandBonus: 0.38,
+    width: 2.12,
     height: 1.15,
-    length: 3.9,
-    wheelRadius: 0.5,
-    rideHeight: 0.52,
+    length: 3.95,
+    wheelRadius: 0.52,
+    rideHeight: 0.54,
     style: 'buggy',
   },
   {
     id: 'sedan',
-    name: 'Stadtauto',
     color: 0x2563eb,
     accent: 0x334155,
-    startPos: [115, 108],
+    startPos: [130, 120],
     startYaw: 0,
-    maxSpeed: 44,
-    accel: 27,
-    brake: 44,
-    turnSpeed: 2.25,
+    maxSpeed: 46,
+    accel: 28,
+    brake: 45,
+    turnSpeed: 2.3,
     mudResistance: 0.25,
     sandBonus: 0.05,
-    width: 2.1,
+    width: 2.12,
     height: 1.25,
-    length: 4.4,
+    length: 4.45,
     wheelRadius: 0.44,
     rideHeight: 0.4,
     style: 'sedan',
   },
 ];
 
-// Simple pooled particle system for dust, mud splashes, and drift smoke
 export class ParticleSystem {
-  constructor(scene, maxCount = 160) {
+  constructor(scene, maxCount = 180) {
     this.particles = [];
     const geo = new THREE.DodecahedronGeometry(0.32, 0);
     for (let i = 0; i < maxCount; i++) {
@@ -94,17 +95,12 @@ export class ParticleSystem {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.visible = false;
       scene.add(mesh);
-      this.particles.push({
-        mesh,
-        vel: new THREE.Vector3(),
-        life: 0,
-        maxLife: 1,
-      });
+      this.particles.push({ mesh, vel: new THREE.Vector3(), life: 0, maxLife: 1, rise: false });
     }
     this.cursor = 0;
   }
 
-  emit(x, y, z, vx, vy, vz, colorHex, size = 1, maxLife = 0.65) {
+  emit(x, y, z, vx, vy, vz, colorHex, size = 1, maxLife = 0.65, rise = false) {
     const p = this.particles[this.cursor];
     this.cursor = (this.cursor + 1) % this.particles.length;
     p.mesh.position.set(x, y, z);
@@ -115,6 +111,7 @@ export class ParticleSystem {
     p.vel.set(vx, vy, vz);
     p.life = maxLife;
     p.maxLife = maxLife;
+    p.rise = rise;
   }
 
   update(dt) {
@@ -126,10 +123,14 @@ export class ParticleSystem {
         p.mesh.visible = false;
         continue;
       }
-      p.vel.y -= 5.5 * dt;
+      if (p.rise) {
+        p.vel.y += 1.6 * dt;
+      } else {
+        p.vel.y -= 5.5 * dt;
+      }
       p.mesh.position.addScaledVector(p.vel, dt);
-      p.mesh.scale.multiplyScalar(1 + dt * 1.1);
-      p.mesh.material.opacity = (p.life / p.maxLife) * 0.7;
+      p.mesh.scale.multiplyScalar(1 + dt * 1.15);
+      p.mesh.material.opacity = (p.life / p.maxLife) * 0.72;
     }
   }
 }
@@ -137,26 +138,33 @@ export class ParticleSystem {
 export class Vehicle {
   constructor(scene, preset) {
     this.preset = preset;
-    this.name = preset.name;
+    this.id = preset.id;
     this.group = new THREE.Group();
     this.bodyGroup = new THREE.Group();
     this.group.add(this.bodyGroup);
 
     this.pos = new THREE.Vector3(preset.startPos[0], 0, preset.startPos[1]);
     this.pos.y = getTerrainHeight(this.pos.x, this.pos.z);
+    this.velY = 0;
     this.yaw = preset.startYaw;
-    this.vel = new THREE.Vector3(); // world XZ velocity
-    this.speed = 0; // signed forward speed
+    this.vel = new THREE.Vector3();
+    this.speed = 0;
     this.steerAngle = 0;
     this.lightsOn = false;
+    this.doorsOpen = false;
+    this.doorAnim = 0;
     this.isBraking = false;
+    this.engineHealth = 100;
+    this.engineDamaged = false;
     this.collisionRadius = preset.length * 0.42;
 
-    this.frontWheelPivots = [];
-    this.allWheelMeshes = [];
+    this.wheelEntries = []; // { pivot, wheel, x, z, front, currentY }
     this.headlightMeshes = [];
     this.brakeLightMeshes = [];
     this.spotLights = [];
+    this.leftDoorPivot = null;
+    this.rightDoorPivot = null;
+
     this.upgradeStats = {
       speedMult: 1,
       accelMult: 1,
@@ -180,129 +188,267 @@ export class Vehicle {
     if (this.bodyMat) this.bodyMat.color.setHex(hex);
   }
 
+  toggleDoors() {
+    this.doorsOpen = !this.doorsOpen;
+  }
+
+  repairEngine() {
+    this.engineHealth = 100;
+    this.engineDamaged = false;
+  }
+
+  spawnOnNearestRoad(refPos = null) {
+    const p = refPos || this.pos;
+    const spot = findNearestRoadSpawn(p.x, p.z);
+    this.pos.set(spot.x, getTerrainHeight(spot.x, spot.z), spot.z);
+    this.yaw = spot.yaw;
+    this.vel.set(0, 0, 0);
+    this.velY = 0;
+    this.speed = 0;
+    this.repairEngine();
+    this.group.position.copy(this.pos);
+    this.group.rotation.set(0, this.yaw, 0);
+  }
+
   _buildMesh() {
     const p = this.preset;
     const bodyMat = new THREE.MeshStandardMaterial({
       color: p.color,
-      roughness: 0.35,
-      metalness: 0.35,
+      roughness: 0.28,
+      metalness: 0.45,
     });
     this.bodyMat = bodyMat;
     const darkMat = new THREE.MeshStandardMaterial({
       color: p.accent,
-      roughness: 0.7,
-      metalness: 0.2,
+      roughness: 0.65,
+      metalness: 0.25,
+    });
+    const chromeMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      roughness: 0.2,
+      metalness: 0.85,
     });
     const glassMat = new THREE.MeshStandardMaterial({
       color: 0x0f172a,
-      roughness: 0.12,
-      metalness: 0.85,
+      roughness: 0.08,
+      metalness: 0.9,
+      transparent: true,
+      opacity: 0.84,
     });
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.85 });
 
-    // Main lower chassis
-    const chassisH = p.style === 'buggy' ? 0.55 : p.height * 0.55;
-    const chassis = new THREE.Mesh(
-      new THREE.BoxGeometry(p.width, chassisH, p.length),
+    const chassisH = p.style === 'buggy' ? 0.52 : p.height * 0.52;
+    const baseY = p.rideHeight;
+
+    // Lower front hood & rear trunk sections (leave middle cabin sides open for real hinged doors!)
+    const frontBlock = new THREE.Mesh(
+      new THREE.BoxGeometry(p.width, chassisH, p.length * 0.34),
       bodyMat
     );
-    chassis.position.y = p.rideHeight + chassisH / 2;
-    chassis.castShadow = true;
-    chassis.receiveShadow = true;
-    this.bodyGroup.add(chassis);
+    frontBlock.position.set(0, baseY + chassisH / 2, p.length * 0.33);
+    frontBlock.castShadow = true;
+    frontBlock.receiveShadow = true;
+    this.bodyGroup.add(frontBlock);
 
-    // Cabin / rollcage
+    const rearBlock = new THREE.Mesh(
+      new THREE.BoxGeometry(p.width, chassisH, p.length * 0.32),
+      bodyMat
+    );
+    rearBlock.position.set(0, baseY + chassisH / 2, -p.length * 0.34);
+    rearBlock.castShadow = true;
+    rearBlock.receiveShadow = true;
+    this.bodyGroup.add(rearBlock);
+
+    // Floor pan + interior seats & dashboard
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(p.width * 0.92, 0.16, p.length * 0.42),
+      darkMat
+    );
+    floor.position.set(0, baseY + 0.08, 0);
+    this.bodyGroup.add(floor);
+
+    for (const sx of [-0.45, 0.45]) {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.65, 0.52), seatMat);
+      seat.position.set(sx, baseY + 0.48, -0.15);
+      this.bodyGroup.add(seat);
+    }
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(p.width * 0.82, 0.36, 0.38), darkMat);
+    dash.position.set(0, baseY + 0.52, 0.58);
+    this.bodyGroup.add(dash);
+
+    // Front grille & bumpers & twin exhaust pipes
+    const frontBumper = new THREE.Mesh(
+      new THREE.BoxGeometry(p.width + 0.06, 0.24, 0.24),
+      darkMat
+    );
+    frontBumper.position.set(0, baseY + 0.14, p.length / 2 + 0.05);
+    this.bodyGroup.add(frontBumper);
+
+    const grille = new THREE.Mesh(
+      new THREE.BoxGeometry(p.width * 0.52, 0.22, 0.08),
+      darkMat
+    );
+    grille.position.set(0, baseY + chassisH * 0.58, p.length / 2 + 0.03);
+    this.bodyGroup.add(grille);
+
+    const rearBumper = new THREE.Mesh(
+      new THREE.BoxGeometry(p.width + 0.06, 0.24, 0.22),
+      darkMat
+    );
+    rearBumper.position.set(0, baseY + 0.14, -p.length / 2 - 0.04);
+    this.bodyGroup.add(rearBumper);
+
+    for (const sx of [-0.45, 0.45]) {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.32, 8), chromeMat);
+      pipe.rotation.x = Math.PI / 2;
+      pipe.position.set(sx, baseY + 0.12, -p.length / 2 - 0.12);
+      this.bodyGroup.add(pipe);
+    }
+
+    // Hinged Opening/Closing Doors (Left & Right) with side mirrors!
+    const doorLen = p.length * 0.36;
+    const doorH = chassisH;
+    const hingeZ = p.length * 0.16;
+
+    this.leftDoorPivot = new THREE.Group();
+    this.leftDoorPivot.position.set(-p.width / 2, baseY + doorH / 2, hingeZ);
+    const lDoor = new THREE.Mesh(new THREE.BoxGeometry(0.14, doorH, doorLen), bodyMat);
+    lDoor.position.set(0.05, 0, -doorLen / 2);
+    lDoor.castShadow = true;
+    const lMirror = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.14), darkMat);
+    lMirror.position.set(-0.1, doorH * 0.48, -0.2);
+    this.leftDoorPivot.add(lDoor, lMirror);
+    this.bodyGroup.add(this.leftDoorPivot);
+
+    this.rightDoorPivot = new THREE.Group();
+    this.rightDoorPivot.position.set(p.width / 2, baseY + doorH / 2, hingeZ);
+    const rDoor = new THREE.Mesh(new THREE.BoxGeometry(0.14, doorH, doorLen), bodyMat);
+    rDoor.position.set(-0.05, 0, -doorLen / 2);
+    rDoor.castShadow = true;
+    const rMirror = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.14), darkMat);
+    rMirror.position.set(0.1, doorH * 0.48, -0.2);
+    this.rightDoorPivot.add(rDoor, rMirror);
+    this.bodyGroup.add(this.rightDoorPivot);
+
+    // Cabin / Roof / Windshield / Style details
     if (p.style === 'buggy') {
-      const barGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.2, 6);
-      for (const sx of [-0.75, 0.75]) {
-        for (const sz of [-0.5, 0.7]) {
+      const barGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.25, 6);
+      for (const sx of [-0.78, 0.78]) {
+        for (const sz of [-0.55, 0.72]) {
           const post = new THREE.Mesh(barGeo, darkMat);
-          post.position.set(sx, p.rideHeight + chassisH + 0.55, sz);
+          post.position.set(sx, baseY + chassisH + 0.58, sz);
           this.bodyGroup.add(post);
         }
       }
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 1.3), darkMat);
-      roof.position.set(0, p.rideHeight + chassisH + 1.15, 0.1);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.09, 1.38), darkMat);
+      roof.position.set(0, baseY + chassisH + 1.2, 0.08);
       this.bodyGroup.add(roof);
     } else {
-      const cabLen = p.style === 'suv' ? p.length * 0.62 : p.length * 0.5;
+      const cabLen = p.style === 'suv' ? p.length * 0.58 : p.length * 0.46;
       const cabH = p.style === 'sport' ? 0.56 : p.height * 0.52;
-      const cab = new THREE.Mesh(
-        new THREE.BoxGeometry(p.width * 0.86, cabH, cabLen),
+      const cabZ = p.style === 'suv' ? -0.22 : -0.18;
+
+      const roofPanel = new THREE.Mesh(
+        new THREE.BoxGeometry(p.width * 0.84, 0.12, cabLen * 0.78),
         bodyMat
       );
-      cab.position.set(0, p.rideHeight + chassisH + cabH / 2 - 0.04, p.style === 'suv' ? -0.15 : -0.2);
-      cab.castShadow = true;
-      this.bodyGroup.add(cab);
+      roofPanel.position.set(0, baseY + chassisH + cabH, cabZ);
+      roofPanel.castShadow = true;
+      this.bodyGroup.add(roofPanel);
 
-      // Windshield & windows band
-      const win = new THREE.Mesh(
-        new THREE.BoxGeometry(p.width * 0.88, cabH * 0.66, cabLen * 0.92),
+      // Sloped windshield + rear window
+      const wind = new THREE.Mesh(
+        new THREE.BoxGeometry(p.width * 0.82, cabH * 0.92, 0.09),
         glassMat
       );
-      win.position.set(0, p.rideHeight + chassisH + cabH * 0.52, p.style === 'suv' ? -0.15 : -0.2);
-      this.bodyGroup.add(win);
+      wind.position.set(0, baseY + chassisH + cabH * 0.48, cabZ + cabLen * 0.44);
+      wind.rotation.x = -0.45;
+      this.bodyGroup.add(wind);
 
-      // Sport spoiler
+      const rearWin = new THREE.Mesh(
+        new THREE.BoxGeometry(p.width * 0.8, cabH * 0.86, 0.09),
+        glassMat
+      );
+      rearWin.position.set(0, baseY + chassisH + cabH * 0.48, cabZ - cabLen * 0.44);
+      rearWin.rotation.x = p.style === 'suv' ? 0.15 : 0.48;
+      this.bodyGroup.add(rearWin);
+
+      // Pillars
+      for (const sx of [-p.width * 0.4, p.width * 0.4]) {
+        const rearPillar = new THREE.Mesh(new THREE.BoxGeometry(0.12, cabH, 0.16), bodyMat);
+        rearPillar.position.set(sx, baseY + chassisH + cabH * 0.5, cabZ - cabLen * 0.36);
+        this.bodyGroup.add(rearPillar);
+      }
+
       if (p.style === 'sport') {
-        const wing = new THREE.Mesh(new THREE.BoxGeometry(p.width * 0.95, 0.09, 0.38), darkMat);
-        wing.position.set(0, p.rideHeight + chassisH + 0.35, -p.length * 0.45);
+        // Racing stripe + rear spoiler
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(0.34, 0.03, p.length * 0.92),
+          chromeMat
+        );
+        stripe.position.set(0, baseY + chassisH + 0.015, 0);
+        this.bodyGroup.add(stripe);
+
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(p.width * 0.98, 0.09, 0.4), darkMat);
+        wing.position.set(0, baseY + chassisH + 0.38, -p.length * 0.45);
         this.bodyGroup.add(wing);
       }
 
-      // SUV roof rack + spare tire
       if (p.style === 'suv') {
-        const rack = new THREE.Mesh(new THREE.BoxGeometry(p.width * 0.78, 0.14, cabLen * 0.85), darkMat);
-        rack.position.set(0, p.rideHeight + chassisH + cabH + 0.06, -0.15);
+        const rack = new THREE.Mesh(
+          new THREE.BoxGeometry(p.width * 0.78, 0.14, cabLen * 0.75),
+          darkMat
+        );
+        rack.position.set(0, baseY + chassisH + cabH + 0.12, cabZ);
         this.bodyGroup.add(rack);
       }
     }
 
-    // Headlights (+Z is forward)
+    // Headlights (+Z forward)
     this.headlightMat = new THREE.MeshStandardMaterial({
       color: 0xfef9c3,
       emissive: 0xfef08a,
       emissiveIntensity: 0.1,
     });
-    const hlGeo = new THREE.BoxGeometry(0.42, 0.2, 0.1);
-    for (const sx of [-p.width * 0.34, p.width * 0.34]) {
+    const hlGeo = new THREE.BoxGeometry(0.46, 0.2, 0.1);
+    for (const sx of [-p.width * 0.35, p.width * 0.35]) {
       const hl = new THREE.Mesh(hlGeo, this.headlightMat);
-      hl.position.set(sx, p.rideHeight + chassisH * 0.65, p.length / 2 + 0.02);
+      hl.position.set(sx, baseY + chassisH * 0.65, p.length / 2 + 0.03);
       this.bodyGroup.add(hl);
       this.headlightMeshes.push(hl);
     }
 
-    // Single shared SpotLight for performance (mounted on front nose)
-    const spot = new THREE.SpotLight(0xfff6cc, 0, 58, Math.PI * 0.28, 0.45, 1.3);
-    spot.position.set(0, p.rideHeight + chassisH * 0.8, p.length / 2 + 0.2);
+    const spot = new THREE.SpotLight(0xfff6cc, 0, 62, Math.PI * 0.28, 0.45, 1.3);
+    spot.position.set(0, baseY + chassisH * 0.8, p.length / 2 + 0.2);
     const target = new THREE.Object3D();
-    target.position.set(0, 0, p.length / 2 + 22);
+    target.position.set(0, 0, p.length / 2 + 24);
     this.bodyGroup.add(spot);
     this.bodyGroup.add(target);
     spot.target = target;
     this.spotLights.push(spot);
 
-    // Brake lights (-Z is rear)
+    // Brake lights (-Z rear)
     this.brakeLightMat = new THREE.MeshStandardMaterial({
       color: 0x7f1d1d,
       emissive: 0xef4444,
       emissiveIntensity: 0.1,
     });
-    for (const sx of [-p.width * 0.34, p.width * 0.34]) {
+    for (const sx of [-p.width * 0.35, p.width * 0.35]) {
       const bl = new THREE.Mesh(hlGeo, this.brakeLightMat);
-      bl.position.set(sx, p.rideHeight + chassisH * 0.65, -p.length / 2 - 0.02);
+      bl.position.set(sx, baseY + chassisH * 0.65, -p.length / 2 - 0.03);
       this.bodyGroup.add(bl);
       this.brakeLightMeshes.push(bl);
     }
 
-    // 4 Wheels
+    // 4 Independent Suspension Wheels!
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.7, roughness: 0.3 });
-    const wGeo = new THREE.CylinderGeometry(p.wheelRadius, p.wheelRadius, 0.38, 14);
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.78, roughness: 0.25 });
+    const wGeo = new THREE.CylinderGeometry(p.wheelRadius, p.wheelRadius, 0.4, 16);
     wGeo.rotateZ(Math.PI / 2);
-    const rGeo = new THREE.CylinderGeometry(p.wheelRadius * 0.56, p.wheelRadius * 0.56, 0.4, 10);
+    const rGeo = new THREE.CylinderGeometry(p.wheelRadius * 0.58, p.wheelRadius * 0.58, 0.42, 10);
     rGeo.rotateZ(Math.PI / 2);
 
-    const xOff = p.width * 0.5;
+    const xOff = p.width * 0.51;
     const zFront = p.length * 0.32;
     const zRear = -p.length * 0.32;
     const wheelConfigs = [
@@ -322,21 +468,28 @@ export class Vehicle {
       wheel.add(tire, rim);
       pivot.add(wheel);
       this.group.add(pivot);
-      if (wc.front) this.frontWheelPivots.push(pivot);
-      this.allWheelMeshes.push(wheel);
+      this.wheelEntries.push({
+        pivot,
+        wheel,
+        x: wc.x,
+        z: wc.z,
+        front: wc.front,
+        currentY: p.wheelRadius,
+      });
     }
   }
 
   setLights(on) {
     this.lightsOn = on;
-    this.headlightMat.emissiveIntensity = on ? 2.4 : 0.08;
+    this.headlightMat.emissiveIntensity = on ? 2.5 : 0.08;
     for (const s of this.spotLights) {
-      s.intensity = on ? 42 : 0;
+      s.intensity = on ? 44 : 0;
     }
   }
 
   resetUpright() {
     this.vel.set(0, 0, 0);
+    this.velY = 0;
     this.speed = 0;
     this.pos.y = getTerrainHeight(this.pos.x, this.pos.z);
   }
@@ -344,6 +497,51 @@ export class Vehicle {
   update(dt, input, isControlled, particles, otherVehicles) {
     const p = this.preset;
     const surf = getSurfaceInfo(this.pos.x, this.pos.z);
+
+    // Water engine damage!
+    const waterDepth = getWaterDepth(this.pos.x, this.pos.z);
+    if (waterDepth > 0.6) {
+      this.engineHealth = Math.max(0, this.engineHealth - dt * 36);
+      if (this.engineHealth <= 0) {
+        this.engineDamaged = true;
+      }
+      if (particles && Math.random() < 0.5) {
+        particles.emit(
+          this.pos.x + (Math.random() - 0.5) * 1.2,
+          this.pos.y + 0.9,
+          this.pos.z + (Math.random() - 0.5) * 1.2,
+          (Math.random() - 0.5) * 1.2,
+          1.4,
+          (Math.random() - 0.5) * 1.2,
+          0x94a3b8,
+          1.1,
+          0.9,
+          true
+        );
+      }
+    } else if (this.engineDamaged && particles && Math.random() < 0.35) {
+      // Dark engine smoke from damaged hood
+      const fwdX = Math.sin(this.yaw);
+      const fwdZ = Math.cos(this.yaw);
+      particles.emit(
+        this.pos.x + fwdX * (p.length * 0.35),
+        this.pos.y + p.rideHeight + 0.65,
+        this.pos.z + fwdZ * (p.length * 0.35),
+        (Math.random() - 0.5) * 0.8,
+        1.8,
+        (Math.random() - 0.5) * 0.8,
+        0x334155,
+        1.0,
+        1.0,
+        true
+      );
+    }
+
+    // Smooth door animation
+    const targetDoor = this.doorsOpen ? 1 : 0;
+    this.doorAnim = THREE.MathUtils.lerp(this.doorAnim, targetDoor, Math.min(1, dt * 8));
+    if (this.leftDoorPivot) this.leftDoorPivot.rotation.y = -this.doorAnim * 1.15;
+    if (this.rightDoorPivot) this.rightDoorPivot.rotation.y = this.doorAnim * 1.15;
 
     // Effective surface modifiers based on vehicle capabilities + upgrades
     const u = this.upgradeStats;
@@ -381,6 +579,12 @@ export class Vehicle {
       boost = input.boost;
     }
 
+    // If engine is damaged from water, car stalls (can't accelerate!)
+    if (this.engineDamaged) {
+      throttle = 0;
+      boost = false;
+    }
+
     const boostSpeedMult = boost ? 1.2 + u.boostBonus : 1.0;
     const topSpeed = p.maxSpeed * u.speedMult * maxSpeedMult * boostSpeedMult;
     const accelRate = p.accel * u.accelMult * surf.grip * (boost ? 1.35 + u.boostBonus : 1.0);
@@ -403,7 +607,6 @@ export class Vehicle {
         forwardSpeed -= accelRate * 0.55 * dt;
       }
     } else {
-      // Natural rolling resistance
       const decel = (6.5 + drag * 22) * dt;
       if (Math.abs(forwardSpeed) <= decel) forwardSpeed = 0;
       else forwardSpeed -= Math.sign(forwardSpeed) * decel;
@@ -414,13 +617,11 @@ export class Vehicle {
       const hb = 26 * dt;
       if (Math.abs(forwardSpeed) <= hb) forwardSpeed = 0;
       else forwardSpeed -= Math.sign(forwardSpeed) * hb;
-      lateralGrip *= 0.35; // Drift!
+      lateralGrip *= 0.35;
     }
 
-    // Extra surface drag at speed
     forwardSpeed *= Math.max(0, 1 - drag * 1.4 * dt);
 
-    // Clamp forward/reverse speed
     if (forwardSpeed > topSpeed) {
       forwardSpeed = THREE.MathUtils.lerp(forwardSpeed, topSpeed, Math.min(1, dt * 4));
     }
@@ -428,7 +629,6 @@ export class Vehicle {
       forwardSpeed = -p.maxSpeed * 0.35;
     }
 
-    // Steering (speed sensitive)
     const targetSteer = steerInput * 0.45;
     this.steerAngle = THREE.MathUtils.lerp(this.steerAngle, targetSteer, Math.min(1, dt * 10));
 
@@ -437,29 +637,23 @@ export class Vehicle {
     const highSpeedDamp = 1 / (1 + Math.abs(forwardSpeed) * 0.014);
     this.yaw += steerInput * p.turnSpeed * u.handlingMult * speedFactor * highSpeedDamp * dirSign * dt;
 
-    // Recompute basis after yaw update
     forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
-    // Lateral friction (drift feel on sand & handbrake)
     const latDamp = Math.exp(-lateralGrip * 9.5 * dt);
     lateralSpeed *= latDamp;
 
-    // Combine velocity
     this.vel.copy(forward).multiplyScalar(forwardSpeed).addScaledVector(right, lateralSpeed);
     this.speed = forwardSpeed;
 
-    // Integrate position
     this.pos.x += this.vel.x * dt;
     this.pos.z += this.vel.z * dt;
 
-    // Static world collisions
     const hitStatic = resolveCollisions(this.pos, this.collisionRadius);
     if (hitStatic) {
       this.vel.multiplyScalar(0.45);
     }
 
-    // Vehicle-to-vehicle collisions
     if (otherVehicles) {
       for (const other of otherVehicles) {
         if (other === this) continue;
@@ -481,52 +675,75 @@ export class Vehicle {
       }
     }
 
-    // Terrain height & smooth pitch/roll alignment
-    const hCenter = getTerrainHeight(this.pos.x, this.pos.z);
-    this.pos.y = hCenter;
-    const sampleDist = p.length * 0.45;
-    const hFront = getTerrainHeight(
-      this.pos.x + forward.x * sampleDist,
-      this.pos.z + forward.z * sampleDist
-    );
-    const hBack = getTerrainHeight(
-      this.pos.x - forward.x * sampleDist,
-      this.pos.z - forward.z * sampleDist
-    );
-    const hRight = getTerrainHeight(
-      this.pos.x + right.x * (p.width * 0.5),
-      this.pos.z + right.z * (p.width * 0.5)
-    );
-    const hLeft = getTerrainHeight(
-      this.pos.x - right.x * (p.width * 0.5),
-      this.pos.z - right.z * (p.width * 0.5)
-    );
+    // === INDEPENDENT 4-WHEEL SUSPENSION PHYSICS ===
+    // Sample exact ground height under each individual wheel (FL, FR, RL, RR)
+    const wheelGroundHeights = [];
+    for (let i = 0; i < this.wheelEntries.length; i++) {
+      const we = this.wheelEntries[i];
+      const wx = this.pos.x + right.x * we.x + forward.x * we.z;
+      const wz = this.pos.z + right.z * we.x + forward.z * we.z;
+      wheelGroundHeights.push(getTerrainHeight(wx, wz));
+    }
 
-    const pitch = Math.atan2(hBack - hFront, sampleDist * 2);
-    const roll = Math.atan2(hLeft - hRight, p.width);
+    // Support height: use the top 3 wheels so if 1 wheel hangs over an edge/curb/slope,
+    // the chassis stays supported by the other 3 wheels while the hanging wheel droops down!
+    const sortedH = [...wheelGroundHeights].sort((a, b) => b - a);
+    const supportY = (sortedH[0] + sortedH[1] + sortedH[2]) / 3;
+
+    // Spring-damper vertical chassis motion (allows slight airtime over dunes!)
+    const targetY = supportY;
+    if (this.pos.y > targetY + 0.04) {
+      this.velY -= 22 * dt;
+      this.pos.y += this.velY * dt;
+      if (this.pos.y < targetY) {
+        this.pos.y = targetY;
+        this.velY = 0;
+      }
+    } else {
+      this.pos.y = THREE.MathUtils.lerp(this.pos.y, targetY, Math.min(1, dt * 16));
+      this.velY = 0;
+    }
+
+    // Pitch & roll from wheel contact heights (clamped per wheel suspension travel)
+    const hFL = wheelGroundHeights[0];
+    const hFR = wheelGroundHeights[1];
+    const hRL = wheelGroundHeights[2];
+    const hRR = wheelGroundHeights[3];
+    const clampH = (h) => THREE.MathUtils.clamp(h, this.pos.y - 0.65, this.pos.y + 0.45);
+    const cFL = clampH(hFL);
+    const cFR = clampH(hFR);
+    const cRL = clampH(hRL);
+    const cRR = clampH(hRR);
+
+    const pitch = Math.atan2((cRL + cRR) * 0.5 - (cFL + cFR) * 0.5, p.length * 0.64);
+    const roll = Math.atan2((cFL + cRL) * 0.5 - (cFR + cRR) * 0.5, p.width);
 
     this.group.position.copy(this.pos);
     this.group.rotation.order = 'YXZ';
     this.group.rotation.y = this.yaw;
-    this.group.rotation.x = THREE.MathUtils.lerp(this.group.rotation.x, pitch, Math.min(1, dt * 10));
-    this.group.rotation.z = THREE.MathUtils.lerp(this.group.rotation.z, roll, Math.min(1, dt * 10));
+    this.group.rotation.x = THREE.MathUtils.lerp(this.group.rotation.x, pitch, Math.min(1, dt * 11));
+    this.group.rotation.z = THREE.MathUtils.lerp(this.group.rotation.z, roll, Math.min(1, dt * 11));
 
-    // Wheel animations
-    for (const piv of this.frontWheelPivots) {
-      piv.rotation.y = this.steerAngle;
-    }
+    // Per-wheel independent vertical droop/compression!
     const wheelSpin = (forwardSpeed / p.wheelRadius) * dt;
-    for (const w of this.allWheelMeshes) {
-      w.rotation.x += wheelSpin;
+    for (let i = 0; i < this.wheelEntries.length; i++) {
+      const we = this.wheelEntries[i];
+      const deltaY = wheelGroundHeights[i] - this.pos.y;
+      const desiredWheelY = p.wheelRadius + THREE.MathUtils.clamp(deltaY, -0.58, 0.3);
+      we.currentY = THREE.MathUtils.lerp(we.currentY, desiredWheelY, Math.min(1, dt * 18));
+      we.pivot.position.y = we.currentY;
+      if (we.front) we.pivot.rotation.y = this.steerAngle;
+      we.wheel.rotation.x += wheelSpin;
     }
 
-    // Brake light glow
     this.brakeLightMat.emissiveIntensity = this.isBraking ? 2.2 : this.lightsOn ? 0.55 : 0.1;
 
-    // Emit surface particles (mud splashes, sand dust, drift smoke)
+    // Particles
     if (particles && Math.abs(forwardSpeed) > 4) {
       const drifting = Math.abs(lateralSpeed) > 3.5 || handbrake;
-      if (surf.isMud && Math.random() < 0.65) {
+      if (surf.waterDepth > 0.15 && Math.random() < 0.7) {
+        this._emitRearWheelParticle(particles, forward, right, 0xbae6fd, 1.0, 0.5);
+      } else if (surf.isMud && Math.random() < 0.65) {
         this._emitRearWheelParticle(particles, forward, right, 0x4a3018, 0.9, 0.55);
       } else if (surf.isSand && (Math.random() < 0.45 || drifting)) {
         this._emitRearWheelParticle(particles, forward, right, 0xd9b36c, 1.1, 0.7);
@@ -557,9 +774,8 @@ export class Vehicle {
   }
 
   getExitPosition() {
-    // Exit to the left side of the car and push out of any nearby wall/tree
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const exitPos = this.pos.clone().addScaledVector(right, -(this.preset.width * 0.5 + 1.4));
+    const exitPos = this.pos.clone().addScaledVector(right, -(this.preset.width * 0.5 + 1.45));
     resolveCollisions(exitPos, 0.55);
     exitPos.y = getTerrainHeight(exitPos.x, exitPos.z);
     return exitPos;

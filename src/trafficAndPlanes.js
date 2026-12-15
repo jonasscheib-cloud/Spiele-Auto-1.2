@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HALF_WORLD, RUNWAY } from './worldData.js';
+import { HIGHWAY_EXTENT, RUNWAY } from './worldData.js';
 
 export class TrafficAndPlanes {
   constructor(scene) {
@@ -95,10 +95,10 @@ export class TrafficAndPlanes {
     const colors = [0xf8fafc, 0x38bdf8, 0xfbbf24, 0x94a3b8];
     // Simple square loop around city streets: x in [-270, -90], z in [-270, -90]
     const waypoints = [
-      [-90, -90],
-      [-270, -90],
-      [-270, -270],
-      [-90, -270],
+      [-95, -95],
+      [-285, -95],
+      [-285, -285],
+      [-95, -285],
     ];
     for (let i = 0; i < 4; i++) {
       const mesh = this._buildSimpleCar(colors[i % colors.length]);
@@ -220,8 +220,8 @@ export class TrafficAndPlanes {
           }
         }
         car.x += car.dir * speed * dt;
-        if (car.x > HALF_WORLD - 10) car.x = -HALF_WORLD + 12;
-        if (car.x < -HALF_WORLD + 10) car.x = HALF_WORLD - 12;
+        if (car.x > HIGHWAY_EXTENT - 15) car.x = -HIGHWAY_EXTENT + 18;
+        if (car.x < -HIGHWAY_EXTENT + 15) car.x = HIGHWAY_EXTENT - 18;
         car.mesh.position.set(car.x, 0, car.z);
       } else {
         // City loop

@@ -1,65 +1,60 @@
 import * as THREE from 'three';
 import { getTerrainHeight, getSurfaceInfo } from './worldData.js';
+import { t } from './i18n.js';
 
 export const RACES = [
   {
     id: 'autobahn-sprint',
-    name: 'Autobahn-Sprint',
-    desc: 'Highspeed-Rennen über die Autobahn & Landstraße',
-    startX: -240,
+    startX: -270,
     startZ: 6,
-    startYaw: Math.PI / 2, // Facing +X (East)
-    aiSpeed: 40,
+    startYaw: Math.PI / 2,
+    aiSpeed: 42,
     rewards: [1000, 550, 350, 200],
     checkpoints: [
-      [-120, 6],
-      [0, 6],
-      [140, 6],
-      [270, 6],
-      [330, -6],
-      [190, -6],
-      [40, -6],
-      [-120, -6],
+      [-130, 6],
+      [20, 6],
+      [180, 6],
+      [340, 6],
+      [390, -6],
+      [210, -6],
+      [30, -6],
+      [-150, -6],
     ],
   },
   {
     id: 'desert-rally',
-    name: 'Wüsten-Rallye',
-    desc: 'Drift-Rennen durch Dünen, Felsen & Oase',
-    startX: 55,
-    startZ: -45,
+    startX: 60,
+    startZ: -48,
     startYaw: Math.PI * 0.72,
-    aiSpeed: 34,
+    aiSpeed: 35,
     rewards: [1200, 650, 400, 250],
     checkpoints: [
-      [135, -75],
-      [240, -70],
-      [310, -150],
-      [260, -255],
-      [165, -280],
-      [95, -210],
-      [120, -125],
-      [55, -45],
+      [155, -80],
+      [285, -78],
+      [365, -170],
+      [300, -295],
+      [180, -325],
+      [105, -230],
+      [130, -135],
+      [60, -48],
     ],
   },
   {
     id: 'forest-mud-cup',
-    name: 'Wald- & Matsch-Cup',
-    desc: 'Offroad-Rennen durch Waldwege & Matschlöcher',
     startX: -48,
-    startZ: 72,
-    startYaw: -Math.PI * 0.35,
-    aiSpeed: 29,
+    startZ: 75,
+    startYaw: -Math.PI * 0.45,
+    aiSpeed: 30,
     rewards: [1400, 750, 450, 300],
     checkpoints: [
-      [-115, 115],
-      [-210, 145],
-      [-285, 225],
-      [-235, 305],
-      [-135, 275],
-      [-85, 205],
-      [-120, 140],
-      [-48, 72],
+      [-115, 225],
+      [-235, 235],
+      [-345, 285],
+      [-270, 375],
+      [-155, 365],
+      [-75, 315],
+      [-55, 200],
+      [-48, 75],
     ],
   },
 ];
@@ -69,14 +64,14 @@ export class RaceSystem {
     this.scene = scene;
     this.garageSystem = garageSystem;
     this.activeRace = null;
-    this.state = 'idle'; // 'idle' | 'countdown' | 'racing'
+    this.state = 'idle';
     this.countdown = 0;
     this.elapsed = 0;
     this.playerCp = 0;
     this.playerFinished = false;
     this.playerRank = 1;
     this.finishOrder = [];
-    this.opponents = []; // { mesh, pos, yaw, cp, speed, baseSpeed, finished, name, color }
+    this.opponents = [];
     this.startRings = [];
 
     this._buildStartMarkers(scene);
@@ -123,7 +118,6 @@ export class RaceSystem {
   }
 
   _buildCheckpointVisuals(scene) {
-    // Active checkpoint tall glowing beacon ring
     this.cpGroup = new THREE.Group();
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xfacc15,
@@ -142,8 +136,8 @@ export class RaceSystem {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(6.8, 6.8, 28, 24, 1, true), beamMat);
-    beam.position.y = 14;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(6.8, 6.8, 30, 24, 1, true), beamMat);
+    beam.position.y = 15;
     this.cpGroup.add(ring, beam);
     this.cpGroup.visible = false;
     scene.add(this.cpGroup);
@@ -165,7 +159,7 @@ export class RaceSystem {
     });
   }
 
-  findNearbyRaceStart(pos, maxDist = 8.5) {
+  findNearbyRaceStart(pos, maxDist = 9.0) {
     if (this.state !== 'idle') return null;
     for (const r of RACES) {
       if (Math.hypot(pos.x - r.startX, pos.z - r.startZ) <= maxDist) {
@@ -194,7 +188,6 @@ export class RaceSystem {
     win.position.set(0, 1.34, -0.2);
     g.add(win);
 
-    // Racing spoiler
     const wing = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 0.42), darkMat);
     wing.position.set(0, 1.32, -2.05);
     g.add(wing);
@@ -220,7 +213,6 @@ export class RaceSystem {
     this.finishOrder = [];
     this.elResult.classList.add('hidden');
 
-    // Place player at starting grid
     const fwd = new THREE.Vector3(Math.sin(race.startYaw), 0, Math.cos(race.startYaw));
     const right = new THREE.Vector3(Math.cos(race.startYaw), 0, -Math.sin(race.startYaw));
 
@@ -229,12 +221,11 @@ export class RaceSystem {
     playerVehicle.vel.set(0, 0, 0);
     playerVehicle.speed = 0;
 
-    // Spawn 3 AI opponents on the grid
     this._clearOpponents();
     const aiConfigs = [
-      { name: 'KI-Blitz', color: 0x06b6d4, speedMult: 1.06, lat: 3.4, back: -0.5 },
-      { name: 'KI-Fury', color: 0xa855f7, speedMult: 0.98, lat: -3.4, back: -3.5 },
-      { name: 'KI-Turbo', color: 0xf43f5e, speedMult: 0.9, lat: 3.4, back: -6.0 },
+      { name: 'AI-1', color: 0x06b6d4, speedMult: 1.06, lat: 3.4, back: -0.5 },
+      { name: 'AI-2', color: 0xa855f7, speedMult: 0.98, lat: -3.4, back: -3.5 },
+      { name: 'AI-3', color: 0xf43f5e, speedMult: 0.9, lat: 3.4, back: -6.0 },
     ];
 
     for (const cfg of aiConfigs) {
@@ -262,7 +253,7 @@ export class RaceSystem {
 
     this._positionCheckpointMarker();
     this.cpGroup.visible = true;
-    this.elRaceName.textContent = race.name;
+    this.elRaceName.textContent = t(`races.${race.id}`);
     this.elRaceHud.classList.remove('hidden');
   }
 
@@ -301,7 +292,6 @@ export class RaceSystem {
   }
 
   update(dt, nowSec, playerVehicle) {
-    // Animate start pad rings
     const pulse = 1 + Math.sin(nowSec * 3.5) * 0.06;
     for (const r of this.startRings) {
       r.scale.setScalar(pulse);
@@ -311,7 +301,6 @@ export class RaceSystem {
 
     if (this.state === 'countdown') {
       this.countdown -= dt;
-      // Keep player vehicle parked on the grid during countdown
       if (playerVehicle) {
         playerVehicle.vel.set(0, 0, 0);
         playerVehicle.speed = 0;
@@ -321,18 +310,16 @@ export class RaceSystem {
       else if (this.countdown > 1.2) this.elCountdown.textContent = '2';
       else if (this.countdown > 0.2) this.elCountdown.textContent = '1';
       else {
-        this.elCountdown.textContent = 'LOS!';
+        this.elCountdown.textContent = 'GO!';
         this.state = 'racing';
         setTimeout(() => this.elCountdown.classList.add('hidden'), 650);
       }
       return;
     }
 
-    // Active racing!
     this.elapsed += dt;
     const cps = this.activeRace.checkpoints;
 
-    // Update AI Opponents
     for (const op of this.opponents) {
       if (op.finished) {
         op.speed *= Math.max(0, 1 - 2.5 * dt);
@@ -379,10 +366,9 @@ export class RaceSystem {
       op.mesh.rotation.y = op.yaw;
     }
 
-    // Check player checkpoint progress
     if (playerVehicle && !this.playerFinished) {
       const cp = cps[this.playerCp];
-      if (Math.hypot(playerVehicle.pos.x - cp[0], playerVehicle.pos.z - cp[1]) < 11.5) {
+      if (Math.hypot(playerVehicle.pos.x - cp[0], playerVehicle.pos.z - cp[1]) < 12) {
         this.playerCp++;
         if (this.playerCp >= cps.length) {
           this.playerFinished = true;
@@ -394,7 +380,6 @@ export class RaceSystem {
       }
     }
 
-    // Compute live rank (1..4)
     if (playerVehicle) {
       const pScore = this._progressScore(this.playerCp, playerVehicle.pos, cps);
       let rank = 1;
@@ -407,7 +392,7 @@ export class RaceSystem {
       this.playerRank = rank;
     }
 
-    // Update Race HUD
+    this.elRaceName.textContent = t(`races.${this.activeRace.id}`);
     this.elRacePos.textContent = `${this.playerRank}. / 4`;
     this.elRaceCp.textContent = `${this.playerCp} / ${cps.length}`;
     this.elRaceTimer.textContent = `${this.elapsed.toFixed(1)}s`;
@@ -425,17 +410,17 @@ export class RaceSystem {
     const prize = this.activeRace.rewards[Math.min(3, Math.max(0, place - 1))];
     this.garageSystem.addMoney(prize);
 
+    const raceName = t(`races.${this.activeRace.id}`);
     const isWin = place === 1;
     this.elResultTitle.textContent = isWin
-      ? `SIEG! 1. Platz (${this.activeRace.name})`
-      : `Ziel erreicht: ${place}. Platz`;
+      ? t('raceWinTitle', { name: raceName })
+      : t('raceFinishTitle', { place });
     this.elResultSub.textContent = isWin
-      ? `Du hast alle 3 KI-Gegner in ${this.elapsed.toFixed(1)}s geschlagen! Extra Sieg-Prämie!`
-      : `Zeit: ${this.elapsed.toFixed(1)}s — Verbessere dein Auto in der Werkstatt für Platz 1!`;
+      ? t('raceWinSub', { time: this.elapsed.toFixed(1) })
+      : t('raceFinishSub', { time: this.elapsed.toFixed(1) });
     this.elResultPrize.textContent = `+${prize.toLocaleString('de-DE')} €`;
     this.elResult.classList.remove('hidden');
 
-    // Clean up race state
     this.state = 'idle';
     this.activeRace = null;
     this.cpGroup.visible = false;

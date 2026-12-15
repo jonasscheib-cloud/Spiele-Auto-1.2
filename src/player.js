@@ -1,12 +1,20 @@
 import * as THREE from 'three';
-import { getTerrainHeight, getSurfaceInfo, resolveCollisions } from './worldData.js';
+import {
+  WATER_LEVEL,
+  getTerrainHeight,
+  getWaterDepth,
+  getSurfaceInfo,
+  resolveCollisions,
+} from './worldData.js';
 
 export class PlayerCharacter {
   constructor(scene) {
     this.group = new THREE.Group();
     this.pos = new THREE.Vector3(-25, 0, -32);
-    this.yaw = 0;
+    this.velX = 0;
+    this.velZ = 0;
     this.velY = 0;
+    this.yaw = 0;
     this.onGround = true;
     this.walkCycle = 0;
     this.visible = false;
@@ -24,30 +32,25 @@ export class PlayerCharacter {
     const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
     const packMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.75 });
 
-    // Torso
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.34), jacketMat);
     torso.position.y = 1.18;
     torso.castShadow = true;
     this.group.add(torso);
 
-    // Backpack (helps tell front from back clearly)
     const pack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 0.2), packMat);
     pack.position.set(0, 1.2, -0.24);
     pack.castShadow = true;
     this.group.add(pack);
 
-    // Head
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), skinMat);
     head.position.y = 1.78;
     head.castShadow = true;
     this.group.add(head);
 
-    // Cap
     const cap = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.48), pantsMat);
     cap.position.set(0, 1.98, 0.04);
     this.group.add(cap);
 
-    // Arms
     const armGeo = new THREE.BoxGeometry(0.18, 0.62, 0.18);
     this.leftArm = new THREE.Group();
     this.leftArm.position.set(-0.42, 1.46, 0);
@@ -65,7 +68,6 @@ export class PlayerCharacter {
     this.rightArm.add(raMesh);
     this.group.add(this.rightArm);
 
-    // Legs
     const legGeo = new THREE.BoxGeometry(0.22, 0.76, 0.22);
     const shoeGeo = new THREE.BoxGeometry(0.24, 0.14, 0.32);
 
@@ -92,8 +94,10 @@ export class PlayerCharacter {
 
   spawnAt(position, yaw) {
     this.pos.copy(position);
-    this.pos.y = getTerrainHeight(this.pos.x, this.pos.z);
+    this.pos.y = Math.max(getTerrainHeight(this.pos.x, this.pos.z), WATER_LEVEL - 1.1);
     this.yaw = yaw;
+    this.velX = 0;
+    this.velZ = 0;
     this.velY = 0;
     this.onGround = true;
     this.visible = true;
@@ -111,11 +115,11 @@ export class PlayerCharacter {
     if (!this.visible) return null;
 
     const surf = getSurfaceInfo(this.pos.x, this.pos.z);
-    const mudSlow = surf.isMud ? 0.55 : 1.0;
-    const moveSpeed = (input.boost ? 12.5 : 7.2) * mudSlow;
+    const waterDepth = getWaterDepth(this.pos.x, this.pos.z);
+    const swimming = waterDepth > 1.15;
+    const mudSlow = surf.isMud ? 0.55 : swimming ? 0.58 : 1.0;
+    const targetSpeed = (input.boost ? 12.8 : 7.4) * mudSlow;
 
-    // Movement vector relative to mouse camera yaw
-    // Forward direction of camera is (-sin(cameraYaw), -cos(cameraYaw))
     let moveX = 0;
     let moveZ = 0;
     const camFwdX = -Math.sin(cameraYaw);
@@ -128,34 +132,50 @@ export class PlayerCharacter {
     if (input.right) { moveX += camRightX; moveZ += camRightZ; }
     if (input.left) { moveX -= camRightX; moveZ -= camRightZ; }
 
-    const moving = moveX * moveX + moveZ * moveZ > 0.001;
-    if (moving) {
+    const hasInput = moveX * moveX + moveZ * moveZ > 0.001;
+    let desiredVX = 0;
+    let desiredVZ = 0;
+    if (hasInput) {
       const len = Math.hypot(moveX, moveZ);
-      moveX /= len;
-      moveZ /= len;
-      this.pos.x += moveX * moveSpeed * dt;
-      this.pos.z += moveZ * moveSpeed * dt;
+      desiredVX = (moveX / len) * targetSpeed;
+      desiredVZ = (moveZ / len) * targetSpeed;
+    }
 
-      const targetYaw = Math.atan2(moveX, moveZ);
+    // Smooth acceleration & inertia (slower responsiveness in air or water!)
+    const accelLerp = this.onGround ? (swimming ? 5.5 : 14) : 4.2;
+    this.velX = THREE.MathUtils.lerp(this.velX, desiredVX, Math.min(1, dt * accelLerp));
+    this.velZ = THREE.MathUtils.lerp(this.velZ, desiredVZ, Math.min(1, dt * accelLerp));
+
+    this.pos.x += this.velX * dt;
+    this.pos.z += this.velZ * dt;
+
+    const horizSpeed = Math.hypot(this.velX, this.velZ);
+    if (horizSpeed > 0.4) {
+      const targetYaw = Math.atan2(this.velX, this.velZ);
       let diff = targetYaw - this.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      this.yaw += diff * Math.min(1, dt * 12);
-
-      this.walkCycle += dt * (input.boost ? 13 : 8.5);
+      this.yaw += diff * Math.min(1, dt * 11);
+      this.walkCycle += dt * (horizSpeed * 1.15);
     } else {
       this.walkCycle = 0;
     }
 
-    // Jump & gravity
-    if (input.handbrake && this.onGround) {
-      this.velY = 8.8;
-      this.onGround = false;
+    // Jump & gravity / buoyant swimming
+    if (swimming) {
+      const swimY = WATER_LEVEL - 1.1;
+      this.pos.y = THREE.MathUtils.lerp(this.pos.y, swimY, Math.min(1, dt * 6));
+      this.velY = 0;
+      this.onGround = true;
+    } else {
+      if (input.handbrake && this.onGround) {
+        this.velY = 9.0;
+        this.onGround = false;
+      }
+      this.velY -= 25 * dt;
+      this.pos.y += this.velY * dt;
     }
-    this.velY -= 24 * dt;
-    this.pos.y += this.velY * dt;
 
-    // Collisions against world + parked vehicles
     resolveCollisions(this.pos, this.collisionRadius);
     for (const v of vehicles) {
       const dx = this.pos.x - v.pos.x;
@@ -171,22 +191,22 @@ export class PlayerCharacter {
     }
 
     const groundY = getTerrainHeight(this.pos.x, this.pos.z);
-    if (this.pos.y <= groundY) {
+    if (!swimming && this.pos.y <= groundY) {
       this.pos.y = groundY;
       this.velY = 0;
       this.onGround = true;
     }
 
-    // Animate limbs
-    const swing = moving ? Math.sin(this.walkCycle) * 0.75 : 0;
-    this.leftLeg.rotation.x = swing;
-    this.rightLeg.rotation.x = -swing;
-    this.leftArm.rotation.x = -swing * 0.8;
-    this.rightArm.rotation.x = swing * 0.8;
+    // Limb animation (with smooth damping to idle)
+    const targetSwing = horizSpeed > 0.5 ? Math.sin(this.walkCycle) * Math.min(0.85, horizSpeed * 0.08) : 0;
+    this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, targetSwing, Math.min(1, dt * 14));
+    this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, -targetSwing, Math.min(1, dt * 14));
+    this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, -targetSwing * 0.8, Math.min(1, dt * 14));
+    this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, targetSwing * 0.8, Math.min(1, dt * 14));
 
     this.group.position.copy(this.pos);
     this.group.rotation.y = this.yaw;
 
-    return { surf, speed: moving ? moveSpeed : 0 };
+    return { surf, speed: horizSpeed };
   }
 }
