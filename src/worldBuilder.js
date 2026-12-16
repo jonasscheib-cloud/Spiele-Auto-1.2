@@ -492,6 +492,11 @@ function buildCity(scene, rng, nightEmissives) {
       // Skip blocks too close to ocean coast
       if (getIslandMask(bx, bz).margin < 65) continue;
 
+      // Reserve clean plots for the Car Dealership (-50, -142) and Buyable City House (-238, -142)
+      if ((bx === -50 && bz === -142) || (bx === -238 && bz === -142)) {
+        continue;
+      }
+
       // Central City Park at (-142, -142)
       if (bx === -142 && bz === -142) {
         const park = new THREE.Mesh(

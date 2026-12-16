@@ -12,18 +12,19 @@ import { sound } from './audio.js';
 export const VEHICLE_PRESETS = [
   {
     id: 'sportwagen',
+    price: 7500,
     color: 0xdc2626,
     accent: 0x111827,
     startPos: [-28, -32],
     startYaw: Math.PI * 0.5,
-    maxSpeed: 64,       // ~230 km/h
+    maxSpeed: 64,
     accel: 39,
     brake: 56,
     turnSpeed: 2.65,
     gripMult: 1.08,
     mudResistance: 0.14,
     sandBonus: 0.02,
-    cogRoll: 0.55,      // Low center of gravity -> crisp cornering
+    cogRoll: 0.55,
     width: 2.18,
     height: 1.02,
     length: 4.58,
@@ -35,18 +36,19 @@ export const VEHICLE_PRESETS = [
   },
   {
     id: 'gklasse',
+    price: 9000,
     color: 0x2f4f38,
     accent: 0x14171c,
     startPos: [-48, 48],
     startYaw: Math.PI * 0.85,
-    maxSpeed: 47,       // ~170 km/h
-    accel: 33,          // High low-end torque
+    maxSpeed: 47,
+    accel: 33,
     brake: 44,
     turnSpeed: 2.05,
     gripMult: 0.96,
-    mudResistance: 0.94, // Unstoppable offroader
+    mudResistance: 0.94,
     sandBonus: 0.32,
-    cogRoll: 1.35,      // Higher center of gravity -> noticeable offroad roll
+    cogRoll: 1.35,
     width: 2.34,
     height: 1.72,
     length: 4.78,
@@ -58,14 +60,15 @@ export const VEHICLE_PRESETS = [
   },
   {
     id: 'aklasse',
+    price: 0,
     color: 0x3b82f6,
     accent: 0x1e293b,
-    startPos: [-95, -132],
-    startYaw: 0,
-    maxSpeed: 49,       // ~176 km/h
+    startPos: [-32, -32],
+    startYaw: Math.PI * 0.5,
+    maxSpeed: 49,
     accel: 31,
     brake: 52,
-    turnSpeed: 2.85,    // Super nimble city hatchback
+    turnSpeed: 2.85,
     gripMult: 1.04,
     mudResistance: 0.24,
     sandBonus: 0.04,
@@ -76,21 +79,22 @@ export const VEHICLE_PRESETS = [
     wheelRadius: 0.4,
     rideHeight: 0.36,
     fuelCapacity: 50,
-    fuelBurnRate: 0.75, // Very economical!
+    fuelBurnRate: 0.75,
     style: 'aklasse',
   },
   {
     id: 'suv',
+    price: 2500,
     color: 0x64748b,
     accent: 0x1f2937,
     startPos: [68, -48],
     startYaw: -Math.PI * 0.3,
-    maxSpeed: 51,       // ~184 km/h
+    maxSpeed: 51,
     accel: 30,
     brake: 47,
     turnSpeed: 2.25,
     gripMult: 1.0,
-    mudResistance: 0.62, // Versatile road + light offroad
+    mudResistance: 0.62,
     sandBonus: 0.2,
     cogRoll: 1.08,
     width: 2.24,
@@ -104,14 +108,15 @@ export const VEHICLE_PRESETS = [
   },
   {
     id: 'mklasse',
+    price: 4500,
     color: 0x1e293b,
-    accent: 0xcbd5e1,   // Luxury chrome trim
+    accent: 0xcbd5e1,
     startPos: [130, 120],
     startYaw: 0,
-    maxSpeed: 56,       // ~202 km/h luxury V8 SUV
+    maxSpeed: 56,
     accel: 34,
     brake: 50,
-    turnSpeed: 2.18,    // Calm, planted luxury steering
+    turnSpeed: 2.18,
     gripMult: 1.05,
     mudResistance: 0.68,
     sandBonus: 0.22,
@@ -267,6 +272,9 @@ export class Vehicle {
     this.parts = {};
     this._initPartStates();
     this.damageCooldown = 0;
+    this.lastImpactTime = -999;
+    this.owned = true;
+    this.isAirborne = false;
 
     this.collisionRadius = preset.length * 0.42;
     this.wheelEntries = [];
@@ -274,6 +282,8 @@ export class Vehicle {
     this.leftBlinkerMats = [];
     this.rightBlinkerMats = [];
     this.partMeshes = {};
+    this.steeringWheel = null;
+    this.wipers = [];
 
     this.upgradeStats = {
       speedMult: 1,
@@ -288,6 +298,11 @@ export class Vehicle {
     this.group.position.copy(this.pos);
     this.group.rotation.y = this.yaw;
     scene.add(this.group);
+  }
+
+  setOwned(owned) {
+    this.owned = owned;
+    this.group.visible = owned;
   }
 
   _initPartStates() {
@@ -407,6 +422,7 @@ export class Vehicle {
   applyImpactDamage(impactSpeed, localDirX, localDirZ, particles) {
     if (impactSpeed < 7.5 || this.damageCooldown > 0) return;
     this.damageCooldown = 0.35;
+    this.lastImpactTime = performance.now() * 0.001;
     sound.playCrash(impactSpeed);
     const severity = Math.min(70, (impactSpeed - 6.5) * 3.4);
 
@@ -600,6 +616,18 @@ export class Vehicle {
     dash.position.set(0, baseY + 0.52, 0.55);
     this.bodyGroup.add(dash);
 
+    // 3D Steering Wheel on driver side (+X is left when facing +Z) for Cockpit Camera!
+    const swGroup = new THREE.Group();
+    swGroup.position.set(0.42, baseY + 0.72, 0.34);
+    swGroup.rotation.x = 0.32;
+    const swRim = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.028, 8, 18), darkMat);
+    const swSpoke = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.032, 0.03), chromeMat);
+    const swHub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 10), darkMat);
+    swHub.rotation.x = Math.PI / 2;
+    swGroup.add(swRim, swSpoke, swHub);
+    this.bodyGroup.add(swGroup);
+    this.steeringWheel = swGroup;
+
     // Destructible Front Bumper
     const frontBumper = new THREE.Mesh(
       new THREE.BoxGeometry(p.width + 0.08, p.style === 'gklasse' ? 0.34 : 0.24, 0.26),
@@ -695,6 +723,18 @@ export class Vehicle {
     wind.rotation.x = isBoxy ? -0.1 : isSport ? -0.58 : -0.42;
     this.bodyGroup.add(wind);
     this.partMeshes.windshield = wind;
+
+    // 2 Animated Windshield Wipers (active when raining!)
+    for (const wx of [-0.36, 0.36]) {
+      const wpPivot = new THREE.Group();
+      wpPivot.position.set(wx, baseY + chassisH + 0.06, cabZ + cabLen * (isBoxy ? 0.5 : 0.49));
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.55, 0.03), darkMat);
+      blade.position.set(0, 0.26, 0.02);
+      wpPivot.add(blade);
+      wpPivot.rotation.z = 0.65;
+      this.bodyGroup.add(wpPivot);
+      this.wipers.push(wpPivot);
+    }
 
     const rearWin = new THREE.Mesh(
       new THREE.BoxGeometry(p.width * 0.8, cabH * 0.86, 0.09),
@@ -847,10 +887,22 @@ export class Vehicle {
     this.pos.y = getTerrainHeight(this.pos.x, this.pos.z);
   }
 
-  update(dt, input, isControlled, particles, otherVehicles, nightFactor = 0, nowSec = 0) {
+  update(dt, input, isControlled, particles, otherVehicles, nightFactor = 0, nowSec = 0, isRaining = false) {
+    if (!this.owned) return getSurfaceInfo(this.pos.x, this.pos.z);
     const p = this.preset;
     const surf = getSurfaceInfo(this.pos.x, this.pos.z);
     if (this.damageCooldown > 0) this.damageCooldown -= dt;
+
+    // Animate 3D steering wheel & windshield wipers
+    if (this.steeringWheel) {
+      this.steeringWheel.rotation.z = this.steerAngle * 3.8;
+    }
+    if (this.wipers.length) {
+      const targetAngle = isRaining ? Math.sin(nowSec * 5.2) * 0.72 : 0.78;
+      for (const wp of this.wipers) {
+        wp.rotation.z = THREE.MathUtils.lerp(wp.rotation.z, targetAngle, Math.min(1, dt * 10));
+      }
+    }
 
     // Auto low-beam headlights at night unless user manually toggled
     if (isControlled && !this.manualLightOverride) {
@@ -911,14 +963,15 @@ export class Vehicle {
       this.rightDoorPivot.rotation.y = this.doorAnim * 1.15;
     }
 
-    // Surface + Upgrade + Wheel Damage physics modifiers
+    // Surface + Upgrade + Wheel Damage + Rain physics modifiers
     const u = this.upgradeStats;
+    const rainGripMult = isRaining ? 0.84 : 1.0;
     const wheelHealthFactor = 0.55 + 0.45 * (this.parts.wheels.hp / 100);
     const effMudRes = Math.min(0.98, p.mudResistance + u.mudBonus);
     const effSandBonus = p.sandBonus + u.sandBonus;
     let maxSpeedMult = surf.maxSpeedMult * wheelHealthFactor;
     let drag = surf.drag;
-    let lateralGrip = surf.lateralGrip * p.gripMult * wheelHealthFactor * (1 + (u.handlingMult - 1) * 0.5);
+    let lateralGrip = surf.lateralGrip * p.gripMult * wheelHealthFactor * rainGripMult * (1 + (u.handlingMult - 1) * 0.5);
 
     if (surf.isMud) {
       maxSpeedMult = THREE.MathUtils.lerp(surf.maxSpeedMult, 0.96, effMudRes) * wheelHealthFactor;

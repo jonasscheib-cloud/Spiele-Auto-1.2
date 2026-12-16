@@ -67,6 +67,9 @@ export class GarageSystem {
     this.vehicles = vehicles;
     this.money = 300;
     this.upgrades = {};
+    this.ownedVehicles = ['aklasse'];
+    this.ownedHouses = [];
+    this.ownedAppliances = {};
     this.padRings = [];
     this.emblems = [];
     this.isOpen = false;
@@ -76,6 +79,7 @@ export class GarageSystem {
 
     this._loadSave();
     this._applyAllUpgrades();
+    this._syncVehicleOwnership();
     this._build3DGarages(scene);
     this._bindUI();
   }
@@ -91,9 +95,21 @@ export class GarageSystem {
         if (parsed.upgrades && typeof parsed.upgrades === 'object') {
           this.upgrades = parsed.upgrades;
         }
+        if (Array.isArray(parsed.ownedVehicles) && parsed.ownedVehicles.length > 0) {
+          this.ownedVehicles = parsed.ownedVehicles;
+        }
+        if (Array.isArray(parsed.ownedHouses)) {
+          this.ownedHouses = parsed.ownedHouses;
+        }
+        if (parsed.ownedAppliances && typeof parsed.ownedAppliances === 'object') {
+          this.ownedAppliances = parsed.ownedAppliances;
+        }
       }
     } catch {
       // ignore
+    }
+    if (!this.ownedVehicles.includes('aklasse')) {
+      this.ownedVehicles.push('aklasse');
     }
     for (const v of this.vehicles) {
       if (!this.upgrades[v.preset.id]) {
@@ -112,11 +128,71 @@ export class GarageSystem {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ money: this.money, upgrades: this.upgrades })
+        JSON.stringify({
+          money: this.money,
+          upgrades: this.upgrades,
+          ownedVehicles: this.ownedVehicles,
+          ownedHouses: this.ownedHouses,
+          ownedAppliances: this.ownedAppliances,
+        })
       );
     } catch {
       // ignore
     }
+  }
+
+  _syncVehicleOwnership() {
+    for (const v of this.vehicles) {
+      v.setOwned(this.ownedVehicles.includes(v.preset.id));
+    }
+  }
+
+  isVehicleOwned(id) {
+    return this.ownedVehicles.includes(id);
+  }
+
+  buyVehicle(id, price) {
+    if (this.isVehicleOwned(id)) return true;
+    if (this.money < price) return false;
+    this.money -= price;
+    this.ownedVehicles.push(id);
+    this._syncVehicleOwnership();
+    this._save();
+    return true;
+  }
+
+  isHouseOwned(id) {
+    return this.ownedHouses.includes(id);
+  }
+
+  buyHouse(id, price) {
+    if (this.isHouseOwned(id)) return true;
+    if (this.money < price) return false;
+    this.money -= price;
+    this.ownedHouses.push(id);
+    this._save();
+    return true;
+  }
+
+  hasAppliance(key) {
+    return !!this.ownedAppliances[key];
+  }
+
+  buyAppliance(key, price) {
+    if (this.hasAppliance(key)) return true;
+    if (this.money < price) return false;
+    this.money -= price;
+    this.ownedAppliances[key] = true;
+    this._save();
+    return true;
+  }
+
+  setVehiclePaintFree(vehicle, hex) {
+    const u = this.upgrades[vehicle.preset.id];
+    if (!u) return;
+    u.colorHex = hex;
+    vehicle.setBodyColor(hex);
+    this._save();
   }
 
   addMoney(amount) {

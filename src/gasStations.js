@@ -154,9 +154,12 @@ export class GasStationSystem {
     this.elRefuelBtn = document.getElementById('gas-refuel-btn');
     this.elDamageInfo = document.getElementById('gas-damage-info');
     this.elRepairBtn = document.getElementById('gas-repair-btn');
+    this.holdingRefuelBtn = false;
+    this.fuelCostAccum = 0;
 
     document.getElementById('gas-close').addEventListener('click', () => this.close());
-    this.elRefuelBtn.addEventListener('click', () => this._handleRefuel());
+    this.elRefuelBtn.addEventListener('pointerdown', () => { this.holdingRefuelBtn = true; });
+    window.addEventListener('pointerup', () => { this.holdingRefuelBtn = false; });
     this.elRepairBtn.addEventListener('click', () => this._handleRepair());
   }
 
@@ -165,6 +168,7 @@ export class GasStationSystem {
     this.isOpen = true;
     this.currentStation = station;
     this.currentVehicle = vehicle;
+    this.holdingRefuelBtn = false;
     if (document.pointerLockElement && document.exitPointerLock) {
       document.exitPointerLock();
     }
@@ -175,6 +179,8 @@ export class GasStationSystem {
   close() {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this.holdingRefuelBtn = false;
+    sound.setFuelPumpActive(false);
     this.overlay.classList.add('hidden');
   }
 
@@ -182,12 +188,30 @@ export class GasStationSystem {
     if (this.isOpen) this._renderUI();
   }
 
-  _getRefuelCost(v) {
-    const missing = Math.max(0, v.fuelCapacity - v.fuel);
-    if (missing < 0.5) return 0;
-    const rawCost = Math.max(10, Math.round(missing * 1.4));
-    // Never soft-lock a player with low cash
-    return this.garageSystem.money < rawCost ? 0 : rawCost;
+  // Active live hold-to-refuel (called every frame when holding G in pump zone or holding modal button)
+  updateRefuel(dt, vehicle, keyGHold) {
+    const inZone = vehicle && this.findNearbyStation(vehicle.pos);
+    const active = !!inZone && (keyGHold || (this.isOpen && this.holdingRefuelBtn));
+    if (!active || vehicle.fuel >= vehicle.fuelCapacity - 0.05) {
+      sound.setFuelPumpActive(false);
+      return false;
+    }
+
+    const litersAdded = Math.min(vehicle.fuelCapacity - vehicle.fuel, 18 * dt);
+    const euroCost = litersAdded * 1.4;
+    // Allow free emergency trickle if player has 0€, otherwise deduct live!
+    if (this.garageSystem.money > 0) {
+      this.fuelCostAccum += euroCost;
+      if (this.fuelCostAccum >= 1) {
+        const deduct = Math.min(this.garageSystem.money, Math.floor(this.fuelCostAccum));
+        this.fuelCostAccum -= deduct;
+        this.garageSystem.addMoney(-deduct);
+      }
+    }
+    vehicle.refuel(litersAdded);
+    sound.setFuelPumpActive(true);
+    if (this.isOpen) this._renderUI();
+    return true;
   }
 
   _getRepairCost(v) {
@@ -195,16 +219,6 @@ export class GasStationSystem {
     if (integrity >= 100 && !v.engineDamaged) return 0;
     const rawCost = Math.max(40, Math.round((100 - integrity) * 2.5));
     return this.garageSystem.money < rawCost ? 0 : rawCost;
-  }
-
-  _handleRefuel() {
-    const v = this.currentVehicle;
-    if (!v) return;
-    const cost = this._getRefuelCost(v);
-    if (cost > 0) this.garageSystem.addMoney(-cost);
-    v.refuel(Infinity);
-    sound.playRefuel();
-    this._renderUI();
   }
 
   _handleRepair() {
@@ -225,21 +239,19 @@ export class GasStationSystem {
     this.elTitle.textContent = `${t(`gasStations.${st.id}`)} — ${t(`vehicles.${v.preset.id}`)}`;
     this.elMoney.textContent = `${this.garageSystem.money.toLocaleString('de-DE')} €`;
 
-    // Fuel section
+    // Live Fuel section
     const fuelPct = Math.round((v.fuel / v.fuelCapacity) * 100);
     const missing = Math.max(0, v.fuelCapacity - v.fuel);
-    const refuelCost = this._getRefuelCost(v);
     this.elFuelInfo.textContent = `${Math.round(v.fuel)} / ${v.fuelCapacity} L (${fuelPct}%)`;
     if (missing < 0.5) {
       this.elRefuelBtn.textContent = t('tankFull');
       this.elRefuelBtn.disabled = true;
     } else {
-      this.elRefuelBtn.textContent =
-        refuelCost === 0 ? `${t('refuelBtn')} (${t('free')})` : `${t('refuelBtn')} (${refuelCost} €)`;
+      this.elRefuelBtn.textContent = t('refuelHoldBtn');
       this.elRefuelBtn.disabled = false;
     }
 
-    // Repair section (lists damaged/detached parts!)
+    // Repair section
     const damagedKeys = v.getDamagedPartKeys();
     const integrity = v.getOverallIntegrity();
     const repairCost = this._getRepairCost(v);

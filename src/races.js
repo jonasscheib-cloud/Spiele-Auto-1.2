@@ -58,6 +58,20 @@ export const RACES = [
       [-48, 75],
     ],
   },
+  {
+    id: 'airport-drag',
+    startX: 98,
+    startZ: 245,
+    startYaw: Math.PI / 2,
+    aiSpeed: 50,
+    rewards: [1100, 600, 350, 200],
+    checkpoints: [
+      [180, 245],
+      [260, 245],
+      [340, 245],
+      [412, 245],
+    ],
+  },
 ];
 
 export class RaceSystem {

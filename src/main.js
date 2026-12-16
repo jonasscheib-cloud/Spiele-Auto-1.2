@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildWorld } from './worldBuilder.js';
-import { getSurfaceInfo } from './worldData.js';
+import { getSurfaceInfo, getTerrainHeight } from './worldData.js';
 import { Vehicle, VEHICLE_PRESETS, ParticleSystem } from './vehicles.js';
 import { PlayerCharacter } from './player.js';
 import { TrafficAndPlanes } from './trafficAndPlanes.js';
@@ -8,6 +8,8 @@ import { Minimap } from './minimap.js';
 import { GarageSystem, GARAGES } from './garageAndUpgrades.js';
 import { GasStationSystem, GAS_STATIONS } from './gasStations.js';
 import { RaceSystem, RACES } from './races.js';
+import { PropertiesAndDealerSystem, DEALER_LOC, HOUSES } from './propertiesAndDealer.js';
+import { JobsAndStuntsSystem, WeatherSystem, TAXI_STOPS, COURIER_HUBS } from './jobsAndWeather.js';
 import { t, cycleLang, setLang, onLangChange, getLang } from './i18n.js';
 import { sound } from './audio.js';
 
@@ -25,7 +27,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
 scene.fog = new THREE.FogExp2(0x87ceeb, 0.0017);
 
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 820);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.15, 820);
 
 // Lighting (Day/Night Cycle)
 const hemiLight = new THREE.HemisphereLight(0xbbe1ff, 0x3b4d3b, 0.9);
@@ -57,7 +59,17 @@ const moonOrb = new THREE.Mesh(
 );
 scene.add(moonOrb);
 
-// Build World, 5 New Vehicles, Player, Traffic, Garages, Gas Stations, Races, Minimap
+// Toast helper
+const elToast = document.getElementById('toast-banner');
+let toastTimeout = null;
+function showToast(msg) {
+  elToast.textContent = msg;
+  elToast.classList.remove('hidden');
+  if (toastTimeout) clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => elToast.classList.add('hidden'), 3600);
+}
+
+// Build World & All Systems
 const world = buildWorld(scene);
 const particles = new ParticleSystem(scene, 200);
 const vehicles = VEHICLE_PRESETS.map((p) => new Vehicle(scene, p));
@@ -67,19 +79,47 @@ const garageSystem = new GarageSystem(scene, vehicles);
 const gasSystem = new GasStationSystem(scene, garageSystem);
 const raceSystem = new RaceSystem(scene, garageSystem);
 const minimap = new Minimap(document.getElementById('minimap'), world.buildingPositions, scene);
+const jobsSystem = new JobsAndStuntsSystem(scene, garageSystem, minimap, showToast);
+const weatherSystem = new WeatherSystem(scene);
 
-// Game state
-let activeVehicle = vehicles[0]; // Start in the new Sportwagen!
+// Game state: Start in owned A-Klasse!
+let activeVehicle = vehicles.find((v) => v.preset.id === 'aklasse') || vehicles[0];
 let timeOfDay = 10.5;
-let cameraMode = 0;
+let cameraMode = 0; // 0 = Follow, 1 = Wide, 2 = Cockpit Interior
+let firstPersonOnFoot = false;
 let started = false;
 let carMenuOpen = false;
 let settingsOpen = false;
 let lastBlinkerPhase = false;
 
-// Mouse camera orbit state (free cursor + drag on canvas)
+const propsSystem = new PropertiesAndDealerSystem(scene, vehicles, garageSystem, {
+  onSpawnVehicle: (veh, posOverride) => {
+    if (posOverride) {
+      veh.pos.set(posOverride.x, getTerrainHeight(posOverride.x, posOverride.z), posOverride.z);
+      veh.vel.set(0, 0, 0);
+      veh.speed = 0;
+      veh.group.position.copy(veh.pos);
+    } else {
+      veh.spawnOnNearestRoad(activeVehicle ? activeVehicle.pos : player.pos);
+    }
+    activeVehicle = veh;
+    player.hide();
+  },
+  onSleep: () => {
+    timeOfDay = (timeOfDay + 8) % 24;
+  },
+  onToast: showToast,
+  onStartVipJob: () => {
+    const v = activeVehicle || vehicles.find((vh) => garageSystem.isVehicleOwned(vh.preset.id));
+    jobsSystem.startVipJob(v);
+  },
+  getActiveVehicle: () => activeVehicle || findNearestVehicle(player.pos, 25) || vehicles.find((vh) => garageSystem.isVehicleOwned(vh.preset.id)),
+  onCoffeeBoost: () => player.activateCoffeeBoost(),
+});
+
+// Mouse camera orbit state
 let camYaw = activeVehicle.yaw + Math.PI;
-let camPitch = 0.3;
+let camPitch = 0.25;
 let camDistZoom = 1.0;
 let lastMouseMoveTime = -10;
 let isDraggingMouse = false;
@@ -93,11 +133,14 @@ const input = {
   right: false,
   handbrake: false,
   boost: false,
+  refuel: false,
 };
 
 // HUD Elements
+const elCrosshair = document.getElementById('crosshair');
 const elBiome = document.getElementById('biome-badge');
 const elSurface = document.getElementById('surface-tag');
+const elRainBadge = document.getElementById('rain-badge');
 const elTime = document.getElementById('time-display');
 const elMode = document.getElementById('mode-display');
 const elMoney = document.getElementById('money-display');
@@ -124,6 +167,8 @@ const startBtn = document.getElementById('start-btn');
 
 // Settings Modal Elements
 const settingsOverlay = document.getElementById('settings-overlay');
+const weatherToggleBtn = document.getElementById('weather-toggle-btn');
+const weatherToggleState = document.getElementById('weather-toggle-state');
 const audioToggleBtn = document.getElementById('audio-toggle-btn');
 const audioToggleState = document.getElementById('audio-toggle-state');
 const volMaster = document.getElementById('vol-master');
@@ -151,11 +196,16 @@ const menuRepairBtn = document.getElementById('menu-repair-btn');
 const menuRepairState = document.getElementById('menu-repair-state');
 const spawnVehicleList = document.getElementById('spawn-vehicle-list');
 
+function isAnyModalOpen() {
+  return settingsOpen || carMenuOpen || garageSystem.isOpen || gasSystem.isOpen || propsSystem.dealerOpen || propsSystem.houseOpen;
+}
+
 function renderSettingsUI() {
   const curLang = getLang();
   for (const btn of langOptBtns) {
     btn.classList.toggle('active', btn.getAttribute('data-lang') === curLang);
   }
+  weatherToggleState.textContent = weatherSystem.isRaining ? t('weatherRain') : t('weatherSunny');
   const s = sound.settings;
   audioToggleState.textContent = s.enabled ? t('soundOn') : t('soundOff');
   volMaster.value = Math.round(s.master * 100);
@@ -167,8 +217,9 @@ function renderSettingsUI() {
 }
 
 function openSettings() {
-  if (garageSystem.isOpen || gasSystem.isOpen) return;
+  if (garageSystem.isOpen || gasSystem.isOpen || propsSystem.dealerOpen || propsSystem.houseOpen) return;
   if (carMenuOpen) closeCarMenu();
+  if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
   settingsOpen = true;
   renderSettingsUI();
   settingsOverlay.classList.remove('hidden');
@@ -179,7 +230,6 @@ function closeSettings() {
   settingsOverlay.classList.add('hidden');
 }
 
-// Apply DE / EN / FR translations across all static [data-i18n] nodes
 function applyLanguage() {
   document.documentElement.lang = getLang();
   document.querySelectorAll('[data-i18n]').forEach((el) => {
@@ -191,6 +241,7 @@ function applyLanguage() {
   document.getElementById('start-lang-btn').textContent = langLabel;
   garageSystem.refreshIfOpen();
   gasSystem.refreshIfOpen();
+  propsSystem.refreshIfOpen();
   if (carMenuOpen) renderCarMenu();
   if (settingsOpen) renderSettingsUI();
 }
@@ -198,7 +249,6 @@ function applyLanguage() {
 onLangChange(applyLanguage);
 applyLanguage();
 
-// Unlock Web Audio + subtle UI click sound on button presses
 document.addEventListener('click', (e) => {
   sound.unlock();
   if (e.target && e.target.closest('button')) {
@@ -206,30 +256,21 @@ document.addEventListener('click', (e) => {
   }
 });
 
-document.getElementById('lang-btn').addEventListener('click', (e) => {
-  cycleLang();
-  e.currentTarget.blur();
-});
-document.getElementById('start-lang-btn').addEventListener('click', (e) => {
-  cycleLang();
-  e.currentTarget.blur();
-});
-document.getElementById('settings-btn').addEventListener('click', (e) => {
-  openSettings();
-  e.currentTarget.blur();
-});
-document.getElementById('start-settings-btn').addEventListener('click', (e) => {
-  openSettings();
-  e.currentTarget.blur();
-});
+document.getElementById('lang-btn').addEventListener('click', (e) => { cycleLang(); e.currentTarget.blur(); });
+document.getElementById('start-lang-btn').addEventListener('click', (e) => { cycleLang(); e.currentTarget.blur(); });
+document.getElementById('settings-btn').addEventListener('click', (e) => { openSettings(); e.currentTarget.blur(); });
+document.getElementById('start-settings-btn').addEventListener('click', (e) => { openSettings(); e.currentTarget.blur(); });
 document.getElementById('settings-close').addEventListener('click', closeSettings);
 document.getElementById('settings-x').addEventListener('click', closeSettings);
 
 for (const btn of langOptBtns) {
-  btn.addEventListener('click', () => {
-    setLang(btn.getAttribute('data-lang'));
-  });
+  btn.addEventListener('click', () => setLang(btn.getAttribute('data-lang')));
 }
+
+weatherToggleBtn.addEventListener('click', () => {
+  weatherSystem.toggleRain();
+  renderSettingsUI();
+});
 
 audioToggleBtn.addEventListener('click', () => {
   sound.setSettings({ enabled: !sound.settings.enabled });
@@ -248,14 +289,11 @@ volSfx.addEventListener('input', () => {
   volSfxVal.textContent = `${volSfx.value}%`;
 });
 
-elRouteClear.addEventListener('click', (e) => {
-  minimap.clearRoute();
-  e.currentTarget.blur();
-});
+elRouteClear.addEventListener('click', (e) => { minimap.clearRoute(); e.currentTarget.blur(); });
 
 function getTargetVehicleForMenu() {
   if (activeVehicle) return activeVehicle;
-  return findNearestVehicle(player.pos, 15) || vehicles[0];
+  return findNearestVehicle(player.pos, 15) || vehicles.find((v) => garageSystem.isVehicleOwned(v.preset.id)) || vehicles[0];
 }
 
 function getLightLabel(v) {
@@ -276,24 +314,32 @@ function renderCarMenu() {
   menuBlinkR.classList.toggle('active', v.blinkerMode === 'right');
   menuBlinkH.classList.toggle('active', v.blinkerMode === 'hazard');
 
+  // ONLY owned vehicles can be spawned; unowned show lock & Dealership hint!
   spawnVehicleList.innerHTML = '';
   for (const veh of vehicles) {
+    const owned = garageSystem.isVehicleOwned(veh.preset.id);
     const btn = document.createElement('button');
-    btn.className = 'spawn-car-btn';
-    btn.textContent = t(`vehicles.${veh.preset.id}`);
-    btn.addEventListener('click', () => {
-      const refPos = activeVehicle ? activeVehicle.pos : player.pos;
-      veh.spawnOnNearestRoad(refPos);
-      activeVehicle = veh;
-      player.hide();
-      closeCarMenu();
-    });
+    btn.className = 'spawn-car-btn' + (owned ? '' : ' locked');
+    btn.disabled = !owned;
+    btn.textContent = owned
+      ? t(`vehicles.${veh.preset.id}`)
+      : `🔒 ${t(`vehicles.${veh.preset.id}`)} (${t('lockedDealerHint')})`;
+    if (owned) {
+      btn.addEventListener('click', () => {
+        const refPos = activeVehicle ? activeVehicle.pos : player.pos;
+        veh.spawnOnNearestRoad(refPos);
+        activeVehicle = veh;
+        player.hide();
+        closeCarMenu();
+      });
+    }
     spawnVehicleList.appendChild(btn);
   }
 }
 
 function openCarMenu() {
-  if (!started || garageSystem.isOpen || gasSystem.isOpen) return;
+  if (!started || garageSystem.isOpen || gasSystem.isOpen || propsSystem.dealerOpen || propsSystem.houseOpen) return;
+  if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
   carMenuOpen = true;
   renderCarMenu();
   carMenuOverlay.classList.remove('hidden');
@@ -304,42 +350,14 @@ function closeCarMenu() {
   carMenuOverlay.classList.add('hidden');
 }
 
-menuLightsBtn.addEventListener('click', () => {
-  const v = getTargetVehicleForMenu();
-  v.cycleLights();
-  renderCarMenu();
-});
+menuLightsBtn.addEventListener('click', () => { getTargetVehicleForMenu().cycleLights(); renderCarMenu(); });
+menuBlinkL.addEventListener('click', () => { getTargetVehicleForMenu().toggleBlinker('left'); renderCarMenu(); });
+menuBlinkR.addEventListener('click', () => { getTargetVehicleForMenu().toggleBlinker('right'); renderCarMenu(); });
+menuBlinkH.addEventListener('click', () => { getTargetVehicleForMenu().toggleBlinker('hazard'); renderCarMenu(); });
+menuDoorsBtn.addEventListener('click', () => { getTargetVehicleForMenu().toggleDoors(); renderCarMenu(); });
+menuRepairBtn.addEventListener('click', () => { getTargetVehicleForMenu().repairAll(); sound.playRepair(); renderCarMenu(); });
 
-menuBlinkL.addEventListener('click', () => {
-  getTargetVehicleForMenu().toggleBlinker('left');
-  renderCarMenu();
-});
-
-menuBlinkR.addEventListener('click', () => {
-  getTargetVehicleForMenu().toggleBlinker('right');
-  renderCarMenu();
-});
-
-menuBlinkH.addEventListener('click', () => {
-  getTargetVehicleForMenu().toggleBlinker('hazard');
-  renderCarMenu();
-});
-
-menuDoorsBtn.addEventListener('click', () => {
-  getTargetVehicleForMenu().toggleDoors();
-  renderCarMenu();
-});
-
-menuRepairBtn.addEventListener('click', () => {
-  getTargetVehicleForMenu().repairAll();
-  sound.playRepair();
-  renderCarMenu();
-});
-
-document.getElementById('car-menu-btn').addEventListener('click', (e) => {
-  openCarMenu();
-  e.currentTarget.blur();
-});
+document.getElementById('car-menu-btn').addEventListener('click', (e) => { openCarMenu(); e.currentTarget.blur(); });
 document.getElementById('car-menu-close').addEventListener('click', closeCarMenu);
 document.getElementById('car-menu-x').addEventListener('click', closeCarMenu);
 
@@ -363,28 +381,45 @@ startBtn.addEventListener('click', () => {
   startBtn.blur();
 });
 
+function safeRequestPointerLock() {
+  if (!canvas.requestPointerLock) return;
+  try {
+    const res = canvas.requestPointerLock();
+    if (res && typeof res.catch === 'function') res.catch(() => {});
+  } catch {
+    // fallback to mouse drag
+  }
+}
+
 canvas.addEventListener('mousedown', (e) => {
-  if (!started || garageSystem.isOpen || gasSystem.isOpen || carMenuOpen) return;
+  if (!started || isAnyModalOpen()) return;
+  // In First-Person on-foot mode, clicking canvas engages Pointer Lock for direct mouse look!
+  if (!activeVehicle && firstPersonOnFoot && document.pointerLockElement !== canvas) {
+    safeRequestPointerLock();
+  }
   isDraggingMouse = true;
   lastDragX = e.clientX;
   lastDragY = e.clientY;
 });
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-
-window.addEventListener('mouseup', () => {
-  isDraggingMouse = false;
-});
+window.addEventListener('mouseup', () => { isDraggingMouse = false; });
 
 window.addEventListener('mousemove', (e) => {
-  if (!started || garageSystem.isOpen || gasSystem.isOpen || carMenuOpen) return;
-  if (isDraggingMouse) {
+  if (!started || isAnyModalOpen()) return;
+  if (document.pointerLockElement === canvas) {
+    camYaw -= e.movementX * 0.0026;
+    const minPitch = !activeVehicle && firstPersonOnFoot ? -1.1 : 0.06;
+    camPitch = THREE.MathUtils.clamp(camPitch + e.movementY * 0.0024, minPitch, 1.15);
+    lastMouseMoveTime = performance.now() * 0.001;
+  } else if (isDraggingMouse) {
     const dx = e.clientX - lastDragX;
     const dy = e.clientY - lastDragY;
     lastDragX = e.clientX;
     lastDragY = e.clientY;
     camYaw -= dx * 0.005;
-    camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.004, 0.06, 1.15);
+    const minPitch = !activeVehicle && firstPersonOnFoot ? -1.1 : 0.06;
+    camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.004, minPitch, 1.15);
     lastMouseMoveTime = performance.now() * 0.001;
   }
 });
@@ -392,7 +427,7 @@ window.addEventListener('mousemove', (e) => {
 window.addEventListener(
   'wheel',
   (e) => {
-    if (!started || garageSystem.isOpen || gasSystem.isOpen || carMenuOpen) return;
+    if (!started || isAnyModalOpen()) return;
     camDistZoom = THREE.MathUtils.clamp(camDistZoom + e.deltaY * 0.0008, 0.65, 1.7);
   },
   { passive: true }
@@ -402,6 +437,7 @@ function findNearestVehicle(pos, maxDist = 5.5) {
   let best = null;
   let bestD = maxDist;
   for (const v of vehicles) {
+    if (!v.owned) continue;
     const d = Math.hypot(v.pos.x - pos.x, v.pos.z - pos.z);
     if (d < bestD) {
       bestD = d;
@@ -423,6 +459,7 @@ function toggleEnterExit() {
       sound.playDoor(false);
       activeVehicle = near;
       player.hide();
+      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
     }
   }
 }
@@ -438,7 +475,9 @@ window.addEventListener('keydown', (e) => {
       else if (carMenuOpen) closeCarMenu();
       else if (garageSystem.isOpen) garageSystem.close();
       else if (gasSystem.isOpen) gasSystem.close();
-      else openSettings();
+      else if (propsSystem.dealerOpen) propsSystem.closeDealer();
+      else if (propsSystem.houseOpen) propsSystem.closeHouse();
+      else if (e.code === 'KeyP' || !document.pointerLockElement) openSettings();
     }
     return;
   }
@@ -453,6 +492,20 @@ window.addEventListener('keydown', (e) => {
     case 'KeyD': case 'ArrowRight': input.right = true; break;
     case 'Space': input.handbrake = true; break;
     case 'ShiftLeft': case 'ShiftRight': input.boost = true; break;
+    case 'KeyG': input.refuel = true; break;
+    case 'KeyV':
+      if (!e.repeat && started && !activeVehicle && !isAnyModalOpen()) {
+        firstPersonOnFoot = !firstPersonOnFoot;
+        player.setFirstPerson(firstPersonOnFoot);
+        camPitch = firstPersonOnFoot ? 0 : 0.28;
+        if (!firstPersonOnFoot && document.pointerLockElement && document.exitPointerLock) {
+          document.exitPointerLock();
+        }
+      }
+      break;
+    case 'KeyN':
+      if (!e.repeat && started) weatherSystem.toggleRain();
+      break;
     case 'KeyM':
       if (!e.repeat && started) {
         if (carMenuOpen) closeCarMenu();
@@ -464,6 +517,24 @@ window.addEventListener('keydown', (e) => {
         if (carMenuOpen) { closeCarMenu(); break; }
         if (garageSystem.isOpen) { garageSystem.close(); break; }
         if (gasSystem.isOpen) { gasSystem.close(); break; }
+        if (propsSystem.dealerOpen) { propsSystem.closeDealer(); break; }
+        if (propsSystem.houseOpen) { propsSystem.closeHouse(); break; }
+
+        const pos = activeVehicle ? activeVehicle.pos : player.pos;
+
+        // Check Dealership & Buyable Houses (works on foot AND by car!)
+        if (raceSystem.state === 'idle') {
+          if (propsSystem.findNearbyDealer(pos)) {
+            propsSystem.openDealer();
+            break;
+          }
+          const nearHouse = propsSystem.findNearbyHouse(pos);
+          if (nearHouse) {
+            propsSystem.openHouse(nearHouse);
+            break;
+          }
+        }
+
         if (activeVehicle) {
           const nearGas = gasSystem.findNearbyStation(activeVehicle.pos);
           if (nearGas && raceSystem.state === 'idle') {
@@ -480,17 +551,30 @@ window.addEventListener('keydown', (e) => {
             raceSystem.startRace(nearRace, activeVehicle);
             break;
           }
+          const nearTaxi = jobsSystem.findNearbyTaxi(activeVehicle.pos);
+          if (nearTaxi && raceSystem.state === 'idle') {
+            jobsSystem.startTaxiJob(nearTaxi, activeVehicle);
+            break;
+          }
+          const nearCourier = jobsSystem.findNearbyCourier(activeVehicle.pos);
+          if (nearCourier && raceSystem.state === 'idle') {
+            jobsSystem.startCourierJob(nearCourier, activeVehicle);
+            break;
+          }
         }
         if (raceSystem.state === 'idle') toggleEnterExit();
       }
       break;
     case 'KeyF':
-      if (!e.repeat && started && !garageSystem.isOpen && !gasSystem.isOpen && !carMenuOpen && raceSystem.state === 'idle') {
+      if (!e.repeat && started && !isAnyModalOpen() && raceSystem.state === 'idle') {
         toggleEnterExit();
       }
       break;
     case 'KeyX':
-      if (!e.repeat && raceSystem.state !== 'idle') raceSystem.cancelRace();
+      if (!e.repeat) {
+        if (raceSystem.state !== 'idle') raceSystem.cancelRace();
+        else if (jobsSystem.activeJob) jobsSystem.cancelJob();
+      }
       break;
     case 'KeyL':
       if (!e.repeat && activeVehicle) activeVehicle.cycleLights();
@@ -525,6 +609,7 @@ window.addEventListener('keyup', (e) => {
     case 'KeyD': case 'ArrowRight': input.right = false; break;
     case 'Space': input.handbrake = false; break;
     case 'ShiftLeft': case 'ShiftRight': input.boost = false; break;
+    case 'KeyG': input.refuel = false; break;
   }
 });
 
@@ -534,8 +619,9 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Day/Night sky
+// Day/Night + Rain sky
 const skyDay = new THREE.Color(0x7cc4f5);
+const skyRain = new THREE.Color(0x475569);
 const skySunset = new THREE.Color(0xf08c55);
 const skyNight = new THREE.Color(0x0b132b);
 const tmpSky = new THREE.Color();
@@ -561,13 +647,14 @@ function updateDayNight(dt, focusPos) {
   const nightFactor = 1 - dayFactor;
   const sunsetFactor = THREE.MathUtils.clamp(1 - Math.abs(sunY) * 3.8, 0, 1);
 
-  tmpSky.copy(skyNight).lerp(skyDay, dayFactor).lerp(skySunset, sunsetFactor * 0.65);
+  tmpSky.copy(skyNight).lerp(weatherSystem.isRaining ? skyRain : skyDay, dayFactor).lerp(skySunset, sunsetFactor * (weatherSystem.isRaining ? 0.2 : 0.65));
   scene.background.copy(tmpSky);
   scene.fog.color.copy(tmpSky);
 
-  sunLight.intensity = 0.25 + dayFactor * 1.48;
+  const rainDim = weatherSystem.isRaining ? 0.68 : 1.0;
+  sunLight.intensity = (0.25 + dayFactor * 1.48) * rainDim;
   sunLight.color.setHex(dayFactor > 0.25 ? 0xfff4d6 : 0x93c5fd);
-  hemiLight.intensity = 0.26 + dayFactor * 0.72;
+  hemiLight.intensity = (0.26 + dayFactor * 0.72) * rainDim;
 
   const hh = Math.floor(timeOfDay);
   const mm = Math.floor((timeOfDay - hh) * 60);
@@ -577,7 +664,7 @@ function updateDayNight(dt, focusPos) {
 }
 
 const camPosSmooth = new THREE.Vector3(-40, 8, -32);
-const camLookSmooth = new THREE.Vector3(-28, 2, -32);
+const camLookSmooth = new THREE.Vector3(-32, 2, -32);
 
 function updateCamera(dt, nowSec) {
   if (activeVehicle) {
@@ -592,10 +679,17 @@ function updateCamera(dt, nowSec) {
     }
 
     if (cameraMode === 2) {
+      // True Cockpit / Interior Camera seated behind the rotating 3D steering wheel!
       const fwd = new THREE.Vector3(Math.sin(v.yaw), 0, Math.cos(v.yaw));
-      const desired = v.pos.clone().add(new THREE.Vector3(0, v.preset.height + 0.65, 0)).addScaledVector(fwd, 0.3);
-      const look = desired.clone().addScaledVector(fwd, 25);
-      camera.position.copy(desired);
+      const right = new THREE.Vector3(Math.cos(v.yaw), 0, -Math.sin(v.yaw));
+      const eyeY = v.preset.rideHeight + v.preset.height * 0.48 + 0.36;
+      const eyePos = v.pos
+        .clone()
+        .add(new THREE.Vector3(0, eyeY, 0))
+        .addScaledVector(right, 0.42)
+        .addScaledVector(fwd, -0.14);
+      const look = eyePos.clone().addScaledVector(fwd, 28).add(new THREE.Vector3(0, -0.6, 0));
+      camera.position.copy(eyePos);
       camera.lookAt(look);
       return;
     }
@@ -612,6 +706,16 @@ function updateCamera(dt, nowSec) {
     camLookSmooth.lerp(desiredLook, Math.min(1, dt * 14));
     camera.position.copy(camPosSmooth);
     camera.lookAt(camLookSmooth);
+  } else if (firstPersonOnFoot) {
+    // True First-Person On-Foot Camera (eye level, player mesh hidden!)
+    const eyePos = new THREE.Vector3(player.pos.x, player.pos.y + 1.72, player.pos.z);
+    const lookDir = new THREE.Vector3(
+      -Math.sin(camYaw) * Math.cos(camPitch),
+      -Math.sin(camPitch),
+      -Math.cos(camYaw) * Math.cos(camPitch)
+    );
+    camera.position.copy(eyePos);
+    camera.lookAt(eyePos.clone().add(lookDir));
   } else {
     const baseDist = 5.6 * camDistZoom;
     const desiredPos = new THREE.Vector3(
@@ -639,14 +743,16 @@ function animate(now) {
   const focusPosPre = activeVehicle ? activeVehicle.pos : player.pos;
   const nightFactor = updateDayNight(dt, focusPosPre);
 
-  const controlsPaused =
-    !started || settingsOpen || garageSystem.isOpen || gasSystem.isOpen || carMenuOpen || raceSystem.isFrozenForCountdown();
+  const controlsPaused = !started || isAnyModalOpen() || raceSystem.isFrozenForCountdown();
   let currentSurf = null;
   for (const v of vehicles) {
     const isCtrl = !controlsPaused && v === activeVehicle;
-    const surf = v.update(dt, isCtrl ? input : null, isCtrl, particles, vehicles, nightFactor, nowSec);
+    const surf = v.update(dt, isCtrl ? input : null, isCtrl, particles, vehicles, nightFactor, nowSec, weatherSystem.isRaining);
     if (v === activeVehicle) currentSurf = surf;
   }
+
+  // Live hold-to-refuel at gas stations (key G or holding button in modal)
+  gasSystem.updateRefuel(dt, activeVehicle, started && input.refuel);
 
   sound.updateDriving(activeVehicle, input, controlsPaused);
 
@@ -666,13 +772,15 @@ function animate(now) {
 
   const focusPos = activeVehicle ? activeVehicle.pos : player.pos;
   const focusYaw = activeVehicle ? activeVehicle.yaw : player.yaw;
-
   if (!currentSurf) currentSurf = getSurfaceInfo(focusPos.x, focusPos.z);
 
   world.update(dt, nightFactor, nowSec);
   trafficAndPlanes.update(dt, nightFactor, focusPos);
   garageSystem.update(dt, nowSec);
   gasSystem.update(dt, nowSec);
+  propsSystem.update(dt);
+  jobsSystem.update(dt, activeVehicle);
+  weatherSystem.update(dt, focusPos);
   raceSystem.update(dt, nowSec, activeVehicle);
   particles.update(dt);
   updateCamera(dt, nowSec);
@@ -681,8 +789,13 @@ function animate(now) {
   elBiome.textContent = t(`biomes.${currentSurf.biomeKey}`);
   elBiome.style.background = currentSurf.badgeColor;
   elSurface.textContent = t(`surfaces.${currentSurf.surfaceKey}`);
+  elRainBadge.classList.toggle('hidden', !weatherSystem.isRaining);
   elMoney.textContent = `${garageSystem.money.toLocaleString('de-DE')} €`;
   elMud.classList.toggle('hidden', !currentSurf.isMud);
+
+  // First-person crosshair visibility
+  const showCrosshair = started && !activeVehicle && firstPersonOnFoot && !isAnyModalOpen();
+  elCrosshair.classList.toggle('hidden', !showCrosshair);
 
   const kmh = activeVehicle
     ? Math.round(Math.abs(activeVehicle.speed) * 3.6)
@@ -694,12 +807,48 @@ function animate(now) {
   elTachoArc.setAttribute('stroke-dashoffset', (220 * (1 - tachoRatio)).toFixed(1));
   elTachoArc.setAttribute('stroke', tachoRatio > 0.78 ? '#ef4444' : tachoRatio > 0.48 ? '#facc15' : '#38bdf8');
 
+  // Contextual Interaction Prompts & Crosshair Highlight
+  let promptLabel = null;
+  if (started && !isAnyModalOpen() && raceSystem.state === 'idle') {
+    const nearDealer = propsSystem.findNearbyDealer(focusPos);
+    const nearHouse = nearDealer ? null : propsSystem.findNearbyHouse(focusPos);
+    if (nearDealer) {
+      promptLabel = t('dealerPrompt');
+    } else if (nearHouse) {
+      promptLabel = garageSystem.isHouseOwned(nearHouse.id)
+        ? t('houseDoorPrompt', { name: t(`houses.${nearHouse.id}`) })
+        : t('houseForSalePrompt', { name: t(`houses.${nearHouse.id}`), price: nearHouse.price.toLocaleString('de-DE') });
+    } else if (activeVehicle) {
+      const nearGas = gasSystem.findNearbyStation(activeVehicle.pos);
+      const nearGarage = nearGas ? null : garageSystem.findNearbyGarage(activeVehicle.pos);
+      const nearRace = nearGas || nearGarage ? null : raceSystem.findNearbyRaceStart(activeVehicle.pos);
+      const nearTaxi = nearGas || nearGarage || nearRace ? null : jobsSystem.findNearbyTaxi(activeVehicle.pos);
+      const nearCourier = nearGas || nearGarage || nearRace || nearTaxi ? null : jobsSystem.findNearbyCourier(activeVehicle.pos);
+      if (nearGas) promptLabel = t('gasPrompt', { name: t(`gasStations.${nearGas.id}`) });
+      else if (nearGarage) promptLabel = t('garagePrompt', { name: t(`garages.${nearGarage.id}`) });
+      else if (nearRace) promptLabel = t('racePrompt', { name: t(`races.${nearRace.id}`), prize: nearRace.rewards[0] });
+      else if (nearTaxi) promptLabel = t('taxiPrompt', { name: nearTaxi.name });
+      else if (nearCourier) promptLabel = t('courierPrompt', { name: nearCourier.name });
+    } else {
+      const nearCar = findNearestVehicle(player.pos, 6.2);
+      if (nearCar) promptLabel = t('enterCarPrompt', { name: t(`vehicles.${nearCar.preset.id}`) });
+    }
+  }
+
+  if (promptLabel) {
+    elPromptText.textContent = promptLabel;
+    elPrompt.classList.remove('hidden');
+    elCrosshair.classList.add('active');
+  } else {
+    elPrompt.classList.add('hidden');
+    elCrosshair.classList.remove('active');
+  }
+
   if (activeVehicle) {
     elMode.textContent = t('inVehicle');
     elVehicleName.textContent = t(`vehicles.${activeVehicle.preset.id}`);
     elVehicleGauges.classList.remove('hidden');
 
-    // Fuel gauge
     const fuelPct = Math.round((activeVehicle.fuel / activeVehicle.fuelCapacity) * 100);
     elFuelText.textContent = `${fuelPct}% (${Math.round(activeVehicle.fuel)}L)`;
     elFuelBar.style.width = `${fuelPct}%`;
@@ -716,10 +865,8 @@ function animate(now) {
       elFuelWarn.classList.add('hidden');
     }
 
-    // Integrity readout
     elIntegrityText.textContent = `${activeVehicle.getOverallIntegrity()}%`;
 
-    // Blinker arrows in HUD + relay tick sound
     const blinkOn = Math.floor(nowSec * 3.8) % 2 === 0;
     const blinkerActive = activeVehicle.blinkerMode !== 'off';
     if (blinkerActive && blinkOn !== lastBlinkerPhase) {
@@ -729,40 +876,14 @@ function animate(now) {
     elBlinkL.classList.toggle('on', blinkOn && (activeVehicle.blinkerMode === 'left' || activeVehicle.blinkerMode === 'hazard'));
     elBlinkR.classList.toggle('on', blinkOn && (activeVehicle.blinkerMode === 'right' || activeVehicle.blinkerMode === 'hazard'));
 
-    // Headlights pill
     elLights.textContent = getLightLabel(activeVehicle);
     elLights.classList.toggle('active', activeVehicle.lightMode === 1 && !activeVehicle.parts.headlights.detached);
     elLights.classList.toggle('highbeam', activeVehicle.lightMode === 2 && !activeVehicle.parts.headlights.detached);
     elLights.classList.toggle('danger', activeVehicle.parts.headlights.detached);
     elLights.classList.remove('hidden');
-
     elDamage.classList.toggle('hidden', !activeVehicle.engineDamaged);
-
-    // Contextual E-prompt (Gas Station > Garage > Race Start)
-    if (!garageSystem.isOpen && !gasSystem.isOpen && !carMenuOpen && raceSystem.state === 'idle') {
-      const nearGas = gasSystem.findNearbyStation(activeVehicle.pos);
-      const nearGarage = nearGas ? null : garageSystem.findNearbyGarage(activeVehicle.pos);
-      const nearRace = nearGas || nearGarage ? null : raceSystem.findNearbyRaceStart(activeVehicle.pos);
-      if (nearGas) {
-        elPromptText.textContent = t('gasPrompt', { name: t(`gasStations.${nearGas.id}`) });
-        elPrompt.classList.remove('hidden');
-      } else if (nearGarage) {
-        elPromptText.textContent = t('garagePrompt', { name: t(`garages.${nearGarage.id}`) });
-        elPrompt.classList.remove('hidden');
-      } else if (nearRace) {
-        elPromptText.textContent = t('racePrompt', {
-          name: t(`races.${nearRace.id}`),
-          prize: nearRace.rewards[0],
-        });
-        elPrompt.classList.remove('hidden');
-      } else {
-        elPrompt.classList.add('hidden');
-      }
-    } else {
-      elPrompt.classList.add('hidden');
-    }
   } else {
-    elMode.textContent = t('onFoot');
+    elMode.textContent = firstPersonOnFoot ? t('onFootFP') : t('onFoot');
     elVehicleName.textContent = t('onFoot');
     elVehicleGauges.classList.add('hidden');
     elLights.classList.add('hidden');
@@ -770,20 +891,17 @@ function animate(now) {
     elDamage.classList.add('hidden');
     elBlinkL.classList.remove('on');
     elBlinkR.classList.remove('on');
-
-    const near = findNearestVehicle(player.pos, 6.2);
-    if (near && !carMenuOpen) {
-      elPromptText.textContent = t('enterCarPrompt', { name: t(`vehicles.${near.preset.id}`) });
-      elPrompt.classList.remove('hidden');
-    } else {
-      elPrompt.classList.add('hidden');
-    }
   }
 
-  // Minimap with garages, gas stations, races, checkpoints, opponents & GPS route
-  const routeDist = minimap.draw(focusPos, focusYaw, vehicles, activeVehicle, trafficAndPlanes.traffic, trafficAndPlanes.planes, {
+  // Minimap with ALL icons
+  const routeDist = minimap.draw(focusPos, focusYaw, vehicles.filter((v) => v.owned), activeVehicle, trafficAndPlanes.traffic, trafficAndPlanes.planes, {
     garages: GARAGES,
     gasStations: GAS_STATIONS,
+    dealer: DEALER_LOC,
+    houses: HOUSES,
+    isHouseOwned: (id) => garageSystem.isHouseOwned(id),
+    taxiStops: TAXI_STOPS,
+    courierHubs: COURIER_HUBS,
     races: RACES,
     nextCheckpoint: raceSystem.getNextCheckpoint(),
     opponents: raceSystem.opponents,

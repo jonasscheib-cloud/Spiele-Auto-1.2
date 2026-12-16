@@ -148,6 +148,82 @@ class SoundEngine {
     filter.connect(this.brakeNoiseGain);
     this.brakeNoiseGain.connect(this.sfxGain);
     src.start();
+
+    // Continuous Fuel Pump flow sound
+    const pSrc = this.ctx.createBufferSource();
+    pSrc.buffer = this.noiseBuffer;
+    pSrc.loop = true;
+    const pFlt = this.ctx.createBiquadFilter();
+    pFlt.type = 'bandpass';
+    pFlt.frequency.value = 520;
+    pFlt.Q.value = 2.8;
+    this.pumpGain = this.ctx.createGain();
+    this.pumpGain.gain.value = 0;
+    pSrc.connect(pFlt);
+    pFlt.connect(this.pumpGain);
+    this.pumpGain.connect(this.sfxGain);
+    pSrc.start();
+
+    // Continuous Rain ambient sound
+    const rSrc = this.ctx.createBufferSource();
+    rSrc.buffer = this.noiseBuffer;
+    rSrc.loop = true;
+    const rFlt = this.ctx.createBiquadFilter();
+    rFlt.type = 'lowpass';
+    rFlt.frequency.value = 1400;
+    this.rainGain = this.ctx.createGain();
+    this.rainGain.gain.value = 0;
+    rSrc.connect(rFlt);
+    rFlt.connect(this.rainGain);
+    this.rainGain.connect(this.sfxGain);
+    rSrc.start();
+  }
+
+  setFuelPumpActive(active) {
+    if (!this.ctx || !this.pumpGain) return;
+    const now = this.ctx.currentTime;
+    this.pumpGain.gain.setTargetAtTime(active && this.settings.enabled ? 0.16 : 0, now, 0.06);
+  }
+
+  setRainIntensity(level) {
+    if (!this.ctx || !this.rainGain) return;
+    const now = this.ctx.currentTime;
+    this.rainGain.gain.setTargetAtTime(this.settings.enabled ? level * 0.08 : 0, now, 0.25);
+  }
+
+  playFlash() {
+    this.unlock();
+    if (!this.ctx || !this.settings.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1400, now);
+    osc.frequency.exponentialRampToValueAtTime(700, now + 0.09);
+    g.gain.setValueAtTime(0.2, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+
+  playChime() {
+    this.unlock();
+    if (!this.ctx || !this.settings.enabled) return;
+    const now = this.ctx.currentTime;
+    [587.33, 880].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.08);
+      g.gain.setValueAtTime(0.18, now + i * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.18);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now + i * 0.08);
+      osc.stop(now + i * 0.08 + 0.2);
+    });
   }
 
   updateDriving(activeVehicle, input, paused) {

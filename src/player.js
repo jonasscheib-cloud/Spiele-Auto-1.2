@@ -18,11 +18,22 @@ export class PlayerCharacter {
     this.onGround = true;
     this.walkCycle = 0;
     this.visible = false;
+    this.firstPerson = false;
+    this.coffeeBoostTimer = 0;
     this.collisionRadius = 0.55;
 
     this._buildMesh();
     this.group.visible = false;
     scene.add(this.group);
+  }
+
+  setFirstPerson(fp) {
+    this.firstPerson = fp;
+    this.group.visible = this.visible && !this.firstPerson;
+  }
+
+  activateCoffeeBoost() {
+    this.coffeeBoostTimer = 60;
   }
 
   _buildMesh() {
@@ -101,7 +112,7 @@ export class PlayerCharacter {
     this.velY = 0;
     this.onGround = true;
     this.visible = true;
-    this.group.visible = true;
+    this.group.visible = !this.firstPerson;
     this.group.position.copy(this.pos);
     this.group.rotation.y = this.yaw;
   }
@@ -113,12 +124,14 @@ export class PlayerCharacter {
 
   update(dt, input, cameraYaw, vehicles) {
     if (!this.visible) return null;
+    if (this.coffeeBoostTimer > 0) this.coffeeBoostTimer = Math.max(0, this.coffeeBoostTimer - dt);
 
     const surf = getSurfaceInfo(this.pos.x, this.pos.z);
     const waterDepth = getWaterDepth(this.pos.x, this.pos.z);
     const swimming = waterDepth > 1.15;
     const mudSlow = surf.isMud ? 0.55 : swimming ? 0.58 : 1.0;
-    const targetSpeed = (input.boost ? 12.8 : 7.4) * mudSlow;
+    const coffeeMult = this.coffeeBoostTimer > 0 ? 1.4 : 1.0;
+    const targetSpeed = (input.boost ? 12.8 * coffeeMult : 7.4) * mudSlow;
 
     let moveX = 0;
     let moveZ = 0;

@@ -263,6 +263,56 @@ export class Minimap {
       }
     }
 
+    // Car Dealership (purple square)
+    if (extras.dealer) {
+      const dx = this._toMap(extras.dealer.x);
+      const dz = this._toMap(extras.dealer.z);
+      ctx.fillStyle = '#8b5cf6';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(dx - 4.2, dz - 4.2, 8.4, 8.4);
+      ctx.strokeRect(dx - 4.2, dz - 4.2, 8.4, 8.4);
+    }
+
+    // Buyable / Owned Houses (small house pentagon: gold if owned, pink/white if for sale)
+    if (extras.houses) {
+      for (const h of extras.houses) {
+        const hx = this._toMap(h.x);
+        const hz = this._toMap(h.z);
+        const owned = extras.isHouseOwned && extras.isHouseOwned(h.id);
+        ctx.fillStyle = owned ? '#facc15' : '#f472b6';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(hx, hz - 4.8);
+        ctx.lineTo(hx + 4, hz - 1);
+        ctx.lineTo(hx + 4, hz + 3.8);
+        ctx.lineTo(hx - 4, hz + 3.8);
+        ctx.lineTo(hx - 4, hz - 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Taxi & Courier hubs
+    if (extras.taxiStops) {
+      ctx.fillStyle = '#fde047';
+      for (const s of extras.taxiStops) {
+        ctx.beginPath();
+        ctx.arc(this._toMap(s.x), this._toMap(s.z), 2.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (extras.courierHubs) {
+      ctx.fillStyle = '#38bdf8';
+      for (const c of extras.courierHubs) {
+        ctx.beginPath();
+        ctx.arc(this._toMap(c.x), this._toMap(c.z), 2.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     // Race starts (green diamonds)
     if (extras.races) {
       ctx.fillStyle = '#22c55e';

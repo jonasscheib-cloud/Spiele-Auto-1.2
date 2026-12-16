@@ -3,12 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spiele Auto 1.3 — Open-World 3D</title>
+  <title>Spiele Auto 1.4 — Open-World 3D</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231e293b'/><rect x='6' y='13' width='20' height='8' rx='2' fill='%23ef4444'/><circle cx='11' cy='22' r='3' fill='%23f8fafc'/><circle cx='21' cy='22' r='3' fill='%23f8fafc'/></svg>" />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
+
+  <!-- First-Person Center Crosshair -->
+  <div id="crosshair" class="hidden"></div>
+
+  <!-- Toast Banner (Stunts, Radar, Sleep, Coffee, Safe, Jobs) -->
+  <div id="toast-banner" class="hidden"></div>
 
   <!-- HUD -->
   <div id="hud">
@@ -17,6 +23,7 @@
       <div class="row">
         <span class="badge" id="biome-badge">Stadt</span>
         <span class="surface-tag" id="surface-tag">Asphalt</span>
+        <span id="rain-badge" class="icon-pill highbeam hidden" data-i18n="rainTag">REGEN</span>
         <button id="lang-btn" class="hud-mini-btn" title="Sprache / Language / Langue">DE</button>
         <button id="settings-btn" class="hud-mini-btn" title="Einstellungen / Settings / Paramètres">⚙</button>
       </div>
@@ -38,6 +45,12 @@
       </div>
     </div>
 
+    <!-- Top Center: Active Taxi / Courier / VIP Job HUD -->
+    <div id="job-hud" class="panel hidden">
+      <div id="job-title">Taxi-Fahrt</div>
+      <div id="job-info">Zeit: 60s · Bonus: 220 €</div>
+    </div>
+
     <!-- Center: Race Countdown -->
     <div id="race-countdown" class="hidden">3</div>
 
@@ -53,11 +66,13 @@
         <span><i style="background:#0f766e"></i><span data-i18n="legendVillage">Dorf</span></span>
         <span><i style="background:#d9b36c"></i><span data-i18n="legendDesert">Wüste</span></span>
         <span><i style="background:#3e7a43"></i><span data-i18n="legendForest">Wald</span></span>
-        <span><i style="background:#5c432b"></i><span data-i18n="legendMud">Matsch</span></span>
         <span><i style="background:#0ea5e9"></i><span data-i18n="legendLake">See</span></span>
         <span><i style="background:#8899aa"></i><span data-i18n="legendAirport">Flughafen</span></span>
         <span><i style="background:#f97316"></i><span data-i18n="legendGarage">Werkstatt</span></span>
         <span><i style="background:#06b6d4"></i><span data-i18n="legendGas">Tankstelle</span></span>
+        <span><i style="background:#8b5cf6"></i><span data-i18n="legendDealer">Autohaus</span></span>
+        <span><i style="background:#facc15"></i><span data-i18n="legendHouse">Haus</span></span>
+        <span><i style="background:#fde047"></i><span data-i18n="legendJob">Taxi/Kurier</span></span>
         <span><i style="background:#22c55e"></i><span data-i18n="legendRace">Rennen</span></span>
       </div>
     </div>
@@ -75,14 +90,14 @@
       </div>
       <div id="controls-body">
         <div><kbd>W A S D</kbd> <span data-i18n="ctrlMove">Fahren / Laufen</span></div>
-        <div><kbd>Maus</kbd> <span data-i18n="ctrlMouse">Umsehen (Ziehen) &amp; Zoom</span></div>
-        <div><kbd>Space</kbd> <span data-i18n="ctrlSpace">Handbremse / Springen</span></div>
+        <div><kbd>Space</kbd> <span data-i18n="ctrlSpace">Handbremse (Drift) / Springen</span></div>
         <div><kbd>Shift</kbd> <span data-i18n="ctrlShift">Sprinten / Boost</span></div>
-        <div><kbd>E</kbd> <span data-i18n="ctrlE">Einsteigen / Tankstelle / Werkstatt / Rennen</span></div>
-        <div><kbd>F</kbd> <span data-i18n="ctrlF">Ein- / Aussteigen</span></div>
-        <div><kbd>M</kbd> <span data-i18n="ctrlM">Auto-Menü (Licht, Blinker, Türen, Spawn)</span></div>
+        <div><kbd>E</kbd> <span data-i18n="ctrlE">Interagieren / Einsteigen / Kaufen</span></div>
+        <div><kbd>F</kbd> <span data-i18n="ctrlF">Ein- / Aussteigen</span> · <kbd>V</kbd> <span data-i18n="ctrlV">First-Person</span></div>
+        <div><kbd>G</kbd> <span data-i18n="ctrlG">Gedrückt halten: Live-Tanken</span></div>
+        <div><kbd>M</kbd> <span data-i18n="ctrlM">Auto-Menü · C = Cockpit · N = Regen</span></div>
         <div><kbd>L</kbd> <kbd>Q</kbd> <kbd>Y</kbd> <kbd>H</kbd> <span data-i18n="ctrlLights">Licht · Blinker · Warnbl.</span></div>
-        <div><kbd>T</kbd> <kbd>C</kbd> <kbd>R</kbd> <span data-i18n="ctrlMisc">Zeit · Kamera · Reset</span></div>
+        <div><kbd>T</kbd> <kbd>R</kbd> <kbd>P</kbd> <span data-i18n="ctrlMisc">Zeit · Reset · Menü (P/Esc)</span></div>
       </div>
     </div>
 
@@ -90,7 +105,7 @@
     <div id="speed-panel" class="panel">
       <div class="veh-header-row">
         <span id="blinker-left-ind" class="blinker-arrow">◀</span>
-        <span id="vehicle-name">Sportwagen</span>
+        <span id="vehicle-name">A-Klasse</span>
         <span id="blinker-right-ind" class="blinker-arrow">▶</span>
       </div>
 
@@ -136,7 +151,37 @@
     </div>
   </div>
 
-  <!-- Car Control Menu (Lights, Blinkers, Doors, Repair, 5-Vehicle Road Spawner) -->
+  <!-- Car Dealership Modal (Autohaus) -->
+  <div id="dealer-overlay" class="modal-backdrop hidden">
+    <div class="modal-card wide-modal">
+      <div class="modal-header">
+        <h2 data-i18n="dealerTitle">Stadt-Autohaus</h2>
+        <div class="row">
+          <span id="dealer-money" class="money-pill big">300 €</span>
+          <button id="dealer-x" class="hud-mini-btn">✕</button>
+        </div>
+      </div>
+      <div id="dealer-list" class="upgrades-list scrollable-list"></div>
+      <button id="dealer-close" class="primary-btn" data-i18n="close">Schließen</button>
+    </div>
+  </div>
+
+  <!-- Buyable House & Appliances Modal -->
+  <div id="house-overlay" class="modal-backdrop hidden">
+    <div class="modal-card wide-modal">
+      <div class="modal-header">
+        <h2 id="house-title">Mein Zuhause</h2>
+        <div class="row">
+          <span id="house-money" class="money-pill big">300 €</span>
+          <button id="house-x" class="hud-mini-btn">✕</button>
+        </div>
+      </div>
+      <div id="house-body" class="upgrades-list scrollable-list"></div>
+      <button id="house-close" class="primary-btn" data-i18n="close">Schließen</button>
+    </div>
+  </div>
+
+  <!-- Car Control Menu (Lights, Blinkers, Doors, Repair, Owned-Vehicle Spawner) -->
   <div id="car-menu-overlay" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-header">
@@ -163,14 +208,14 @@
         </button>
       </div>
       <div class="spawn-section">
-        <div class="paint-label" data-i18n="spawnTitle">Fahrzeug auf nächster Straße spawnen</div>
+        <div class="paint-label" data-i18n="spawnTitle">Eigene Fahrzeuge auf nächster Straße spawnen</div>
         <div id="spawn-vehicle-list" class="spawn-grid"></div>
       </div>
       <button id="car-menu-close" class="primary-btn" data-i18n="close">Schließen</button>
     </div>
   </div>
 
-  <!-- Gas Station Modal (Tanken & Reparieren) -->
+  <!-- Gas Station Modal (Live Hold-to-Refuel & Full Repair) -->
   <div id="gas-overlay" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-header">
@@ -181,9 +226,9 @@
         <div class="upgrade-row">
           <div class="upgrade-info">
             <div class="upgrade-name" data-i18n="fuelLabel">Tank</div>
-            <div class="upgrade-desc" id="gas-fuel-info">65 / 65 L (100%)</div>
+            <div class="upgrade-desc" id="gas-fuel-info">50 / 50 L (100%)</div>
           </div>
-          <button id="gas-refuel-btn" class="upgrade-btn cyan">Volltanken</button>
+          <button id="gas-refuel-btn" class="upgrade-btn cyan">Halten zum Tanken</button>
         </div>
         <div class="upgrade-row">
           <div class="upgrade-info">
@@ -223,7 +268,7 @@
     </div>
   </div>
 
-  <!-- Settings / Pause Modal (Language DE/EN/FR & Audio Options) -->
+  <!-- Settings / Pause Modal (Language DE/EN/FR, Weather & Audio Options) -->
   <div id="settings-overlay" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-header">
@@ -241,6 +286,14 @@
       </div>
 
       <div class="settings-section">
+        <div class="paint-label" data-i18n="weatherTitle">Wetter</div>
+        <button id="weather-toggle-btn" class="toggle-tile" style="width:100%;">
+          <span data-i18n="weatherTitle">Wetter</span>
+          <strong id="weather-toggle-state">Sonnig</strong>
+        </button>
+      </div>
+
+      <div class="settings-section">
         <div class="paint-label" data-i18n="audioTitle">Audio &amp; Sounds</div>
         <button id="audio-toggle-btn" class="toggle-tile" style="width:100%;margin-bottom:10px;">
           <span data-i18n="soundEnabled">Sound aktiviert</span>
@@ -255,7 +308,7 @@
           <input id="vol-engine" type="range" min="0" max="100" value="65" />
         </div>
         <div class="slider-row">
-          <label for="vol-sfx"><span data-i18n="sfxVol">Effekte (Türen, Crash, UI)</span> <strong id="vol-sfx-val">85%</strong></label>
+          <label for="vol-sfx"><span data-i18n="sfxVol">Effekte (Türen, Crash, Tank, UI)</span> <strong id="vol-sfx-val">85%</strong></label>
           <input id="vol-sfx" type="range" min="0" max="100" value="85" />
         </div>
       </div>
@@ -268,17 +321,17 @@
   <div id="start-overlay">
     <div class="start-card">
       <div class="modal-header">
-        <h1 data-i18n="title">SPIELE AUTO 1.3</h1>
+        <h1 data-i18n="title">SPIELE AUTO 1.4</h1>
         <div class="row">
           <button id="start-lang-btn" class="hud-mini-btn">DE</button>
           <button id="start-settings-btn" class="hud-mini-btn" data-i18n="settingsBtn">Einstellungen</button>
         </div>
       </div>
-      <p data-i18n="subtitle">Offene 3D-Inselwelt mit 5 Fahrzeugen, zerstörbaren Teilen, Licht &amp; Blinkern, Tankstellen, Werkstätten, KI-Rennen, Sounds und DE/EN/FR-Sprachwahl.</p>
+      <p data-i18n="subtitle"></p>
       <ul>
-        <li data-i18n="startBullet1">5 Fahrzeuge: Sportwagen, G-Klasse, A-Klasse, SUV &amp; M-Klasse — jederzeit über das Auto-Menü (M) auf der nächsten Straße spawnen.</li>
-        <li data-i18n="startBullet2">Tankstellen (türkis) zum Tanken &amp; Reparieren, Werkstätten (orange) zum Tunen und KI-Rennen (grün) zum Geldverdienen.</li>
-        <li data-i18n="startBullet3">Neu in 1.3: Einstellungsmenü (P / Esc) mit Deutsch, Englisch &amp; Französisch sowie Motor-, Tür-, Kollisions-, Blinker- und UI-Sounds.</li>
+        <li data-i18n="startBullet1"></li>
+        <li data-i18n="startBullet2"></li>
+        <li data-i18n="startBullet3"></li>
       </ul>
       <button id="start-btn" data-i18n="startBtn">Losfahren</button>
     </div>
