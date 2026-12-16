@@ -49,24 +49,20 @@ export function buildPedestrianMesh(shirtHex, pantsHex, skinHex) {
   return { group: g, leftArm, rightArm, leftLeg, rightLeg };
 }
 
-// Sidewalk loops in City (NW) & Village (SW)
+// Sidewalk loops in City (West-Center) & Small Resort Island (SE)
 const PEDESTRIAN_PATHS = [
-  // City Park perimeter sidewalk
-  [[-174, -174], [-110, -174], [-110, -110], [-174, -110]],
-  // City Block NW sidewalk
-  [[-272, -106], [-202, -106], [-202, -176], [-272, -176]],
-  // City Dealership / Main street sidewalk
-  [[-82, -106], [-18, -106], [-18, -176], [-82, -176]],
-  // City Northern sidewalk
-  [[-176, -204], [-108, -204], [-108, -272], [-176, -272]],
-  // City West sidewalk
-  [[-272, -204], [-202, -204], [-202, -272], [-272, -272]],
-  // Village north sidewalk along z = 65
-  [[-200, 65], [-315, 65], [-315, 58], [-200, 58]],
-  // Village south sidewalk along z = 86 & village square
-  [[-205, 86], [-310, 86], [-310, 128], [-205, 128]],
-  // Village lakeside stroll
-  [[-205, 102], [-235, 138], [-275, 138], [-230, 96]],
+  // City Downtown Block 1
+  [[-1095, -615], [-865, -615], [-865, -405], [-1095, -405]],
+  // City Downtown Block 2
+  [[-815, -615], [-585, -615], [-585, -405], [-815, -405]],
+  // City Dealership & Promenade
+  [[-815, -355], [-585, -355], [-585, -145], [-815, -145]],
+  // City Residential Block
+  [[-535, -355], [-305, -355], [-305, -145], [-535, -145]],
+  // City Hospital & Coastal Boulevard sidewalk
+  [[-535, -95], [-25, -95], [-25, 95], [-535, 95]],
+  // Small Island Promenade
+  [[920, 1100], [1160, 900], [1360, 740], [1140, 960]],
 ];
 
 export class PedestrianSystem {

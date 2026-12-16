@@ -96,19 +96,19 @@ export class DayNightSystem {
   }
 
   _buildStarfield(scene) {
-    const count = 420;
+    const count = 520;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.random() * Math.PI * 0.45;
-      const r = 460;
+      const r = 2100;
       positions[i * 3] = Math.cos(theta) * Math.cos(phi) * r;
-      positions[i * 3 + 1] = Math.sin(phi) * r + 35;
+      positions[i * 3 + 1] = Math.sin(phi) * r + 120;
       positions[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * r;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const mat = new THREE.PointsMaterial({ color: 0xf8fafc, size: 2.2, transparent: true, opacity: 0, fog: false });
+    const mat = new THREE.PointsMaterial({ color: 0xf8fafc, size: 4.5, transparent: true, opacity: 0, fog: false });
     const pts = new THREE.Points(geo, mat);
     scene.add(pts);
     return { points: pts, mat };
@@ -132,32 +132,34 @@ export class DayNightSystem {
 
     // City avenue lamps along X & Z streets
     for (const sx of CITY_STREETS_X) {
-      for (let z = -335; z <= -45; z += 56) {
-        if (CITY_STREETS_Z.some((sz) => Math.abs(z - sz) < 15)) continue;
-        placeLamp(sx + 9.2, z, -Math.PI / 2);
+      for (let z = -620; z <= 80; z += 110) {
+        if (CITY_STREETS_Z.some((sz) => Math.abs(z - sz) < 22)) continue;
+        placeLamp(sx + 12, z, -Math.PI / 2);
       }
     }
     for (const sz of CITY_STREETS_Z) {
-      for (let x = -335; x <= -45; x += 64) {
-        if (CITY_STREETS_X.some((sx) => Math.abs(x - sx) < 15)) continue;
-        placeLamp(x, sz + 9.2, Math.PI);
+      for (let x = -1240; x <= -40; x += 130) {
+        if (CITY_STREETS_X.some((sx) => Math.abs(x - sx) < 22)) continue;
+        placeLamp(x, sz + 12, Math.PI);
       }
     }
 
-    // Connector Road lamps
-    for (let z = -380; z <= 380; z += 76) {
-      if (Math.abs(z) < 26) continue;
-      placeLamp(9.4, z, -Math.PI / 2);
+    // Coastal Boulevard lamps (z = 120)
+    for (let x = -1240; x <= 200; x += 110) {
+      placeLamp(x, 102, 0);
     }
 
-    // Village Road lamps
-    for (let x = -315; x <= -35; x += 56) {
-      placeLamp(x, VILLAGE_ROAD_Z - 8.2, 0);
+    // Main Ocean Bridge lamps
+    for (let i = 1; i <= 7; i++) {
+      const t = i / 8;
+      const bx = 240 + (890 - 240) * t;
+      const bz = 160 + (730 - 160) * t;
+      placeLamp(bx - 8, bz + 8, Math.PI * 0.75);
     }
 
     // Police Station courtyard lamps
-    placeLamp(-22, -222, Math.PI);
-    placeLamp(-22, -254, 0);
+    placeLamp(-250, -460, Math.PI);
+    placeLamp(-250, -500, 0);
   }
 
   setTime(hours) {

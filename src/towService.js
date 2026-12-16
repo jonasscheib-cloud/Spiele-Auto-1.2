@@ -5,12 +5,12 @@ import { POLICE_STATION } from './policeSystem.js';
 import { t } from './i18n.js';
 import { sound } from './audio.js';
 
-// Roadside breakdown spots across the 4800x4800 dual-island archipelago
+// Roadside breakdown spots across Mountain Road, Swamp, Harbor, Airport, Bridge & Small Island
 const BREAKDOWN_SPOTS = [
   { id: 'hw-east', x: 120, z: 132, yaw: Math.PI / 2, color: 0xef4444, reward: 620 },
   { id: 'hw-west', x: -940, z: 108, yaw: -Math.PI / 2, color: 0x3b82f6, reward: 580 },
-  { id: 'village-rd', x: -1420, z: -240, yaw: 0, color: 0x10b981, reward: 560 },
-  { id: 'city-north', x: -560, z: -640, yaw: 0, color: 0xf59e0b, reward: 590 },
+  { id: 'village-rd', x: -1140, z: 520, yaw: 0.3, color: 0x10b981, reward: 650 },
+  { id: 'city-north', x: -490, z: -890, yaw: -0.7, color: 0xf59e0b, reward: 700 },
   { id: 'airport-acc', x: 420, z: -520, yaw: Math.PI / 2, color: 0x8b5cf6, reward: 640 },
   { id: 'connector-south', x: 1240, z: 860, yaw: -Math.PI * 0.72, color: 0x64748b, reward: 720 },
 ];

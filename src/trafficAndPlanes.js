@@ -62,19 +62,19 @@ export class TrafficAndPlanes {
   _spawnHighwayTraffic(scene) {
     const colors = [0xe2e8f0, 0x3b82f6, 0x10b981, 0xf97316, 0x8b5cf6, 0xef4444, 0x64748b, 0xeab308, 0x06b6d4];
     const lanes = [
-      { z: 3.5, dir: 1, speed: 34 },
-      { z: 9.2, dir: 1, speed: 24 },
-      { z: -3.5, dir: -1, speed: 34 },
-      { z: -9.2, dir: -1, speed: 24 },
+      { z: 125.5, dir: 1, speed: 32 },
+      { z: 130.5, dir: 1, speed: 23 },
+      { z: 114.5, dir: -1, speed: 32 },
+      { z: 109.5, dir: -1, speed: 23 },
     ];
 
     let ci = 0;
     for (const lane of lanes) {
       for (let i = 0; i < 5; i++) {
-        const isVan = Math.abs(lane.z) > 6 && i % 2 === 1;
+        const isVan = i % 2 === 1;
         const { mesh, hlMat, tlMat } = this._buildSimpleCar(colors[ci++ % colors.length], isVan);
-        const x = -380 + i * 165 + (Math.random() - 0.5) * 35;
-        mesh.position.set(x, 0, lane.z);
+        const x = -1180 + i * 280 + (Math.random() - 0.5) * 35;
+        mesh.position.set(x, getTerrainHeight(x, lane.z), lane.z);
         mesh.rotation.y = lane.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         scene.add(mesh);
         this.traffic.push({
@@ -97,15 +97,15 @@ export class TrafficAndPlanes {
   _spawnConnectorTraffic(scene) {
     const colors = [0xf8fafc, 0x14b8a6, 0xf59e0b, 0x6366f1, 0xef4444, 0x94a3b8];
     const lanes = [
-      { x: 3.8, dir: 1, speed: 19 },
-      { x: -3.8, dir: -1, speed: 19 },
+      { x: 4.5, dir: 1, speed: 22 },
+      { x: -4.5, dir: -1, speed: 22 },
     ];
     let ci = 0;
     for (const lane of lanes) {
       for (let i = 0; i < 3; i++) {
         const { mesh, hlMat, tlMat } = this._buildSimpleCar(colors[ci++ % colors.length], i === 1);
-        const z = -340 + i * 240;
-        mesh.position.set(lane.x, 0, z);
+        const z = -1260 + i * 480;
+        mesh.position.set(lane.x, getTerrainHeight(lane.x, z), z);
         mesh.rotation.y = lane.dir > 0 ? 0 : Math.PI;
         scene.add(mesh);
         this.traffic.push({
@@ -126,31 +126,35 @@ export class TrafficAndPlanes {
   }
 
   _spawnVillageTraffic(scene) {
+    // Bridge & Small Resort Island scenic loop
     const colors = [0x84cc16, 0xfbbf24, 0x38bdf8, 0xe2e8f0];
     const waypoints = [
-      [-18, VILLAGE_ROAD_Z - 3],
-      [-320, VILLAGE_ROAD_Z - 3],
-      [-320, VILLAGE_ROAD_Z + 3],
-      [-18, VILLAGE_ROAD_Z + 3],
+      [240, 160],
+      [890, 730],
+      [1140, 940],
+      [1400, 720],
+      [1140, 940],
+      [880, 1150],
+      [1140, 940],
+      [890, 730],
     ];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       const { mesh, hlMat, tlMat } = this._buildSimpleCar(colors[i % colors.length], i === 2);
-      const startX = -60 - i * 95;
-      const startZ = i % 2 === 0 ? VILLAGE_ROAD_Z - 3 : VILLAGE_ROAD_Z + 3;
-      mesh.position.set(startX, 0, startZ);
+      const wp = waypoints[i % waypoints.length];
+      mesh.position.set(wp[0], getTerrainHeight(wp[0], wp[1]), wp[1]);
       scene.add(mesh);
       this.traffic.push({
         type: 'loop',
         mesh,
         hlMat,
         tlMat,
-        x: startX,
-        z: startZ,
-        yaw: i % 2 === 0 ? -Math.PI / 2 : Math.PI / 2,
-        wpIdx: i % 2 === 0 ? 1 : 3,
+        x: wp[0],
+        z: wp[1],
+        yaw: 0,
+        wpIdx: (i + 1) % waypoints.length,
         waypoints,
-        baseSpeed: 12.5 + i * 1.2,
-        speed: 12.5,
+        baseSpeed: 18 + i * 1.5,
+        speed: 18,
         braking: false,
       });
     }
@@ -159,19 +163,19 @@ export class TrafficAndPlanes {
   _spawnCityTraffic(scene) {
     const colors = [0xf8fafc, 0x38bdf8, 0xfbbf24, 0x94a3b8, 0xf43f5e, 0x22c55e, 0xa855f7];
     const loops = [
-      // Outer city square loop
+      // Outer city avenue loop
       [
-        [-91, -91],
-        [-289, -91],
-        [-289, -289],
-        [-91, -289],
+        [-280, -120],
+        [-1120, -120],
+        [-1120, -640],
+        [-280, -640],
       ],
-      // Inner city figure loop
+      // Inner downtown loop
       [
-        [-99, -186],
-        [-194, -186],
-        [-194, -99],
-        [-99, -99],
+        [-560, -120],
+        [-840, -120],
+        [-840, -380],
+        [-560, -380],
       ],
     ];
     let ci = 0;
@@ -324,18 +328,18 @@ export class TrafficAndPlanes {
         const targetSpd = this._computeSafeSpeed(car, dirX, dirZ, playerPos, extraObstacles);
         car.speed = THREE.MathUtils.lerp(car.speed, targetSpd, Math.min(1, dt * (targetSpd < car.speed ? 6.5 : 3.0)));
         car.x += car.dir * car.speed * dt;
-        if (car.x > HIGHWAY_EXTENT - 15) car.x = -HIGHWAY_EXTENT + 18;
-        if (car.x < -HIGHWAY_EXTENT + 15) car.x = HIGHWAY_EXTENT - 18;
-        car.mesh.position.set(car.x, 0, car.z);
+        if (car.x > 220) car.x = -1260;
+        if (car.x < -1260) car.x = 220;
+        car.mesh.position.set(car.x, getTerrainHeight(car.x, car.z), car.z);
       } else if (car.type === 'connector') {
         dirX = 0;
         dirZ = car.dir;
         const targetSpd = this._computeSafeSpeed(car, dirX, dirZ, playerPos, extraObstacles);
         car.speed = THREE.MathUtils.lerp(car.speed, targetSpd, Math.min(1, dt * (targetSpd < car.speed ? 6.5 : 3.0)));
         car.z += car.dir * car.speed * dt;
-        if (car.z > CONNECTOR_EXTENT - 20) car.z = -CONNECTOR_EXTENT + 22;
-        if (car.z < -CONNECTOR_EXTENT + 20) car.z = CONNECTOR_EXTENT - 22;
-        car.mesh.position.set(car.x, 0, car.z);
+        if (car.z > 110) car.z = -1440;
+        if (car.z < -1440) car.z = 110;
+        car.mesh.position.set(car.x, getTerrainHeight(car.x, car.z), car.z);
       } else {
         const target = car.waypoints[car.wpIdx];
         const dx = target[0] - car.x;

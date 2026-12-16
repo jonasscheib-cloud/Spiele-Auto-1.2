@@ -8,6 +8,7 @@ import {
   CITY_STREETS_Z,
   CITY_STREET_HALF_W,
   RUNWAY,
+  SWAMP_LAKES,
   MOUNTAIN_PEAK,
   PORT_AREA,
   RADIO_TOWER_LOC,
@@ -42,20 +43,54 @@ function createRng(seed = 1337) {
   };
 }
 
-// Realistic, organic sculpted rock geometry (no blocky cubes!)
+// Realistic procedural speckled granite / coastal cliff stone texture
+function createRockTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#757c84';
+  ctx.fillRect(0, 0, 256, 256);
+  const rng = createRng(909);
+  for (let i = 0; i < 4200; i++) {
+    const v = 82 + Math.floor(rng() * 72);
+    const tint = rng() < 0.14 ? 8 : 0;
+    ctx.fillStyle = `rgb(${v},${v + tint},${v + 4})`;
+    const sz = 1 + Math.floor(rng() * 4);
+    ctx.fillRect(rng() * 256, rng() * 256, sz, sz);
+  }
+  // Subtle natural rock strata / veins
+  ctx.strokeStyle = 'rgba(42, 48, 56, 0.25)';
+  ctx.lineWidth = 2;
+  for (let y = 14; y < 256; y += 22) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for (let x = 0; x <= 256; x += 32) {
+      ctx.lineTo(x, y + Math.sin(x * 0.05 + y) * 5);
+    }
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+// Organic, sculpted high-detail rock geometry (no boxy or artificial sharp low-poly blocks)
 function createNaturalRockGeometry(seed = 1) {
-  const geo = new THREE.IcosahedronGeometry(1, 2);
+  const geo = new THREE.IcosahedronGeometry(1, 3);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const vx = pos.getX(i);
     const vy = pos.getY(i);
     const vz = pos.getZ(i);
-    const n1 = Math.sin(vx * 3.1 + seed * 1.7) * Math.cos(vy * 2.7 - seed) * Math.sin(vz * 3.4 + seed * 0.5);
-    const n2 = Math.cos(vx * 6.2 - vz * 5.1 + seed * 2.3) * 0.14;
-    const ridge = Math.abs(Math.sin((vx + vz) * 2.4 + seed)) * 0.18;
-    const scale = 0.84 + n1 * 0.24 + n2 + ridge;
-    // Slightly flatten bottom so rocks sit naturally into slopes
-    const yMul = vy < 0 ? 0.65 : 0.92;
+    const f1 = Math.sin(vx * 2.6 + seed * 1.4) * Math.cos(vy * 2.3 - seed) * Math.sin(vz * 2.9 + seed * 0.7);
+    const f2 = Math.cos(vx * 5.4 - vz * 4.7 + seed * 2.1) * 0.12;
+    const f3 = Math.sin((vx + vy - vz) * 8.1 + seed) * 0.045;
+    const ridge = Math.abs(Math.sin((vx * 1.6 + vz * 1.8) + seed)) * 0.14;
+    const scale = 0.85 + f1 * 0.22 + f2 + f3 + ridge;
+    const yMul = vy < 0 ? 0.62 : 0.9;
     pos.setXYZ(i, vx * scale, vy * scale * yMul, vz * scale);
   }
   geo.computeVertexNormals();
@@ -81,8 +116,26 @@ function createAsphaltTexture() {
   return tex;
 }
 
+function createOceanTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#125e91';
+  ctx.fillRect(0, 0, 256, 256);
+  const rng = createRng(777);
+  for (let i = 0; i < 1200; i++) {
+    ctx.fillStyle = rng() > 0.5 ? 'rgba(56, 189, 248, 0.14)' : 'rgba(12, 74, 110, 0.22)';
+    ctx.fillRect(rng() * 256, rng() * 256, 12 + rng() * 22, 2 + rng() * 3);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(42, 42);
+  return tex;
+}
+
 export function buildWorld(scene) {
-  // Clear previous colliders if rebuilt
   boxColliders.length = 0;
   circleColliders.length = 0;
 
@@ -90,36 +143,38 @@ export function buildWorld(scene) {
   const buildingPositions = [];
   const nightWindowMats = [];
   const asphaltTex = createAsphaltTexture();
+  const rockTex = createRockTexture();
 
-  // 1. Terrain & Ocean
+  // 1. Terrain, Ocean, Turquoise Shallow Water & Animated Coastal Surf Foam
   buildTerrain(scene);
-  const waterMesh = buildWater(scene);
+  const { waterMesh, surfRings } = buildWaterAndSurf(scene);
 
-  // 2. Roads, Ocean Bridge, Wooden Wetland Bridges, Mountain Serpentines
+  // 2. Roads, Coastal Guardrails, Ocean Bridge, Wooden Wetland Bridges, Mountain Serpentines & Overlook
   buildRoadsAndBridges(scene, asphaltTex);
+  buildMountainSummitStation(scene);
 
-  // 3. Natural Sculpted Rocks & Coastal Cliffs
-  buildCoastalRocksAndCliffs(scene, rng);
+  // 3. Natural Organic Sculpted Rocks & Coastal Cliffs
+  buildCoastalRocksAndCliffs(scene, rng, rockTex);
 
-  // 4. West Container Harbor / Port
+  // 4. Zone B: West Industrial & Container Harbor (4 Cranes, Warehouses, Admin, Cargo Ships & Yacht Marina)
   buildHarbor(scene, rng, buildingPositions);
 
-  // 5. City, Residential Neighborhood & Hospital
+  // 5. Zone C: Main City, Residential District & Hospital with Helipad
   buildCityAndResidential(scene, rng, buildingPositions, nightWindowMats);
 
-  // 6. NE Airport (Runway, Taxiway, Terminal, Control Tower, Hangars)
+  // 6. Zone E: NE Airport (Runway, Taxiways, Terminal, Tower, Hangars, Parked Planes & Parking Lot)
   const { radarDish } = buildAirport(scene, buildingPositions, nightWindowMats);
 
-  // 7. North Radio / Sendeturm
+  // 7. Zone E: North Radio / Sendeturm with Utility Buildings
   const { radioBeacon } = buildRadioTower(scene);
 
-  // 8. East Lighthouse (Leuchtturm)
+  // 8. Zone E: East Lighthouse (Leuchtturm) with Keeper's Cottage
   const { lighthouseBeam } = buildLighthouse(scene);
 
-  // 9. SW Wetland Watchtowers & Instanced Trees
+  // 9. Zone D: SW Swamp/Wetland (Green-Brown Ponds, Reeds, Willows, Watchtowers, Off-Road Arches & Tire Stacks)
   buildWetlandAndTrees(scene, rng);
 
-  // 10. SE Small Resort Island (Houses, Pools, Boat Docks & Moored Boats)
+  // 10. Zone F: SE Small Resort Island (Cul-de-sac, Villas, Pools, Tennis Court, Palms & 8 Boat Docks)
   buildSmallIsland(scene, rng, buildingPositions, nightWindowMats);
 
   // 11. Drifting Clouds
@@ -134,11 +189,21 @@ export function buildWorld(scene) {
         lighthouseBeam.visible = nightFactor > 0.15;
       }
       if (radioBeacon) {
-        const pulse = Math.sin(nowSec * 3.8) > 0 ? 1.8 : 0.25;
-        radioBeacon.material.emissiveIntensity = pulse;
+        radioBeacon.material.emissiveIntensity = Math.sin(nowSec * 3.8) > 0 ? 1.8 : 0.25;
       }
       if (waterMesh) {
         waterMesh.position.y = WATER_LEVEL + Math.sin(nowSec * 1.1) * 0.08;
+        if (waterMesh.material.map) {
+          waterMesh.material.map.offset.x = (nowSec * 0.008) % 1;
+          waterMesh.material.map.offset.y = (nowSec * 0.005) % 1;
+        }
+      }
+      for (let i = 0; i < surfRings.length; i++) {
+        const sr = surfRings[i];
+        const pulse = 0.5 + 0.5 * Math.sin(nowSec * 1.8 + i * 0.9);
+        sr.material.opacity = 0.24 + pulse * 0.34;
+        const sc = 1 + pulse * 0.04;
+        sr.scale.set(sc, 1, sc);
       }
       const winEmissive = Math.max(0.04, nightFactor * 0.95);
       for (let i = 0; i < nightWindowMats.length; i++) {
@@ -153,7 +218,7 @@ export function buildWorld(scene) {
 }
 
 function buildTerrain(scene) {
-  const segs = 230;
+  const segs = 236;
   const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
   geo.rotateX(-Math.PI / 2);
 
@@ -164,7 +229,6 @@ function buildTerrain(scene) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    // For terrain mesh, ignore bridges so terrain drops naturally into ocean under bridges!
     const h = getRawGroundHeight(x, z);
     pos.setY(i, h);
 
@@ -173,7 +237,13 @@ function buildTerrain(scene) {
     const mud = getMudFactor(x, z);
 
     if (h < WATER_LEVEL - 0.15) {
-      c.set(lakeF > 0.1 ? '#295744' : '#1b5d85');
+      if (lakeF > 0.1) {
+        c.set('#385234'); // Greenish-brown swamp basin floor
+      } else if (margin > -85) {
+        c.set('#22b8cf'); // Bright turquoise shallow coastal shelf!
+      } else {
+        c.set('#0f4c75'); // Deep ocean floor
+      }
     } else if (isOnPortQuay(x, z)) {
       c.set('#7a8594');
     } else if (isOnAirportTarmac(x, z)) {
@@ -183,20 +253,20 @@ function buildTerrain(scene) {
     } else if (isOnVillageRoad(x, z)) {
       c.set('#9e8868');
     } else if (margin < 52) {
-      c.set(islandId === 'islet' ? '#7b8288' : '#dfc68c'); // Golden sandy beach
-    } else if (h > 42) {
-      // Alpine mountain granite & sunlit rock
-      const t = Math.min(1, (h - 42) / 115);
-      c.setRGB(0.46 + t * 0.2, 0.48 + t * 0.19, 0.47 + t * 0.2);
+      c.set(islandId === 'islet' ? '#7b8288' : '#e6cf99'); // Golden beach sand
+    } else if (h > 40) {
+      // Natural alpine granite & rocky crags
+      const t = Math.min(1, (h - 40) / 115);
+      c.setRGB(0.45 + t * 0.22, 0.47 + t * 0.2, 0.46 + t * 0.21);
     } else if (h > 14 && Math.hypot(x - MOUNTAIN_PEAK.x, z - MOUNTAIN_PEAK.z) < MOUNTAIN_PEAK.radius) {
-      c.set('#5d7552');
+      c.set('#58744d');
     } else if (mud > 0.12) {
       c.set('#63472b');
     } else if (x >= -1300 && x <= 40 && z >= -700 && z <= 140) {
-      c.set('#62707e'); // Urban concrete ground
+      c.set('#62707e');
     } else {
       const shade = 0.94 + Math.sin(x * 0.015) * Math.cos(z * 0.015) * 0.06;
-      c.setRGB(0.29 * shade, 0.54 * shade, 0.25 * shade);
+      c.setRGB(0.28 * shade, 0.54 * shade, 0.24 * shade);
     }
 
     colors[i * 3] = c.r;
@@ -209,7 +279,7 @@ function buildTerrain(scene) {
 
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.93,
+    roughness: 0.92,
     metalness: 0.02,
   });
   const mesh = new THREE.Mesh(geo, mat);
@@ -217,7 +287,6 @@ function buildTerrain(scene) {
   scene.add(mesh);
 }
 
-// Raw ground height without bridge override (so terrain slopes into ocean cleanly beneath bridges)
 function getRawGroundHeight(x, z) {
   const { margin, islandId } = getIslandMask(x, z);
   if (margin <= -90) return -9.5;
@@ -232,27 +301,68 @@ function getRawGroundHeight(x, z) {
   const lakeF = getLakeDepthFactor(x, z);
   const lakeDrop = lakeF > 0 ? -lakeF * 5.8 : 0;
   if (isOnAirportTarmac(x, z) && margin > 40) return 3.0;
-  // Delegate to getTerrainHeight outside bridge footprint for exact match!
   const h = getTerrainHeight(x, z);
   if (getMainBridgeInfo(x, z).onBridge) return baseH + lakeDrop;
   return h;
 }
 
-function buildWater(scene) {
-  const geo = new THREE.PlaneGeometry(WORLD_SIZE * 2.2, WORLD_SIZE * 2.2);
+function buildWaterAndSurf(scene) {
+  const oceanTex = createOceanTexture();
+  const geo = new THREE.PlaneGeometry(WORLD_SIZE * 2.3, WORLD_SIZE * 2.3);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x166ba0,
-    roughness: 0.22,
-    metalness: 0.18,
+    map: oceanTex,
+    color: 0x1b7eb8,
+    roughness: 0.2,
+    metalness: 0.16,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.84, // Lets bright turquoise shallow seabed shine through along coastlines!
   });
-  const water = new THREE.Mesh(geo, mat);
-  water.position.y = WATER_LEVEL;
-  water.receiveShadow = true;
-  scene.add(water);
-  return water;
+  const waterMesh = new THREE.Mesh(geo, mat);
+  waterMesh.position.y = WATER_LEVEL;
+  waterMesh.receiveShadow = true;
+  scene.add(waterMesh);
+
+  // Distinct greenish-brown swampy pond water surfaces in SW Wetland
+  const swampMat = new THREE.MeshStandardMaterial({
+    color: 0x4d6b3c,
+    roughness: 0.35,
+    metalness: 0.08,
+    transparent: true,
+    opacity: 0.88,
+  });
+  for (const lk of SWAMP_LAKES) {
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 28), swampMat);
+    pond.rotation.x = -Math.PI / 2;
+    pond.scale.set(lk.rx * 0.96, lk.rz * 0.96, 1);
+    pond.position.set(lk.x, WATER_LEVEL + 0.12, lk.z);
+    scene.add(pond);
+  }
+
+  // Animated white surf / foam rings around cliffs, lighthouse headland, islets & Small Island
+  const surfRings = [];
+  const foamSpots = [
+    [LIGHTHOUSE_LOC.x + 60, LIGHTHOUSE_LOC.z, 255],
+    [RADIO_TOWER_LOC.x, RADIO_TOWER_LOC.z - 20, 275],
+    [SMALL_ISLAND.cx, SMALL_ISLAND.cz, 360],
+    ...SW_ISLETS.map((i) => [i.x, i.z, i.r + 12]),
+  ];
+  for (const [fx, fz, fr] of foamSpots) {
+    const fMat = new THREE.MeshBasicMaterial({
+      color: 0xe0f7ff,
+      transparent: true,
+      opacity: 0.4,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(fr - 10, fr + 6, 36), fMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(fx, WATER_LEVEL + 0.15, fz);
+    scene.add(ring);
+    surfRings.push(ring);
+  }
+
+  return { waterMesh, surfRings };
 }
 
 function addRoadStrip(scene, x1, z1, x2, z2, width, mat, yOffset = 0.14, addDashes = true) {
@@ -299,12 +409,21 @@ function buildRoadsAndBridges(scene, asphaltTex) {
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.9 });
   const postMat = new THREE.MeshStandardMaterial({ color: 0x5c3a1a, roughness: 0.92 });
 
-  // Main Coastal Boulevard (z = 120)
+  // Main Coastal Boulevard (z = 120) + Coastal Guardrails along southern rim
   addRoadStrip(scene, -1300, 120, 240, 120, HIGHWAY_HALF_W * 2, roadMat, 0.16, true);
-  // Main North-South Connector (x = 0)
+  for (let gx = -1240; gx <= 180; gx += 44) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(40, 0.85, 0.45), railMat);
+    rail.position.set(gx, 3.05, 137.5);
+    scene.add(rail);
+  }
+
+  // Main North-South Connector (x = 0) & Bridge Approach
   addRoadStrip(scene, 0, -1500, 0, 140, CONNECTOR_HALF_W * 2, roadMat, 0.15, true);
-  // Bridge approach connector
   addRoadStrip(scene, 0, 120, MAIN_BRIDGE.x1, MAIN_BRIDGE.z1, 22, roadMat, 0.16, true);
+
+  // Port-to-City & Port-to-Mountain Road
+  addRoadStrip(scene, -1380, -380, -1120, -380, 20, roadMat, 0.14, true);
+  addRoadStrip(scene, -1360, -640, -560, -640, 20, roadMat, 0.14, true);
 
   // City Grid Streets
   for (const sx of CITY_STREETS_X) {
@@ -314,13 +433,13 @@ function buildRoadsAndBridges(scene, asphaltTex) {
     addRoadStrip(scene, -1280, sz, 0, sz, CITY_STREET_HALF_W * 2, roadMat, 0.13, true);
   }
 
-  // Airport Access, Radio Tower Road & Lighthouse Road
+  // Airport Access, Ring Road behind Airport to Radio Tower & Lighthouse Road
   addRoadStrip(scene, 0, -520, 560, -520, 22, roadMat, 0.15, true);
   addRoadStrip(scene, 560, -520, 560, -900, 22, roadMat, 0.15, true);
   addRoadStrip(scene, 560, -1080, 540, -1650, 16, roadMat, 0.18, true);
   addRoadStrip(scene, 1400, -740, 1700, -700, 16, roadMat, 0.18, true);
 
-  // Small Island Main Avenue & Cross-Street
+  // Small Island Main Avenue, Cross-Street & Cul-de-sac Turnaround (Wendekreis)
   addRoadStrip(
     scene,
     SMALL_ISLAND.roadStart.x,
@@ -343,8 +462,13 @@ function buildRoadsAndBridges(scene, asphaltTex) {
     0.16,
     true
   );
+  const cul = new THREE.Mesh(new THREE.CircleGeometry(24, 24), roadMat);
+  cul.rotation.x = -Math.PI / 2;
+  cul.position.set(SMALL_ISLAND.roadStart.x, 2.78, SMALL_ISLAND.roadStart.z);
+  cul.receiveShadow = true;
+  scene.add(cul);
 
-  // Connecting Ocean Bridge (MAIN_BRIDGE) — segmented smooth arch + pillars + guardrails
+  // Connecting Ocean Bridge (MAIN_BRIDGE)
   const bSegs = 28;
   const bdx = MAIN_BRIDGE.x2 - MAIN_BRIDGE.x1;
   const bdz = MAIN_BRIDGE.z2 - MAIN_BRIDGE.z1;
@@ -375,7 +499,6 @@ function buildRoadsAndBridges(scene, asphaltTex) {
     deck.castShadow = true;
     scene.add(deck);
 
-    // Side guardrails
     for (const side of [-1, 1]) {
       const rx = mx + perpX * side * (MAIN_BRIDGE.halfW - 0.5);
       const rz = mz + perpZ * side * (MAIN_BRIDGE.halfW - 0.5);
@@ -387,7 +510,6 @@ function buildRoadsAndBridges(scene, asphaltTex) {
       scene.add(rail);
     }
 
-    // Concrete piers into ocean every 4 segments
     if (i > 1 && i < bSegs - 2 && i % 4 === 0) {
       const pierH = ym + 11;
       for (const side of [-6.5, 6.5]) {
@@ -401,7 +523,7 @@ function buildRoadsAndBridges(scene, asphaltTex) {
     }
   }
 
-  // 7 Drivable Wooden Bridges across SW Wetland & Coastal Bay
+  // 7 Drivable Wooden Pile Bridges across SW Wetland & Coastal Bay
   for (const wb of WOODEN_BRIDGES) {
     const dx = wb.x2 - wb.x1;
     const dz = wb.z2 - wb.z1;
@@ -419,7 +541,6 @@ function buildRoadsAndBridges(scene, asphaltTex) {
     deck.castShadow = true;
     scene.add(deck);
 
-    // Wooden pilings & low side posts
     const postCount = Math.max(4, Math.floor(len / 34));
     for (let i = 0; i <= postCount; i++) {
       const t = i / postCount;
@@ -464,7 +585,34 @@ function buildRoadsAndBridges(scene, asphaltTex) {
   }
 }
 
-function buildCoastalRocksAndCliffs(scene, rng) {
+// Zone A: Scenic Summit Overlook Platform & Small Alpine Station at top of Mountain
+function buildMountainSummitStation(scene) {
+  const sx = -740;
+  const sz = -1240;
+  const sy = getTerrainHeight(sx, sz);
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.88 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.7 });
+  const railMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+
+  const grp = new THREE.Group();
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(30, 1.4, 24), woodMat);
+  deck.position.y = 0.7;
+  deck.receiveShadow = true;
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(12, 7.5, 9), woodMat);
+  cabin.position.set(-6, 5, -4);
+  cabin.castShadow = true;
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(9.5, 4.5, 4), roofMat);
+  roof.position.set(-6, 11, -4);
+  roof.rotation.y = Math.PI / 4;
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 16, 6), railMat);
+  mast.position.set(8, 9, -6);
+  grp.add(deck, cabin, roof, mast);
+  grp.position.set(sx, sy - 0.5, sz);
+  scene.add(grp);
+  addBoxCollider(sx - 6, sz - 4, 13, 10);
+}
+
+function buildCoastalRocksAndCliffs(scene, rng, rockTex) {
   const rockGeos = [
     createNaturalRockGeometry(1),
     createNaturalRockGeometry(2.7),
@@ -472,9 +620,9 @@ function buildCoastalRocksAndCliffs(scene, rng) {
     createNaturalRockGeometry(8.9),
   ];
   const rockMats = [
-    new THREE.MeshStandardMaterial({ color: 0x6e757d, roughness: 0.92, flatShading: true }),
-    new THREE.MeshStandardMaterial({ color: 0x858b92, roughness: 0.9, flatShading: true }),
-    new THREE.MeshStandardMaterial({ color: 0x585f66, roughness: 0.95, flatShading: true }),
+    new THREE.MeshStandardMaterial({ map: rockTex, color: 0x868d96, roughness: 0.92 }),
+    new THREE.MeshStandardMaterial({ map: rockTex, color: 0x9aa1a8, roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ map: rockTex, color: 0x6f767f, roughness: 0.95 }),
   ];
 
   const placeRockCluster = (cx, cz, count, minR, maxR, spread, addCol = false) => {
@@ -492,87 +640,78 @@ function buildCoastalRocksAndCliffs(scene, rng) {
         rockGeos[Math.floor(rng() * rockGeos.length)],
         rockMats[Math.floor(rng() * rockMats.length)]
       );
-      mesh.position.set(rx, ry + r * 0.25, rz);
-      mesh.scale.set(r * (0.9 + rng() * 0.5), r * (0.65 + rng() * 0.45), r * (0.9 + rng() * 0.5));
-      mesh.rotation.set(rng() * 0.4, rng() * Math.PI * 2, rng() * 0.4);
+      mesh.position.set(rx, ry + r * 0.2, rz);
+      mesh.scale.set(r * (0.95 + rng() * 0.5), r * (0.65 + rng() * 0.48), r * (0.95 + rng() * 0.5));
+      mesh.rotation.set(rng() * 0.35, rng() * Math.PI * 2, rng() * 0.35);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       scene.add(mesh);
-      if (addCol && r > 6) {
+      if (addCol && r > 7) {
         addCircleCollider(rx, rz, r * 0.72);
       }
     }
   };
 
-  // Dramatic rocky cliffs around Lighthouse Headland
-  placeRockCluster(LIGHTHOUSE_LOC.x + 110, LIGHTHOUSE_LOC.z - 40, 14, 14, 34, 170, true);
-  placeRockCluster(LIGHTHOUSE_LOC.x - 40, LIGHTHOUSE_LOC.z + 110, 12, 12, 28, 150, true);
+  // Dramatic cliffs around Lighthouse Headland
+  placeRockCluster(LIGHTHOUSE_LOC.x + 110, LIGHTHOUSE_LOC.z - 40, 16, 14, 36, 175, true);
+  placeRockCluster(LIGHTHOUSE_LOC.x - 40, LIGHTHOUSE_LOC.z + 110, 14, 12, 30, 155, true);
 
-  // Sculpted rocky boulders on Mountain slopes & base
-  for (let i = 0; i < 42; i++) {
+  // Secondary rocky alpine spurs & boulders on Mountain slopes
+  for (let i = 0; i < 48; i++) {
     const a = rng() * Math.PI * 2;
-    const d = 140 + rng() * 340;
+    const d = 130 + rng() * 350;
     const rx = MOUNTAIN_PEAK.x + Math.cos(a) * d;
     const rz = MOUNTAIN_PEAK.z + Math.sin(a) * d;
     if (isOnVillageRoad(rx, rz)) continue;
-    const r = 10 + rng() * 24;
-    const mesh = new THREE.Mesh(
-      rockGeos[i % rockGeos.length],
-      rockMats[i % rockMats.length]
-    );
-    mesh.position.set(rx, getTerrainHeight(rx, rz) + r * 0.15, rz);
-    mesh.scale.set(r * 1.2, r * 0.85, r * 1.1);
-    mesh.rotation.set(rng() * 0.5, rng() * Math.PI * 2, rng() * 0.5);
+    const r = 11 + rng() * 26;
+    const mesh = new THREE.Mesh(rockGeos[i % rockGeos.length], rockMats[i % rockMats.length]);
+    mesh.position.set(rx, getTerrainHeight(rx, rz) + r * 0.14, rz);
+    mesh.scale.set(r * 1.25, r * 0.9, r * 1.15);
+    mesh.rotation.set(rng() * 0.4, rng() * Math.PI * 2, rng() * 0.4);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     scene.add(mesh);
-    if (r > 14) addCircleCollider(rx, rz, r * 0.7);
+    if (r > 15) addCircleCollider(rx, rz, r * 0.68);
   }
 
-  // Rocky outcrops on SW Bay Islets & Wetland shore
+  // Rocky outcrops on SW Bay Islets, Coastal Cliffs & Small Island Coves
   for (const isl of SW_ISLETS) {
-    placeRockCluster(isl.x, isl.z, 8, 9, 22, isl.r * 0.95, false);
+    placeRockCluster(isl.x, isl.z, 9, 9, 22, isl.r * 0.95, false);
   }
-
-  // Coastal cliff rocks near Main Island south-east bay & Small Island coves
   placeRockCluster(340, 80, 10, 10, 24, 140, false);
-  placeRockCluster(SMALL_ISLAND.cx - 320, SMALL_ISLAND.cz + 180, 8, 8, 18, 95, false);
-  placeRockCluster(SMALL_ISLAND.cx + 310, SMALL_ISLAND.cz - 190, 8, 8, 18, 95, false);
+  placeRockCluster(SMALL_ISLAND.cx - 320, SMALL_ISLAND.cz + 180, 9, 8, 19, 95, false);
+  placeRockCluster(SMALL_ISLAND.cx + 310, SMALL_ISLAND.cz - 190, 9, 8, 19, 95, false);
 }
 
 function buildHarbor(scene, rng, buildingPositions) {
   const quayMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
   const craneMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45, metalness: 0.4 });
   const craneWhite = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 });
-  const containerColors = [0xdc2626, 0x2563eb, 0x16a34a, 0xea580c, 0xeab308, 0x475569];
+  const warehouseMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75 });
+  const containerColors = [0xdc2626, 0x2563eb, 0x16a34a, 0xea580c, 0x64748b, 0x0284c7];
   const containerMats = containerColors.map((col) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.65 }));
 
-  // Concrete Quay Wall along West Harbor edge
   const quay = new THREE.Mesh(
     new THREE.BoxGeometry(PORT_AREA.xMax - PORT_AREA.xMin, 6, PORT_AREA.zMax - PORT_AREA.zMin),
     quayMat
   );
-  quay.position.set(
-    (PORT_AREA.xMin + PORT_AREA.xMax) / 2,
-    -0.55,
-    (PORT_AREA.zMin + PORT_AREA.zMax) / 2
-  );
+  quay.position.set((PORT_AREA.xMin + PORT_AREA.xMax) / 2, -0.55, (PORT_AREA.zMin + PORT_AREA.zMax) / 2);
   quay.receiveShadow = true;
   scene.add(quay);
 
-  // 3 Tall Harbor Gantry Cranes
-  for (const cz of [-680, -400, -140]) {
+  // 4 Harbor Gantry Cranes (Containerbrücken)
+  for (const cz of [-740, -520, -280, -80]) {
     const cx = PORT_AREA.xMin + 36;
     const crane = new THREE.Group();
-    const legGeo = new THREE.BoxGeometry(3.2, 42, 3.2);
+    const legGeo = new THREE.BoxGeometry(3.2, 44, 3.2);
     for (const [lx, lz] of [[-12, -12], [12, -12], [-12, 12], [12, 12]]) {
       const leg = new THREE.Mesh(legGeo, craneMat);
-      leg.position.set(lx, 21, lz);
+      leg.position.set(lx, 22, lz);
       leg.castShadow = true;
       crane.add(leg);
     }
-    const boom = new THREE.Mesh(new THREE.BoxGeometry(86, 4.5, 6), craneWhite);
-    boom.position.set(-14, 42, 0);
+    const boom = new THREE.Mesh(new THREE.BoxGeometry(90, 4.5, 6), craneWhite);
+    boom.position.set(-14, 44, 0);
     boom.castShadow = true;
     crane.add(boom);
     crane.position.set(cx, 2.4, cz);
@@ -580,12 +719,27 @@ function buildHarbor(scene, rng, buildingPositions) {
     addBoxCollider(cx, cz, 26, 26);
   }
 
-  // Stacked Shipping Containers in rows
+  // Harbor Warehouses & Administration Building
+  for (const [wx, wz, ww, wd, wh] of [
+    [-1410, -760, 80, 46, 16],
+    [-1410, -540, 80, 46, 16],
+    [-1400, -40, 64, 38, 22],
+  ]) {
+    const whMesh = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, wd), warehouseMat);
+    whMesh.position.set(wx, 2.4 + wh / 2, wz);
+    whMesh.castShadow = true;
+    whMesh.receiveShadow = true;
+    scene.add(whMesh);
+    addBoxCollider(wx, wz, ww + 2, wd + 2);
+    buildingPositions.push({ x: wx, z: wz, w: ww, d: wd });
+  }
+
+  // Dense Stacked Shipping Containers
   const cGeo = new THREE.BoxGeometry(12, 6, 26);
   for (let row = 0; row < 5; row++) {
     for (let col = 0; col < 4; col++) {
-      const bx = -1640 + col * 58;
-      const bz = -760 + row * 155;
+      const bx = -1690 + col * 52;
+      const bz = -780 + row * 150;
       const stacks = 1 + Math.floor(rng() * 3);
       for (let st = 0; st < stacks; st++) {
         const box = new THREE.Mesh(cGeo, containerMats[Math.floor(rng() * containerMats.length)]);
@@ -599,36 +753,45 @@ function buildHarbor(scene, rng, buildingPositions) {
     }
   }
 
-  // 2 Moored Container Ships along the Western Quay
+  // 2 Large Moored Cargo Container Ships + Smaller Harbor Boats in South Basin
   const hullMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
   const redHull = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.75 });
-  for (const sz of [-560, -180]) {
+  for (const sz of [-600, -210]) {
     const ship = new THREE.Group();
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(38, 12, 155), hullMat);
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(38, 12, 160), hullMat);
     hull.position.y = 4;
     hull.castShadow = true;
-    const keel = new THREE.Mesh(new THREE.BoxGeometry(36, 4, 150), redHull);
+    const keel = new THREE.Mesh(new THREE.BoxGeometry(36, 4, 154), redHull);
     keel.position.y = -2;
     const bridge = new THREE.Mesh(new THREE.BoxGeometry(30, 22, 22), craneWhite);
-    bridge.position.set(0, 18, 52);
+    bridge.position.set(0, 18, 54);
     ship.add(hull, keel, bridge);
     for (let k = 0; k < 4; k++) {
       const cargo = new THREE.Mesh(
-        new THREE.BoxGeometry(24, 9, 22),
+        new THREE.BoxGeometry(26, 10, 24),
         containerMats[(k + (sz < -300 ? 0 : 2)) % containerMats.length]
       );
-      cargo.position.set(0, 14, -42 + k * 26);
+      cargo.position.set(0, 14.5, -44 + k * 27);
       ship.add(cargo);
     }
     ship.position.set(PORT_AREA.xMin - 34, WATER_LEVEL + 1.5, sz);
     scene.add(ship);
+  }
+
+  // Smaller Harbor Boats & Yachts in South Marina Basin
+  for (let b = 0; b < 5; b++) {
+    const boat = new THREE.Mesh(new THREE.BoxGeometry(6, 2.8, 16), craneWhite);
+    boat.position.set(PORT_AREA.xMin + 60 + b * 48, WATER_LEVEL + 1.2, PORT_AREA.zMax + 34);
+    scene.add(boat);
   }
 }
 
 function buildCityAndResidential(scene, rng, buildingPositions, nightWindowMats) {
   const towerColors = [0xdbe3ec, 0xcbd5e1, 0x94a3b8, 0xb8c4d0, 0x7e8a9a];
   const resWallColors = [0xf8fafc, 0xfef3c7, 0xe2e8f0, 0xfde68a];
-  const roofColors = [0xb91c1c, 0x9a3412, 0xc2410c, 0x475569];
+  const roofColors = [0xb91c1c, 0x2563eb, 0x64748b, 0xc2410c];
+  const treeMat = new THREE.MeshStandardMaterial({ color: 0x2f6d31, roughness: 0.88 });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
   const windowMat = new THREE.MeshStandardMaterial({
     color: 0xfef08a,
     emissive: 0xfde047,
@@ -637,24 +800,22 @@ function buildCityAndResidential(scene, rng, buildingPositions, nightWindowMats)
   });
   nightWindowMats.push(windowMat);
 
-  // Reserved landmark spots in City so we don't overlap Police, Dealer, Garage, Hospital
   const reserved = [
     [-280, -480, 75], // Police
     [-560, -240, 80], // Dealer
     [-1180, -240, 75], // City Garage
-    [-420, 145, 70], // City Gas
+    [-420, 148, 70], // City Gas
     [-140, -260, 70], // City Villa
-    [-120, 30, 80], // Hospital
+    [-120, 30, 88], // Hospital + Helipad
   ];
 
-  // Populate city blocks between CITY_STREETS_X and CITY_STREETS_Z
   for (let ix = 0; ix < CITY_STREETS_X.length - 1; ix++) {
     for (let iz = 0; iz < CITY_STREETS_Z.length - 1; iz++) {
       const xMin = CITY_STREETS_X[ix] + 24;
       const xMax = CITY_STREETS_X[ix + 1] - 24;
       const zMin = CITY_STREETS_Z[iz] + 24;
       const zMax = CITY_STREETS_Z[iz + 1] - 24;
-      const isResidential = ix >= 2; // East half of city = residential houses like reference image!
+      const isResidential = ix >= 2;
 
       const cols = isResidential ? 3 : 2;
       const rows = isResidential ? 3 : 2;
@@ -697,6 +858,13 @@ function buildCityAndResidential(scene, rng, buildingPositions, nightWindowMats)
             roof.castShadow = true;
             scene.add(roof);
 
+            // Garden tree beside residential house
+            const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 4.5, 6), trunkMat);
+            tr.position.set(bx + w * 0.65, baseY + 2.2, bz + d * 0.45);
+            const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(3.8, 1), treeMat);
+            crown.position.set(bx + w * 0.65, baseY + 6.2, bz + d * 0.45);
+            scene.add(tr, crown);
+
             addBoxCollider(bx, bz, w + 1.5, d + 1.5);
             buildingPositions.push({ x: bx, z: bz, w, d });
           } else {
@@ -713,7 +881,6 @@ function buildCityAndResidential(scene, rng, buildingPositions, nightWindowMats)
             tower.receiveShadow = true;
             scene.add(tower);
 
-            // Subtle glowing window band
             const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, h * 0.65, d + 0.4), windowMat);
             band.position.set(bx, baseY + h * 0.55, bz);
             scene.add(band);
@@ -726,12 +893,13 @@ function buildCityAndResidential(scene, rng, buildingPositions, nightWindowMats)
     }
   }
 
-  // Landmark City Hospital with Red Cross & Helipad at (-120, 30)
+  // Landmark White Hospital with Red Cross & Helipad ('H') at (-120, 30)
   const hx = -120;
   const hz = 30;
   const hy = getTerrainHeight(hx, hz);
   const hospMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
   const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
   const hosp = new THREE.Mesh(new THREE.BoxGeometry(64, 34, 48), hospMat);
   hosp.position.set(hx, hy + 17, hz);
   hosp.castShadow = true;
@@ -741,7 +909,13 @@ function buildCityAndResidential(scene, rng, buildingPositions, nightWindowMats)
   crossV.position.set(hx, hy + 24, hz + 24.4);
   const crossH = new THREE.Mesh(new THREE.BoxGeometry(14, 4, 1), redMat);
   crossH.position.set(hx, hy + 24, hz + 24.4);
-  scene.add(crossV, crossH);
+  // Helipad circle right beside Hospital
+  const helipad = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 0.4, 24), padMat);
+  helipad.position.set(hx + 52, hy + 0.25, hz + 4);
+  const heliRing = new THREE.Mesh(new THREE.RingGeometry(12, 14.5, 24), redMat);
+  heliRing.rotation.x = -Math.PI / 2;
+  heliRing.position.set(hx + 52, hy + 0.5, hz + 4);
+  scene.add(crossV, crossH, helipad, heliRing);
   addBoxCollider(hx, hz, 66, 50);
   buildingPositions.push({ x: hx, z: hz, w: 64, d: 48 });
 }
@@ -751,6 +925,8 @@ function buildAirport(scene, buildingPositions, nightWindowMats) {
   const apronMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.88 });
   const whiteMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+  const wingMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.45, metalness: 0.3 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 });
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
     emissive: 0x0ea5e9,
@@ -764,21 +940,18 @@ function buildAirport(scene, buildingPositions, nightWindowMats) {
   const rLen = RUNWAY.xMax - RUNWAY.xMin;
   const rCx = (RUNWAY.xMin + RUNWAY.xMax) / 2;
 
-  // Main 1180m Runway
   const runway = new THREE.Mesh(new THREE.PlaneGeometry(rLen, RUNWAY.halfW * 2), tarmacMat);
   runway.rotation.x = -Math.PI / 2;
   runway.position.set(rCx, y, RUNWAY.zCenter);
   runway.receiveShadow = true;
   scene.add(runway);
 
-  // Centerline dashes
   for (let rx = RUNWAY.xMin + 55; rx < RUNWAY.xMax - 55; rx += 42) {
     const dash = new THREE.Mesh(new THREE.PlaneGeometry(20, 1.4), whiteMat);
     dash.rotation.x = -Math.PI / 2;
     dash.position.set(rx, y + 0.04, RUNWAY.zCenter);
     scene.add(dash);
   }
-  // Threshold piano keys
   for (const endX of [RUNWAY.xMin + 24, RUNWAY.xMax - 24]) {
     for (let k = -4; k <= 4; k++) {
       if (k === 0) continue;
@@ -789,14 +962,13 @@ function buildAirport(scene, buildingPositions, nightWindowMats) {
     }
   }
 
-  // Apron & Parallel Taxiway
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(1140, 220), apronMat);
   apron.rotation.x = -Math.PI / 2;
   apron.position.set(830, y - 0.02, -940);
   apron.receiveShadow = true;
   scene.add(apron);
 
-  // Terminal Building
+  // Terminal Building & Marked Parking Lot in front
   const tx = 660;
   const tz = -1010;
   const term = new THREE.Mesh(new THREE.BoxGeometry(140, 22, 46), wallMat);
@@ -808,7 +980,28 @@ function buildAirport(scene, buildingPositions, nightWindowMats) {
   addBoxCollider(tx, tz, 142, 48);
   buildingPositions.push({ x: tx, z: tz, w: 140, d: 46 });
 
-  // Tall Air Traffic Control Tower + Rotating Radar Dish
+  // Parked Passenger Airliners & Small Propeller Planes on Apron
+  const buildParkedPlane = (px, pz, yaw, scale = 1) => {
+    const p = new THREE.Group();
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 28, 12), wallMat);
+    fuse.rotation.x = Math.PI / 2;
+    fuse.position.y = 3.5;
+    const wings = new THREE.Mesh(new THREE.BoxGeometry(28, 0.5, 5.5), wingMat);
+    wings.position.set(0, 3.2, -1);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6.5, 4.5), tailMat);
+    tail.position.set(0, 7, -12);
+    p.add(fuse, wings, tail);
+    p.scale.setScalar(scale);
+    p.position.set(px, y, pz);
+    p.rotation.y = yaw;
+    scene.add(p);
+    addCircleCollider(px, pz, 11 * scale);
+  };
+  buildParkedPlane(630, -885, Math.PI * 0.15, 1.15);
+  buildParkedPlane(725, -885, Math.PI * 0.08, 1.15);
+  buildParkedPlane(930, -895, -Math.PI * 0.2, 0.65);
+
+  // ATC Control Tower + Rotating Radar Dish
   const ctlX = 560;
   const ctlZ = -1015;
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 8.5, 48, 12), wallMat);
@@ -819,15 +1012,14 @@ function buildAirport(scene, buildingPositions, nightWindowMats) {
   const roof = new THREE.Mesh(new THREE.CylinderGeometry(13.5, 13.5, 2.2, 12), wallMat);
   roof.position.set(ctlX, y + 57, ctlZ);
   const radarDish = new THREE.Group();
-  const dishBar = new THREE.Mesh(new THREE.BoxGeometry(10, 2.4, 1.4), wallMat);
-  radarDish.add(dishBar);
+  radarDish.add(new THREE.Mesh(new THREE.BoxGeometry(10, 2.4, 1.4), wallMat));
   radarDish.position.set(ctlX, y + 61, ctlZ);
   scene.add(shaft, cab, roof, radarDish);
   addCircleCollider(ctlX, ctlZ, 10);
 
-  // 3 Hangars
+  // 4 Large Grey Hangars
   const hangarMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.72 });
-  for (const hx of [840, 960, 1080]) {
+  for (const hx of [840, 960, 1080, 1200]) {
     const hz = -1025;
     const hBox = new THREE.Mesh(new THREE.BoxGeometry(62, 20, 48), hangarMat);
     hBox.position.set(hx, y + 10, hz);
@@ -848,8 +1040,8 @@ function buildRadioTower(scene) {
 
   const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5, metalness: 0.35 });
   const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5, metalness: 0.25 });
+  const shedMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.75 });
 
-  // Segmented red-and-white tall broadcast tower (~118m!)
   const levels = 7;
   const segH = 15;
   for (let i = 0; i < levels; i++) {
@@ -866,6 +1058,11 @@ function buildRadioTower(scene) {
   const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1.2, 24, 6), whiteMat);
   spire.position.y = levels * segH + 12;
   grp.add(spire);
+
+  // Technical utility buildings next to radio tower
+  const shed = new THREE.Mesh(new THREE.BoxGeometry(20, 8, 14), shedMat);
+  shed.position.set(22, 4, 8);
+  grp.add(shed);
 
   const radioBeacon = new THREE.Mesh(
     new THREE.SphereGeometry(2.2, 10, 10),
@@ -896,7 +1093,6 @@ function buildLighthouse(scene) {
     emissiveIntensity: 1.4,
   });
 
-  // 5 red/white alternating striped tiers
   for (let i = 0; i < 5; i++) {
     const tier = new THREE.Mesh(
       new THREE.CylinderGeometry(7.2 - i * 0.65, 7.8 - i * 0.65, 9, 14),
@@ -912,11 +1108,10 @@ function buildLighthouse(scene) {
   cap.position.y = 54.5;
   grp.add(lantern, cap);
 
-  // Rotating volumetric light beam
   const lighthouseBeam = new THREE.Group();
-  const beamGeo = new THREE.ConeGeometry(18, 160, 14, 1, true);
+  const beamGeo = new THREE.ConeGeometry(18, 175, 14, 1, true);
   beamGeo.rotateZ(Math.PI / 2);
-  beamGeo.translate(80, 0, 0);
+  beamGeo.translate(87, 0, 0);
   const beamMat = new THREE.MeshBasicMaterial({
     color: 0xfef08a,
     transparent: true,
@@ -928,7 +1123,6 @@ function buildLighthouse(scene) {
   lighthouseBeam.position.y = 48.2;
   grp.add(lighthouseBeam);
 
-  // Keeper's red-roof cottage next to lighthouse
   const cottage = new THREE.Mesh(new THREE.BoxGeometry(16, 8, 12), whiteMat);
   cottage.position.set(-14, 4, 4);
   const cRoof = new THREE.Mesh(new THREE.ConeGeometry(11.5, 5.5, 4), redMat);
@@ -944,9 +1138,12 @@ function buildLighthouse(scene) {
 }
 
 function buildWetlandAndTrees(scene, rng) {
-  // Wooden Watchtowers on SW Bay Islets
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c4a21, roughness: 0.9 });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x5c3416, roughness: 0.9 });
+  const yellowBanner = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.92 });
+
+  // 2 Wooden Lookout Watchtowers on SW Bay Islets
   for (const isl of [SW_ISLETS[0], SW_ISLETS[3]]) {
     const wy = getTerrainHeight(isl.x, isl.z);
     const tower = new THREE.Group();
@@ -966,8 +1163,38 @@ function buildWetlandAndTrees(scene, rng) {
     addBoxCollider(isl.x, isl.z, 10, 10);
   }
 
-  // Instanced Pine Trees across Main Island & Small Island (high FPS even at 4800x4800!)
-  const maxTrees = 520;
+  // Off-Road Start/Finish Wooden Gantry Arches & Tire Stacks in SW Wetland
+  for (const [ax, az, ayaw] of [
+    [-440, 420, 0],
+    [-1140, 520, 0.3],
+    [-1440, 980, -0.4],
+  ]) {
+    const ay = getTerrainHeight(ax, az);
+    const arch = new THREE.Group();
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 11, 7), woodMat);
+    p1.position.set(-10, 5.5, 0);
+    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 11, 7), woodMat);
+    p2.position.set(10, 5.5, 0);
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(22, 2.2, 0.9), yellowBanner);
+    topBar.position.set(0, 10.5, 0);
+    arch.add(p1, p2, topBar);
+    arch.position.set(ax, ay, az);
+    arch.rotation.y = ayaw;
+    scene.add(arch);
+
+    // Tire stacks flanking the off-road arch
+    for (const side of [-12.5, 12.5]) {
+      for (let st = 0; st < 3; st++) {
+        const tire = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.45, 7, 12), tireMat);
+        tire.rotation.x = Math.PI / 2;
+        tire.position.set(ax + side * Math.cos(ayaw), ay + 0.5 + st * 0.9, az - side * Math.sin(ayaw));
+        scene.add(tire);
+      }
+    }
+  }
+
+  // Instanced Pine & Wetland Trees across Main Island & Small Island
+  const maxTrees = 560;
   const trunkGeo = new THREE.CylinderGeometry(0.7, 1.1, 7.5, 6);
   const foliageGeo = new THREE.ConeGeometry(5.5, 16, 7);
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.92 });
@@ -978,7 +1205,7 @@ function buildWetlandAndTrees(scene, rng) {
   const dummy = new THREE.Object3D();
   let placed = 0;
 
-  for (let attempt = 0; attempt < 2600 && placed < maxTrees; attempt++) {
+  for (let attempt = 0; attempt < 2800 && placed < maxTrees; attempt++) {
     const x = (rng() - 0.5) * (WORLD_SIZE - 400);
     const z = (rng() - 0.5) * (WORLD_SIZE - 400);
     const { margin } = getIslandMask(x, z);
@@ -986,7 +1213,6 @@ function buildWetlandAndTrees(scene, rng) {
     if (getLakeDepthFactor(x, z) > 0.05) continue;
     if (isOnPortQuay(x, z) || isOnAirportTarmac(x, z)) continue;
     if (isOnHighway(x, z) || isOnConnectorRoad(x, z) || isOnCityStreet(x, z) || isOnVillageRoad(x, z)) continue;
-    // Keep city grid clear
     if (x >= -1300 && x <= 40 && z >= -700 && z <= 140) continue;
     const y = getTerrainHeight(x, z);
     if (y < 1.0 || y > 72) continue;
@@ -1014,10 +1240,13 @@ function buildWetlandAndTrees(scene, rng) {
 
 function buildSmallIsland(scene, rng, buildingPositions, nightWindowMats) {
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
-  const roofColors = [0xb91c1c, 0xc2410c, 0x334155, 0x0f766e];
+  const roofColors = [0xb91c1c, 0x2563eb, 0xc2410c, 0x334155, 0x0f766e];
   const poolMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.2, metalness: 0.15 });
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.9 });
   const boatMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+  const sailMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: THREE.DoubleSide });
+  const courtMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.85 });
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
   const winMat = new THREE.MeshStandardMaterial({
     color: 0xfef08a,
     emissive: 0xfde047,
@@ -1025,7 +1254,6 @@ function buildSmallIsland(scene, rng, buildingPositions, nightWindowMats) {
   });
   nightWindowMats.push(winMat);
 
-  // Coastal villas lining both sides of the Small Island Avenue
   const dx = SMALL_ISLAND.roadEnd.x - SMALL_ISLAND.roadStart.x;
   const dz = SMALL_ISLAND.roadEnd.z - SMALL_ISLAND.roadStart.z;
   const ang = Math.atan2(dx, dz);
@@ -1034,7 +1262,7 @@ function buildSmallIsland(scene, rng, buildingPositions, nightWindowMats) {
 
   for (let i = 0; i < 6; i++) {
     const t = 0.14 + (i / 5) * 0.72;
-    if (Math.abs(t - 0.5) < 0.09) continue; // Leave crossroad open
+    if (Math.abs(t - 0.5) < 0.09) continue;
     const rx = SMALL_ISLAND.roadStart.x + dx * t;
     const rz = SMALL_ISLAND.roadStart.z + dz * t;
 
@@ -1065,21 +1293,44 @@ function buildSmallIsland(scene, rng, buildingPositions, nightWindowMats) {
     }
   }
 
-  // 5 Wooden Boat Piers / Docks around Small Island with moored boats
+  // Resort Tennis Court with White Lines & Net
+  const tcx = SMALL_ISLAND.cx + 125;
+  const tcz = SMALL_ISLAND.cz - 30;
+  const tcy = getTerrainHeight(tcx, tcz);
+  const court = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(26, 0.3, 14), courtMat);
+  const net = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.4, 14), lineMat);
+  net.position.y = 0.8;
+  court.add(base, net);
+  court.position.set(tcx, tcy + 0.15, tcz);
+  court.rotation.y = ang;
+  scene.add(court);
+
+  // 8 Wooden Boat Piers / Docks around the Small Island with Yachts, Motorboats & Sailboats
   const dockSpots = [
-    { x: 960, z: 1180, yaw: Math.PI * 0.85 },
-    { x: 1180, z: 1120, yaw: Math.PI * 0.65 },
-    { x: 1390, z: 960, yaw: Math.PI * 0.45 },
-    { x: 1320, z: 660, yaw: -Math.PI * 0.25 },
-    { x: 860, z: 960, yaw: -Math.PI * 0.72 },
+    { x: 930, z: 1190, yaw: Math.PI * 0.85, sail: false },
+    { x: 1080, z: 1150, yaw: Math.PI * 0.72, sail: true },
+    { x: 1230, z: 1090, yaw: Math.PI * 0.62, sail: false },
+    { x: 1390, z: 950, yaw: Math.PI * 0.45, sail: true },
+    { x: 1450, z: 770, yaw: Math.PI * 0.2, sail: false },
+    { x: 1320, z: 650, yaw: -Math.PI * 0.25, sail: true },
+    { x: 1040, z: 760, yaw: -Math.PI * 0.45, sail: false },
+    { x: 860, z: 960, yaw: -Math.PI * 0.72, sail: true },
   ];
   for (const d of dockSpots) {
     const dock = new THREE.Group();
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(8, 0.8, 42), woodMat);
-    plank.position.set(0, 2.2, 20);
-    const boat = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.6, 16), boatMat);
-    boat.position.set(8.5, 0.9, 28);
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(8, 0.8, 44), woodMat);
+    plank.position.set(0, 2.2, 22);
+    const boat = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.6, 17), boatMat);
+    boat.position.set(8.5, 0.9, 30);
     dock.add(plank, boat);
+    if (d.sail) {
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 13, 6), woodMat);
+      mast.position.set(8.5, 8.2, 30);
+      const sail = new THREE.Mesh(new THREE.ConeGeometry(4.5, 10, 3), sailMat);
+      sail.position.set(8.5, 8.5, 31.5);
+      dock.add(mast, sail);
+    }
     dock.position.set(d.x, WATER_LEVEL, d.z);
     dock.rotation.y = d.yaw;
     scene.add(dock);
