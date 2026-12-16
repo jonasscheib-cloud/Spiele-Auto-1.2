@@ -71,7 +71,7 @@ export const VEHICLE_PRESETS = [
     price: 0,
     color: 0x3b82f6,
     accent: 0x1e293b,
-    startPos: [-32, -32],
+    startPos: [-280, 120],
     startYaw: Math.PI * 0.5,
     maxSpeed: 49,
     accel: 31,

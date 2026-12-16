@@ -4,28 +4,28 @@ import { t } from './i18n.js';
 import { sound } from './audio.js';
 
 export const TAXI_STOPS = [
-  { id: 'city-stop', name: 'Stadt-Zentrum', x: -115, z: -95 },
-  { id: 'village-stop', name: 'Dorf-Platz', x: -215, z: 75 },
-  { id: 'airport-stop', name: 'Flughafen-Terminal', x: 118, z: 112 },
-  { id: 'desert-stop', name: 'Wüsten-Oase', x: 200, z: -15 },
+  { id: 'city-stop', name: 'Stadt-Zentrum', x: -560, z: -120 },
+  { id: 'village-stop', name: 'Hafen-Tor', x: -1280, z: 120 },
+  { id: 'airport-stop', name: 'Flughafen-Terminal', x: 560, z: -900 },
+  { id: 'desert-stop', name: 'Insel-Promenade', x: 1140, z: 940 },
 ];
 
 export const COURIER_HUBS = [
-  { id: 'airport-cargo', name: 'Flughafen-Cargo', x: 185, z: 118 },
-  { id: 'lake-pier', name: 'See-Hafen', x: -135, z: 85 },
-  { id: 'city-post', name: 'Stadt-Paketzentrum', x: -190, z: -190 },
+  { id: 'airport-cargo', name: 'Flughafen-Cargo', x: 780, z: -920 },
+  { id: 'lake-pier', name: 'Container-Hafen', x: -1460, z: -380 },
+  { id: 'city-post', name: 'Insel-Bootssteg', x: 960, z: 1120 },
 ];
 
 export const SPEED_CAMERAS = [
-  { x: -165, z: 15.5, cooldown: 0 },
-  { x: 165, z: -15.5, cooldown: 0 },
-  { x: 10.5, z: -140, cooldown: 0 },
+  { x: -720, z: 136, cooldown: 0 },
+  { x: 565, z: 445, cooldown: 0 },
+  { x: 16, z: -380, cooldown: 0 },
 ];
 
 const STUNT_RAMPS = [
-  { x: 120, z: -105 },
-  { x: 295, z: -145 },
-  { x: 210, z: -280 },
+  { x: 380, z: -640 },
+  { x: -1020, z: 460 },
+  { x: 1220, z: -740 },
 ];
 
 export class JobsAndStuntsSystem {

@@ -33,9 +33,9 @@ renderer.toneMappingExposure = 1.08;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
-scene.fog = new THREE.FogExp2(0x87ceeb, 0.0017);
+scene.fog = new THREE.FogExp2(0x87ceeb, 0.00042);
 
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.15, 820);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 2800);
 
 // Toast helper
 const elToast = document.getElementById('toast-banner');

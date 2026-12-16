@@ -2,18 +2,23 @@ import * as THREE from 'three';
 import {
   WORLD_SIZE,
   HALF_WORLD,
-  ISLAND_RADIUS,
   HIGHWAY_HALF_W,
-  HIGHWAY_EXTENT,
   CONNECTOR_HALF_W,
-  CONNECTOR_EXTENT,
-  VILLAGE_ROAD_Z,
-  VILLAGE_CENTER,
-  LAKE,
   RUNWAY,
+  SWAMP_LAKES,
   MUD_PITS,
   CITY_STREETS_X,
   CITY_STREETS_Z,
+  CITY_STREET_HALF_W,
+  MOUNTAIN_PEAK,
+  PORT_AREA,
+  RADIO_TOWER_LOC,
+  LIGHTHOUSE_LOC,
+  MAIN_BRIDGE,
+  SMALL_ISLAND,
+  WOODEN_BRIDGES,
+  MOUNTAIN_ROAD_PTS,
+  getIslandMask,
   getTerrainHeight,
 } from './worldData.js';
 
@@ -49,14 +54,14 @@ export class Minimap {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 95, 16, 1, true), beamMat);
-    beam.position.y = 47.5;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 160, 16, 1, true), beamMat);
+    beam.position.y = 80;
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(3.2, 4.4, 24),
+      new THREE.RingGeometry(4.8, 6.8, 24),
       new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.25;
+    ring.position.y = 0.35;
     this.beaconGroup.add(beam, ring);
     this.beaconGroup.visible = false;
     if (scene) scene.add(this.beaconGroup);
@@ -119,55 +124,68 @@ export class Minimap {
 
   _renderStaticMap(targetCanvas, size, buildings, showRegionLabels) {
     const ctx = targetCanvas.getContext('2d');
-    const half = size / 2;
     const toMap = (v) => this._toMap(v, size);
     const sc = (l) => this._scale(l, size);
-    const ratio = size / 196;
+    const ratio = size / 220;
 
-    // Ocean background (matching reference map blue)
-    ctx.fillStyle = '#2e7fb5';
-    ctx.fillRect(0, 0, size, size);
+    // 1. Pixel-accurate dual-island silhouette & terrain shading via getIslandMask()
+    const gridRes = size > 300 ? 225 : 110;
+    const cell = size / gridRes;
+    const off = document.createElement('canvas');
+    off.width = gridRes;
+    off.height = gridRes;
+    const octx = off.getContext('2d');
+    const img = octx.createImageData(gridRes, gridRes);
+    const d = img.data;
 
-    ctx.save();
-    // Soft translucent shallow-water halo around the island
-    ctx.beginPath();
-    ctx.arc(half, half, sc(ISLAND_RADIUS + 34), 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(125, 211, 252, 0.28)';
-    ctx.fill();
+    for (let py = 0; py < gridRes; py++) {
+      const wz = ((py + 0.5) / gridRes) * WORLD_SIZE - HALF_WORLD;
+      for (let px = 0; px < gridRes; px++) {
+        const wx = ((px + 0.5) / gridRes) * WORLD_SIZE - HALF_WORLD;
+        const { margin, islandId } = getIslandMask(wx, wz);
+        let r = 46, g = 127, b = 181; // Ocean #2e7fb5
 
-    // Sandy beach ring
-    ctx.beginPath();
-    ctx.arc(half, half, sc(ISLAND_RADIUS + 14), 0, Math.PI * 2);
-    ctx.fillStyle = '#e3c88d';
-    ctx.fill();
+        if (margin > -55 && margin <= 0) {
+          // Soft translucent shallow-water coastal halo
+          r = 74; g = 156; b = 204;
+        } else if (margin > 0) {
+          if (margin < 48) {
+            // Golden sandy beach
+            r = 224; g = 198; b = 140;
+          } else if (wx >= PORT_AREA.xMin && wx <= PORT_AREA.xMax && wz >= PORT_AREA.zMin && wz <= PORT_AREA.zMax) {
+            r = 124; g = 136; b = 150; // Port concrete
+          } else if (wx >= -1300 && wx <= 40 && wz >= -700 && wz <= 140) {
+            r = 96; g = 108; b = 124; // City concrete
+          } else {
+            // Mountain rock vs lush island green
+            const md = Math.hypot(wx - MOUNTAIN_PEAK.x, wz - MOUNTAIN_PEAK.z);
+            if (md < MOUNTAIN_PEAK.radius * 0.88) {
+              const t = 1 - md / (MOUNTAIN_PEAK.radius * 0.88);
+              r = Math.round(92 + t * 88);
+              g = Math.round(108 + t * 72);
+              b = Math.round(88 + t * 82);
+            } else if (islandId === 'small') {
+              r = 92; g = 152; b = 78;
+            } else {
+              r = 76; g = 138; b = 65;
+            }
+          }
+        }
+        const idx = (py * gridRes + px) * 4;
+        d[idx] = r; d[idx + 1] = g; d[idx + 2] = b; d[idx + 3] = 255;
+      }
+    }
+    octx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(off, 0, 0, size, size);
 
-    ctx.beginPath();
-    ctx.arc(half, half, sc(ISLAND_RADIUS - 8), 0, Math.PI * 2);
-    ctx.clip();
-
-    // 4 Biomes
-    ctx.fillStyle = '#5a6577'; // NW Stadt
-    ctx.fillRect(0, 0, half, half);
-    ctx.fillStyle = '#e4be6c'; // NE Wüste
-    ctx.fillRect(half, 0, half, half);
-    ctx.fillStyle = '#48883c'; // SW Sumpf / Wald
-    ctx.fillRect(0, half, half, half);
-    ctx.fillStyle = '#538e46'; // SE Flughafen
-    ctx.fillRect(half, half, half, half);
-
-    // Village patch
-    ctx.fillStyle = '#147a6c';
-    ctx.beginPath();
-    ctx.arc(toMap(VILLAGE_CENTER.x), toMap(VILLAGE_CENTER.z), sc(54), 0, Math.PI * 2);
-    ctx.fill();
-
-    // Scenic Lake
+    // 2. Swamp Lakes & Mud Pits (SW Wetland)
     ctx.fillStyle = '#0ea5e9';
-    ctx.beginPath();
-    ctx.ellipse(toMap(LAKE.x), toMap(LAKE.z), sc(LAKE.rx), sc(LAKE.rz), 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Mud pits (Sumpf)
+    for (const lk of SWAMP_LAKES) {
+      ctx.beginPath();
+      ctx.ellipse(toMap(lk.x), toMap(lk.z), sc(lk.rx), sc(lk.rz), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = '#6b4728';
     for (const p of MUD_PITS) {
       ctx.beginPath();
@@ -175,9 +193,9 @@ export class Minimap {
       ctx.fill();
     }
 
-    // Airport apron & runway
+    // 3. Airport Apron & Runway (NE)
     ctx.fillStyle = '#64748b';
-    ctx.fillRect(toMap(55), toMap(75), sc(205), sc(110));
+    ctx.fillRect(toMap(260), toMap(-1060), sc(1140), sc(220));
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(
       toMap(RUNWAY.xMin),
@@ -186,66 +204,90 @@ export class Minimap {
       sc(RUNWAY.halfW * 2)
     );
 
-    // City streets
+    // 4. City Grid Streets
     ctx.fillStyle = '#334155';
     for (const sx of CITY_STREETS_X) {
-      ctx.fillRect(toMap(sx - 8), toMap(-375), sc(16), sc(360));
+      ctx.fillRect(toMap(sx - CITY_STREET_HALF_W), toMap(-660), sc(CITY_STREET_HALF_W * 2), sc(780));
     }
     for (const sz of CITY_STREETS_Z) {
-      ctx.fillRect(toMap(-375), toMap(sz - 8), sc(360), sc(16));
+      ctx.fillRect(toMap(-1280), toMap(sz - CITY_STREET_HALF_W), sc(1280), sc(CITY_STREET_HALF_W * 2));
     }
 
-    // Village road
-    ctx.fillRect(toMap(-340), toMap(VILLAGE_ROAD_Z - 7), sc(340), sc(14));
-
-    // Buildings
+    // 5. Buildings footprint
     ctx.fillStyle = '#94a3b8';
     for (const b of buildings) {
-      ctx.fillRect(toMap(b.x - b.w / 2), toMap(b.z - b.d / 2), sc(b.w), sc(b.d));
+      ctx.fillRect(toMap(b.x - b.w / 2), toMap(b.z - b.d / 2), Math.max(1.5, sc(b.w)), Math.max(1.5, sc(b.d)));
     }
 
-    // Connector road
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(
-      toMap(-CONNECTOR_HALF_W),
-      toMap(-CONNECTOR_EXTENT),
-      sc(CONNECTOR_HALF_W * 2),
-      sc(CONNECTOR_EXTENT * 2)
-    );
+    // 6. Main Roads, Mountain Serpentines, Wooden Bridges & Ocean Bridge
+    const drawSeg = (x1, z1, x2, z2, color, widthWorld) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(2, sc(widthWorld));
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(toMap(x1), toMap(z1));
+      ctx.lineTo(toMap(x2), toMap(z2));
+      ctx.stroke();
+    };
 
-    // Autobahn
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(
-      toMap(-HIGHWAY_EXTENT),
-      toMap(-HIGHWAY_HALF_W),
-      sc(HIGHWAY_EXTENT * 2),
-      sc(HIGHWAY_HALF_W * 2)
-    );
+    // Mountain serpentine road
+    ctx.strokeStyle = '#a89070';
+    ctx.lineWidth = Math.max(1.8, sc(16));
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    MOUNTAIN_ROAD_PTS.forEach(([px, pz], idx) => {
+      if (idx === 0) ctx.moveTo(toMap(px), toMap(pz));
+      else ctx.lineTo(toMap(px), toMap(pz));
+    });
+    ctx.stroke();
+
+    // Wooden Wetland Bridges
+    for (const wb of WOODEN_BRIDGES) {
+      drawSeg(wb.x1, wb.z1, wb.x2, wb.z2, '#9a6332', wb.halfW * 2);
+    }
+
+    // Main Boulevard, Connector, Airport, Radio Tower, Lighthouse & Small Island Roads
+    drawSeg(-1300, 120, 240, 120, '#0f172a', HIGHWAY_HALF_W * 2);
+    drawSeg(0, -1500, 0, 140, '#1e293b', CONNECTOR_HALF_W * 2);
+    drawSeg(0, 120, MAIN_BRIDGE.x1, MAIN_BRIDGE.z1, '#1e293b', 24);
+    drawSeg(0, -520, 560, -520, '#1e293b', 22);
+    drawSeg(560, -520, 560, -900, '#1e293b', 22);
+    drawSeg(560, -1080, RADIO_TOWER_LOC.x, RADIO_TOWER_LOC.z + 40, '#334155', 16);
+    drawSeg(1400, -740, LIGHTHOUSE_LOC.x - 60, LIGHTHOUSE_LOC.z, '#334155', 16);
+    drawSeg(SMALL_ISLAND.roadStart.x, SMALL_ISLAND.roadStart.z, SMALL_ISLAND.roadEnd.x, SMALL_ISLAND.roadEnd.z, '#1e293b', 22);
+    drawSeg(SMALL_ISLAND.crossStart.x, SMALL_ISLAND.crossStart.z, SMALL_ISLAND.crossEnd.x, SMALL_ISLAND.crossEnd.z, '#1e293b', 22);
+
+    // Connecting Ocean Bridge (prominent grey border + dark asphalt + dashed centerline)
+    drawSeg(MAIN_BRIDGE.x1, MAIN_BRIDGE.z1, MAIN_BRIDGE.x2, MAIN_BRIDGE.z2, '#cbd5e1', MAIN_BRIDGE.halfW * 2 + 8);
+    drawSeg(MAIN_BRIDGE.x1, MAIN_BRIDGE.z1, MAIN_BRIDGE.x2, MAIN_BRIDGE.z2, '#1e293b', MAIN_BRIDGE.halfW * 2);
     ctx.strokeStyle = '#93c5fd';
     ctx.lineWidth = Math.max(1, 0.9 * ratio);
-    ctx.setLineDash([4.5 * ratio, 4.5 * ratio]);
+    ctx.setLineDash([4 * ratio, 4 * ratio]);
     ctx.beginPath();
-    ctx.moveTo(toMap(-HIGHWAY_EXTENT), half);
-    ctx.lineTo(toMap(HIGHWAY_EXTENT), half);
+    ctx.moveTo(toMap(MAIN_BRIDGE.x1), toMap(MAIN_BRIDGE.z1));
+    ctx.lineTo(toMap(MAIN_BRIDGE.x2), toMap(MAIN_BRIDGE.z2));
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Slightly transparent region watermark names directly on the map (not in Gliederung)
+    // 7. Slightly transparent region watermark names directly on the big map (not in Gliederung)
     if (showRegionLabels) {
       ctx.save();
-      const fontSize = Math.round(30 * (size / 900));
+      const fontSize = Math.round(28 * (size / 900));
       ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
       ctx.lineWidth = Math.max(2, 3 * (size / 900));
 
       const regions = [
-        ['Stadt', -205, -245],
-        ['Wüste', 215, -210],
-        ['Sumpf', -205, 275],
-        ['Flughafen', 205, 285],
+        ['Stadt', -660, -280],
+        ['Berg', -720, -1240],
+        ['Hafen', -1560, -380],
+        ['Flughafen', 850, -760],
+        ['Sumpf', -1020, 820],
+        ['Insel', 1140, 940],
       ];
       for (const [label, rx, rz] of regions) {
         const px = toMap(rx);
@@ -255,8 +297,6 @@ export class Minimap {
       }
       ctx.restore();
     }
-
-    ctx.restore();
   }
 
   // ---- Custom Vector Map Icons (1:1 matching Gliederung) ----

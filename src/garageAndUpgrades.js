@@ -7,21 +7,21 @@ import { SPOILER_OPTIONS, RIM_OPTIONS, HEADLIGHT_OPTIONS } from './tuningParts.j
 export const GARAGES = [
   {
     id: 'city-garage',
-    x: -142,
-    z: -116,
-    yaw: 0, // Open front faces +Z (toward z=-95 City street)
+    x: -1180,
+    z: -240,
+    yaw: Math.PI / 2,
   },
   {
     id: 'highway-garage',
-    x: 78,
-    z: 36,
-    yaw: Math.PI, // Open front faces -Z (toward Autobahn z=0)
+    x: 340,
+    z: -1040,
+    yaw: 0,
   },
   {
     id: 'village-garage',
-    x: -175,
-    z: 52,
-    yaw: 0, // Open front faces +Z (toward Village road z=75)
+    x: 1280,
+    z: 820,
+    yaw: -Math.PI * 0.72,
   },
 ];
 

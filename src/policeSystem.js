@@ -5,12 +5,12 @@ import { sound } from './audio.js';
 
 export const POLICE_STATION = {
   id: 'city-police',
-  x: -50,
-  z: -238,
-  padX: -24,
-  padZ: -238,
-  towDropX: -32,
-  towDropZ: -214,
+  x: -280,
+  z: -480,
+  padX: -250,
+  padZ: -480,
+  towDropX: -260,
+  towDropZ: -450,
 };
 
 function createPolizeiSignTexture() {

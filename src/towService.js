@@ -5,14 +5,14 @@ import { POLICE_STATION } from './policeSystem.js';
 import { t } from './i18n.js';
 import { sound } from './audio.js';
 
-// Roadside breakdown spots across the island
+// Roadside breakdown spots across the 4800x4800 dual-island archipelago
 const BREAKDOWN_SPOTS = [
-  { id: 'hw-east', x: 245, z: 12.8, yaw: Math.PI / 2, color: 0xef4444, reward: 620 },
-  { id: 'hw-west', x: -240, z: -12.8, yaw: -Math.PI / 2, color: 0x3b82f6, reward: 580 },
-  { id: 'village-rd', x: -125, z: 69, yaw: Math.PI / 2, color: 0x10b981, reward: 540 },
-  { id: 'city-north', x: -190, z: -265, yaw: 0, color: 0xf59e0b, reward: 560 },
-  { id: 'airport-acc', x: 55, z: 120, yaw: Math.PI / 2, color: 0x8b5cf6, reward: 640 },
-  { id: 'connector-south', x: 7.5, z: 220, yaw: Math.PI, color: 0x64748b, reward: 680 },
+  { id: 'hw-east', x: 120, z: 132, yaw: Math.PI / 2, color: 0xef4444, reward: 620 },
+  { id: 'hw-west', x: -940, z: 108, yaw: -Math.PI / 2, color: 0x3b82f6, reward: 580 },
+  { id: 'village-rd', x: -1420, z: -240, yaw: 0, color: 0x10b981, reward: 560 },
+  { id: 'city-north', x: -560, z: -640, yaw: 0, color: 0xf59e0b, reward: 590 },
+  { id: 'airport-acc', x: 420, z: -520, yaw: Math.PI / 2, color: 0x8b5cf6, reward: 640 },
+  { id: 'connector-south', x: 1240, z: 860, yaw: -Math.PI * 0.72, color: 0x64748b, reward: 720 },
 ];
 
 // Standalone modular broken-down roadside vehicle mesh

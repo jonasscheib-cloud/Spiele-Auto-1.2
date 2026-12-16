@@ -3,29 +3,28 @@ import { getTerrainHeight } from './worldData.js';
 import { t } from './i18n.js';
 import { sound } from './audio.js';
 
-// 15 hidden collectibles across all biomes (City, Village, Lake/Beach, Forest/Mud, Desert, Airport)
+// 15 hidden collectibles across all regions of the 4800x4800 dual-island archipelago
 export const COLLECTIBLE_SPOTS = [
-  // City (3)
-  { id: 'c_city_park', biome: 'city', x: -142, z: -158 },
-  { id: 'c_city_nw', biome: 'city', x: -315, z: -265 },
-  { id: 'c_city_plaza', biome: 'city', x: -170, z: -48 },
-  // Village (2)
-  { id: 'c_village_church', biome: 'village', x: -232, z: 58 },
-  { id: 'c_village_south', biome: 'village', x: -292, z: 124 },
-  // Lake & Beach (2)
-  { id: 'c_lake_pier', biome: 'lake', x: -135, z: 105 },
-  { id: 'c_beach_north', biome: 'ocean', x: 65, z: -475 },
-  // Forest & Mud (3)
-  { id: 'c_forest_mud1', biome: 'mudForest', x: -120, z: 265 },
-  { id: 'c_forest_mud2', biome: 'mudForest', x: -265, z: 235 },
-  { id: 'c_forest_deep', biome: 'forest', x: -200, z: 385 },
-  // Desert (3)
-  { id: 'c_desert_dune1', biome: 'desert', x: 145, z: -125 },
-  { id: 'c_desert_dune2', biome: 'desert', x: 320, z: -210 },
-  { id: 'c_desert_oasis', biome: 'desert', x: 245, z: -340 },
-  // Airport (2)
-  { id: 'c_airport_apron', biome: 'airport', x: 165, z: 155 },
-  { id: 'c_airport_end', biome: 'airport', x: 430, z: 245 },
+  // City & Port (3)
+  { id: 'c_city_park', biome: 'city', x: -680, z: -260 },
+  { id: 'c_city_nw', biome: 'city', x: -1540, z: -560 },
+  { id: 'c_city_plaza', biome: 'city', x: -120, z: -60 },
+  // Mountain & Radio Tower (3)
+  { id: 'c_village_church', biome: 'forest', x: -720, z: -1235 },
+  { id: 'c_village_south', biome: 'forest', x: -860, z: -940 },
+  { id: 'c_beach_north', biome: 'forest', x: 540, z: -1650 },
+  // Wetland & Wooden Bridges (3)
+  { id: 'c_lake_pier', biome: 'lake', x: -300, z: 810 },
+  { id: 'c_forest_mud1', biome: 'mudForest', x: -1070, z: 1430 },
+  { id: 'c_forest_mud2', biome: 'mudForest', x: -1560, z: 1365 },
+  // Airport & Lighthouse (3)
+  { id: 'c_airport_apron', biome: 'airport', x: 660, z: -890 },
+  { id: 'c_airport_end', biome: 'airport', x: 1410, z: -740 },
+  { id: 'c_desert_oasis', biome: 'ocean', x: 1730, z: -700 },
+  // Small Resort Island & Bridge (3)
+  { id: 'c_desert_dune1', biome: 'ocean', x: 565, z: 445 },
+  { id: 'c_desert_dune2', biome: 'ocean', x: 960, z: 1160 },
+  { id: 'c_forest_deep', biome: 'ocean', x: 1390, z: 760 },
 ];
 
 export const TOTAL_COLLECTIBLES = COLLECTIBLE_SPOTS.length;

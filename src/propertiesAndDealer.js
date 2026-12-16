@@ -5,29 +5,29 @@ import { t } from './i18n.js';
 import { sound } from './audio.js';
 
 export const DEALER_LOC = {
-  x: -50,
-  z: -142,
-  padX: -50,
-  padZ: -124,
-  spawnX: -66,
-  spawnZ: -115,
+  x: -560,
+  z: -240,
+  padX: -560,
+  padZ: -215,
+  spawnX: -560,
+  spawnZ: -190,
 };
 
 export const HOUSES = [
   {
     id: 'lake-cabin',
     price: 1800,
-    x: -188,
-    z: 122,
-    yaw: Math.PI, // Front door faces -Z (toward Village Road z=75)
+    x: -920,
+    z: 520,
+    yaw: Math.PI,
     wallColor: 0x925e33,
     roofColor: 0x5c2c16,
   },
   {
     id: 'forest-chalet',
     price: 3200,
-    x: -78,
-    z: 185,
+    x: -420,
+    z: -940,
     yaw: Math.PI / 2,
     wallColor: 0xd6bfa2,
     roofColor: 0x7c2d12,
@@ -35,18 +35,18 @@ export const HOUSES = [
   {
     id: 'city-townhouse',
     price: 4200,
-    x: -238,
-    z: -142,
-    yaw: 0, // Front door faces +Z (toward z=-95 City street)
+    x: -140,
+    z: -260,
+    yaw: 0,
     wallColor: 0xe2e8f0,
     roofColor: 0x334155,
   },
   {
     id: 'beach-villa',
     price: 8500,
-    x: 390,
-    z: -120,
-    yaw: -Math.PI / 2, // Faces West toward Desert/Island
+    x: 1040,
+    z: 1080,
+    yaw: -Math.PI * 0.25,
     wallColor: 0xf8fafc,
     roofColor: 0x0284c7,
     modern: true,
