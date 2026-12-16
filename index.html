@@ -17,21 +17,10 @@
 
   <!-- HUD -->
   <div id="hud">
-    <!-- Top Left: Biome, Time, Money, Collectibles, Settings & Language -->
-    <div id="top-left" class="panel">
-      <div class="row">
-        <span class="badge" id="biome-badge">Stadt</span>
-        <span class="surface-tag" id="surface-tag">Asphalt</span>
-        <span id="rain-badge" class="icon-pill highbeam hidden" data-i18n="rainTag">REGEN</span>
-        <button id="lang-btn" class="hud-mini-btn" title="Sprache / Language / Langue">DE</button>
-        <button id="settings-btn" class="hud-mini-btn" title="Einstellungen / Settings / Paramètres">⚙</button>
-      </div>
-      <div class="row sub-row">
-        <span id="time-display">12:00</span>
-        <span id="mode-display">Im Fahrzeug</span>
-        <span id="collectible-display" class="collectible-pill" title="Sammelobjekte">★ 0/15</span>
-        <span id="money-display" class="money-pill">300 €</span>
-      </div>
+    <!-- Top Left: Money Pill -->
+    <div id="money-hud">
+      <span class="money-currency">€</span>
+      <span id="money-display">300</span>
     </div>
 
     <!-- Top Center: Active Race HUD -->
@@ -54,30 +43,24 @@
     <!-- Center: Race Countdown -->
     <div id="race-countdown" class="hidden">3</div>
 
-    <!-- Top Right: Interactive Minimap & Route Planner -->
-    <div id="minimap-wrap" class="panel">
-      <canvas id="minimap" width="196" height="196" title="Klick = GPS-Route"></canvas>
-      <div class="route-bar">
-        <span id="route-status" data-i18n="routeHint">Klick auf Karte = GPS-Route</span>
-        <button id="route-clear-btn" class="hud-mini-btn hidden" data-i18n="routeClear">Route löschen</button>
-      </div>
-      <div class="minimap-legend">
-        <span><i style="background:#5a6577"></i><span data-i18n="legendCity">Stadt</span></span>
-        <span><i style="background:#0f766e"></i><span data-i18n="legendVillage">Dorf</span></span>
-        <span><i style="background:#d9b36c"></i><span data-i18n="legendDesert">Wüste</span></span>
-        <span><i style="background:#3e7a43"></i><span data-i18n="legendForest">Wald</span></span>
-        <span><i style="background:#0ea5e9"></i><span data-i18n="legendLake">See</span></span>
-        <span><i style="background:#8899aa"></i><span data-i18n="legendAirport">Flughafen</span></span>
-        <span><i style="background:#f97316"></i><span data-i18n="legendGarage">Werkstatt</span></span>
-        <span><i style="background:#06b6d4"></i><span data-i18n="legendGas">Tankstelle</span></span>
-        <span><i style="background:#2563eb"></i><span data-i18n="legendPolice">Polizei</span></span>
-        <span><i style="background:#8b5cf6"></i><span data-i18n="legendDealer">Autohaus</span></span>
-        <span><i style="background:#facc15"></i><span data-i18n="legendHouse">Haus</span></span>
-        <span><i style="background:#fde047"></i><span data-i18n="legendJob">Taxi/Kurier</span></span>
-        <span><i style="background:#f59e0b"></i><span data-i18n="legendTow">Abschlepp.</span></span>
-        <span><i style="background:#22c55e"></i><span data-i18n="legendRace">Rennen</span></span>
-        <span><i style="background:#e879f9"></i><span data-i18n="legendTimeTrial">Zeitfahren</span></span>
-      </div>
+    <!-- Top Right: Options & Spawn on Road Action Bar -->
+    <div id="top-actions">
+      <button id="settings-btn" class="top-action-btn" title="Optionen (P / Esc)">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+        <span data-i18n="optionsBtn">Optionen</span>
+      </button>
+      <button id="spawn-road-btn" class="top-action-btn" title="Auf Straße spawnen (R)">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 20 8 4h8l4 16" />
+          <path d="M12 6v2" />
+          <path d="M12 11v2" />
+          <path d="M12 16v3" />
+        </svg>
+        <span data-i18n="spawnRoadShort">Auf Straße spawnen</span>
+      </button>
     </div>
 
     <!-- Center Bottom: Interaction Prompt -->
@@ -85,80 +68,128 @@
       <kbd>E</kbd> <span id="prompt-text">Einsteigen</span>
     </div>
 
-    <!-- Bottom Left: Controls Help -->
-    <div id="controls-panel" class="panel">
-      <div class="controls-title">
-        <span data-i18n="controlsTitle">Steuerung</span>
-        <button id="toggle-help" title="Ein-/Ausblenden">?</button>
+    <!-- Bottom Left: Round Minimap & Dynamic Route Distance -->
+    <div id="minimap-wrap">
+      <div class="minimap-circle">
+        <canvas id="minimap" width="220" height="220" title="Klick = GPS-Route · M = Große Karte"></canvas>
       </div>
-      <div id="controls-body">
-        <div><kbd>W A S D</kbd> <span data-i18n="ctrlMove">Fahren / Laufen</span></div>
-        <div><kbd>Space</kbd> <span data-i18n="ctrlSpace">Handbremse (Drift) / Springen</span></div>
-        <div><kbd>Shift</kbd> <span data-i18n="ctrlShift">Sprinten / Turbo-Boost</span></div>
-        <div><kbd>E</kbd> <span data-i18n="ctrlE">Interagieren / Abschleppen / Jobs</span></div>
-        <div><kbd>F</kbd> <span data-i18n="ctrlF">Ein- / Aussteigen</span> · <kbd>V</kbd> <span data-i18n="ctrlV">First-Person</span></div>
-        <div><kbd>G</kbd> <span data-i18n="ctrlG">Gedrückt halten: Live-Tanken</span></div>
-        <div><kbd>M</kbd> <span data-i18n="ctrlM">Auto-Menü · C = Cockpit · N = Regen</span></div>
-        <div><kbd>L</kbd> <kbd>Q</kbd> <kbd>Y</kbd> <kbd>H</kbd> <span data-i18n="ctrlLights">Licht · Blinker · Warnbl.</span></div>
-        <div><kbd>T</kbd> <kbd>R</kbd> <kbd>P</kbd> <kbd>F11</kbd> <span data-i18n="ctrlMisc">Zeit · Reset · Menü · Vollbild</span></div>
+      <div id="route-pill" class="hidden">
+        <span id="route-status">Ziel: 0 m</span>
       </div>
     </div>
 
-    <!-- Bottom Right: Tacho (km/h), Drivetrain, Turbo Boost, Fuel Gauge, Blinkers & Quick Actions -->
-    <div id="speed-panel" class="panel">
-      <div class="veh-header-row">
-        <span id="blinker-left-ind" class="blinker-arrow">◀</span>
-        <span class="veh-title-wrap">
-          <span id="vehicle-name">A-Klasse</span>
-          <span id="drivetrain-badge" class="drive-pill">FWD</span>
-        </span>
-        <span id="blinker-right-ind" class="blinker-arrow">▶</span>
+    <!-- Bottom Right: Vehicle Status Bars & Combined Analog/Digital Speedometer -->
+    <div id="bottom-right-hud">
+      <div id="vehicle-gauges">
+        <div class="status-gauge-row">
+          <svg class="gauge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 22V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17" />
+            <path d="M3 22h12" />
+            <path d="M7 7h4v4H7z" />
+            <path d="M15 9h2a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2v0a1 1 0 0 0 1-1V9.5L19.5 7" />
+          </svg>
+          <div class="gauge-content">
+            <div class="gauge-text"><span data-i18n="fuelLabel">Tank</span>: <strong id="fuel-text">100% / 50L</strong></div>
+            <div class="status-bar-track"><div id="fuel-bar" class="status-bar-fill fuel"></div></div>
+          </div>
+        </div>
+
+        <div class="status-gauge-row">
+          <svg class="gauge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="2.5" />
+            <path d="M12 3a9 9 0 0 1 7.8 4.5" />
+            <path d="M14.2 10.6 18 7.5" />
+          </svg>
+          <div class="gauge-content">
+            <div class="gauge-text"><span data-i18n="turboLabel">Turbo</span>: <strong id="turbo-text">Bereit 100%</strong></div>
+            <div class="status-bar-track"><div id="turbo-bar" class="status-bar-fill turbo"></div></div>
+          </div>
+        </div>
+
+        <div class="status-gauge-row">
+          <svg class="gauge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+          </svg>
+          <div class="gauge-content">
+            <div class="gauge-text"><span data-i18n="integrityLabel">Zustand</span>: <strong id="integrity-text">100%</strong></div>
+            <div class="status-bar-track"><div id="integrity-bar" class="status-bar-fill integrity"></div></div>
+          </div>
+        </div>
       </div>
 
-      <!-- Analog Tachometer SVG Dial -->
-      <div class="tacho-wrap">
-        <svg viewBox="0 0 180 105" class="tacho-svg">
-          <path d="M 20 92 A 70 70 0 0 1 160 92" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="11" stroke-linecap="round" />
-          <path id="tacho-arc" d="M 20 92 A 70 70 0 0 1 160 92" fill="none" stroke="#38bdf8" stroke-width="11" stroke-linecap="round" stroke-dasharray="220" stroke-dashoffset="220" />
-          <line id="tacho-needle" x1="90" y1="92" x2="90" y2="30" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round" transform="rotate(-90 90 92)" />
-          <circle cx="90" cy="92" r="6" fill="#f8fafc" />
-          <text x="20" y="104" fill="#94a3b8" font-size="9">0</text>
-          <text x="80" y="18" fill="#94a3b8" font-size="9">130</text>
-          <text x="148" y="104" fill="#ef4444" font-size="9">260</text>
+      <!-- Combined Analog & Digital Speedometer (0 - 300 km/h) -->
+      <div class="speedo-dial">
+        <svg viewBox="0 0 200 200" class="speedo-svg" aria-hidden="true">
+          <defs>
+            <radialGradient id="speedo-bg-grad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#0b1322" stop-opacity="0.72" />
+              <stop offset="78%" stop-color="#0b1322" stop-opacity="0.58" />
+              <stop offset="100%" stop-color="#0b1322" stop-opacity="0" />
+            </radialGradient>
+            <filter id="needle-glow" x="-40%" y="-40%" width="180%" height="180%">
+              <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#ff5a2f" flood-opacity="0.85" />
+            </filter>
+          </defs>
+          <circle cx="100" cy="100" r="96" fill="url(#speedo-bg-grad)" />
+          <!-- Outer scale rim (270 deg sweep: -135 to +135) -->
+          <path id="speedo-rim" d="" fill="none" stroke="rgba(226, 232, 240, 0.78)" stroke-width="2.2" stroke-linecap="round" />
+          <!-- Redline outer arc (240 - 300 km/h) -->
+          <path id="speedo-redline" d="" fill="none" stroke="#ef4444" stroke-width="3.2" stroke-linecap="round" />
+          <!-- Inner subtle secondary ring -->
+          <path id="speedo-inner-rim" d="" fill="none" stroke="rgba(148, 163, 184, 0.25)" stroke-width="1.2" />
+          <!-- Ticks & numbers populated by JS for exact circular alignment -->
+          <g id="speedo-ticks"></g>
+          <!-- Analog Needle -->
+          <g id="tacho-needle" transform="rotate(-135 100 100)" filter="url(#needle-glow)">
+            <polygon points="97.5,104 102.5,104 101.2,27 98.8,27" fill="#ff5a2f" />
+          </g>
+          <circle cx="100" cy="100" r="7.5" fill="#1e293b" stroke="#94a3b8" stroke-width="1.6" />
+          <circle cx="100" cy="100" r="3" fill="#ff5a2f" />
         </svg>
-        <div class="tacho-digital">
+        <div class="speedo-digital">
           <span id="speed-value">0</span>
           <span class="speed-unit">km/h</span>
         </div>
       </div>
+    </div>
+  </div>
 
-      <!-- Fuel Gauge, Integrity & Turbo Boost Bar -->
-      <div id="vehicle-gauges">
-        <div class="gauge-row">
-          <span class="gauge-label"><span data-i18n="fuelLabel">Tank</span>: <strong id="fuel-text">100%</strong></span>
-          <span class="gauge-label"><span data-i18n="integrityLabel">Zustand</span>: <strong id="integrity-text">100%</strong></span>
+  <!-- Full-Screen / Large World Map Modal (Key M) -->
+  <div id="bigmap-overlay" class="modal-backdrop hidden">
+    <div class="modal-card bigmap-card">
+      <div class="modal-header">
+        <div class="row">
+          <h2 data-i18n="bigMapTitle">Weltkarte</h2>
+          <span id="bigmap-route-badge" class="route-pill-inline hidden">Ziel: 0 m</span>
         </div>
-        <div class="fuel-bar-bg">
-          <div id="fuel-bar"></div>
-        </div>
-        <div class="gauge-row turbo-row">
-          <span class="gauge-label"><span data-i18n="turboLabel">Turbo</span>: <strong id="turbo-text">Bereit</strong></span>
-        </div>
-        <div class="fuel-bar-bg turbo-bar-bg">
-          <div id="turbo-bar"></div>
+        <div class="row">
+          <button id="route-clear-btn" class="hud-mini-btn hidden" data-i18n="routeClear">Route löschen</button>
+          <button id="bigmap-close" class="hud-mini-btn">✕</button>
         </div>
       </div>
-
-      <div class="status-icons">
-        <span id="lights-indicator" class="icon-pill">Licht: AUS</span>
-        <span id="mud-indicator" class="icon-pill hidden" data-i18n="mudWarning">MATSCH!</span>
-        <span id="fuel-warning" class="icon-pill danger hidden" data-i18n="lowFuel">TANK FAST LEER!</span>
-        <span id="damage-indicator" class="icon-pill danger hidden" data-i18n="engineDamage">MOTORSCHADEN!</span>
+      <div class="bigmap-canvas-wrap">
+        <canvas id="bigmap-canvas" width="640" height="640" title="Klick = GPS-Route setzen"></canvas>
       </div>
-
-      <div class="quick-actions">
-        <button id="car-menu-btn" class="hud-action-btn" data-i18n="carMenuBtn">Auto-Menü</button>
-        <button id="spawn-road-btn" class="hud-action-btn accent" data-i18n="spawnRoadBtn">Auto auf Straße spawnen</button>
+      <div class="bigmap-footer">
+        <div class="minimap-legend bigmap-legend">
+          <span><i style="background:#5a6577"></i><span data-i18n="legendCity">Stadt</span></span>
+          <span><i style="background:#0f766e"></i><span data-i18n="legendVillage">Dorf</span></span>
+          <span><i style="background:#d9b36c"></i><span data-i18n="legendDesert">Wüste</span></span>
+          <span><i style="background:#3e7a43"></i><span data-i18n="legendForest">Wald</span></span>
+          <span><i style="background:#0ea5e9"></i><span data-i18n="legendLake">See</span></span>
+          <span><i style="background:#8899aa"></i><span data-i18n="legendAirport">Flughafen</span></span>
+          <span><i style="background:#f97316"></i><span data-i18n="legendGarage">Werkstatt</span></span>
+          <span><i style="background:#06b6d4"></i><span data-i18n="legendGas">Tankstelle</span></span>
+          <span><i style="background:#2563eb"></i><span data-i18n="legendPolice">Polizei</span></span>
+          <span><i style="background:#8b5cf6"></i><span data-i18n="legendDealer">Autohaus</span></span>
+          <span><i style="background:#facc15"></i><span data-i18n="legendHouse">Haus</span></span>
+          <span><i style="background:#fde047"></i><span data-i18n="legendJob">Taxi/Kurier</span></span>
+          <span><i style="background:#f59e0b"></i><span data-i18n="legendTow">Abschlepp.</span></span>
+          <span><i style="background:#22c55e"></i><span data-i18n="legendRace">Rennen</span></span>
+          <span><i style="background:#e879f9"></i><span data-i18n="legendTimeTrial">Zeitfahren</span></span>
+        </div>
+        <div class="bigmap-hint" data-i18n="bigMapHint">Klick auf Karte = GPS-Route setzen · M / Esc = Schließen</div>
       </div>
     </div>
   </div>
@@ -190,40 +221,6 @@
       </div>
       <div id="house-body" class="upgrades-list scrollable-list"></div>
       <button id="house-close" class="primary-btn" data-i18n="close">Schließen</button>
-    </div>
-  </div>
-
-  <!-- Car Control Menu (Lights, Blinkers, Doors, Repair, Owned-Vehicle Spawner) -->
-  <div id="car-menu-overlay" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 data-i18n="carMenuTitle">Fahrzeug-Menü</h2>
-        <button id="car-menu-x" class="hud-mini-btn">✕</button>
-      </div>
-      <div class="car-controls-grid">
-        <button id="menu-lights-btn" class="toggle-tile">
-          <span data-i18n="toggleLights">Scheinwerfer-Modus</span>
-          <strong id="menu-lights-state">AUS</strong>
-        </button>
-        <div class="blinker-btn-row">
-          <button id="menu-blink-l" class="toggle-tile compact"><span data-i18n="toggleBlinkerLeft">Blinker Links</span></button>
-          <button id="menu-blink-h" class="toggle-tile compact"><span data-i18n="toggleHazard">Warnblinker</span></button>
-          <button id="menu-blink-r" class="toggle-tile compact"><span data-i18n="toggleBlinkerRight">Blinker Rechts</span></button>
-        </div>
-        <button id="menu-doors-btn" class="toggle-tile">
-          <span data-i18n="toggleDoors">Türen öffnen / schließen</span>
-          <strong id="menu-doors-state">Geschlossen</strong>
-        </button>
-        <button id="menu-repair-btn" class="toggle-tile">
-          <span data-i18n="repairEngine">Motor &amp; Teile reparieren</span>
-          <strong id="menu-repair-state">100%</strong>
-        </button>
-      </div>
-      <div class="spawn-section">
-        <div class="paint-label" data-i18n="spawnTitle">Eigene Fahrzeuge auf nächster Straße spawnen</div>
-        <div id="spawn-vehicle-list" class="spawn-grid"></div>
-      </div>
-      <button id="car-menu-close" class="primary-btn" data-i18n="close">Schließen</button>
     </div>
   </div>
 
@@ -298,6 +295,26 @@
             <button id="lang-opt-de" class="toggle-tile compact" data-lang="de">Deutsch (DE)</button>
             <button id="lang-opt-en" class="toggle-tile compact" data-lang="en">English (EN)</button>
             <button id="lang-opt-fr" class="toggle-tile compact" data-lang="fr">Français (FR)</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="paint-label" data-i18n="controlsTitle">Steuerung</div>
+          <div class="settings-controls-grid">
+            <div class="ctrl-item"><kbd>W A S D</kbd><span data-i18n="ctrlMove">Fahren / Laufen</span></div>
+            <div class="ctrl-item"><kbd>Shift</kbd><span data-i18n="ctrlShift">Sprinten / Turbo-Boost</span></div>
+            <div class="ctrl-item"><kbd>Space</kbd><span data-i18n="ctrlSpace">Handbremse (Drift) / Springen</span></div>
+            <div class="ctrl-item"><kbd>M</kbd><span data-i18n="ctrlBigMap">Große Karte öffnen / schließen</span></div>
+            <div class="ctrl-item"><kbd>R</kbd><span data-i18n="ctrlSpawnRoad">Auf Straße spawnen</span></div>
+            <div class="ctrl-item"><kbd>E</kbd><span data-i18n="ctrlE">Interagieren / Abschleppen / Jobs</span></div>
+            <div class="ctrl-item"><kbd>F</kbd><span data-i18n="ctrlF">Ein- / Aussteigen</span></div>
+            <div class="ctrl-item"><kbd>C</kbd><span data-i18n="ctrlCamera">Kamera / Cockpit wechseln</span></div>
+            <div class="ctrl-item"><kbd>V</kbd><span data-i18n="ctrlV">First-Person (zu Fuß)</span></div>
+            <div class="ctrl-item"><kbd>G</kbd><span data-i18n="ctrlG">Gedrückt halten: Live-Tanken</span></div>
+            <div class="ctrl-item"><kbd>L / Q / Y / H</kbd><span data-i18n="ctrlLights">Licht · Blinker · Warnbl.</span></div>
+            <div class="ctrl-item"><kbd>N</kbd><span data-i18n="ctrlRain">Regen umschalten</span></div>
+            <div class="ctrl-item"><kbd>P / Esc</kbd><span data-i18n="ctrlOptions">Optionen öffnen / schließen</span></div>
+            <div class="ctrl-item"><kbd>F11</kbd><span data-i18n="ctrlFullscreen">Vollbild</span></div>
           </div>
         </div>
 

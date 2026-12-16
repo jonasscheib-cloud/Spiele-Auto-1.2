@@ -61,7 +61,12 @@ const pedestrians = new PedestrianSystem(scene);
 const garageSystem = new GarageSystem(scene, vehicles, saveManager);
 const gasSystem = new GasStationSystem(scene, garageSystem);
 const raceSystem = new RaceSystem(scene, garageSystem, saveManager);
-const minimap = new Minimap(document.getElementById('minimap'), world.buildingPositions, scene);
+const minimap = new Minimap(
+  document.getElementById('minimap'),
+  world.buildingPositions,
+  scene,
+  document.getElementById('bigmap-canvas')
+);
 const jobsSystem = new JobsAndStuntsSystem(scene, garageSystem, minimap, showToast, saveManager);
 const policeSystem = new PoliceSystem(scene, garageSystem, minimap, showToast, saveManager);
 const towSystem = new TowServiceSystem(scene, garageSystem, minimap, showToast, saveManager);
@@ -81,7 +86,7 @@ let activeVehicle = vehicles.find((v) => v.preset.id === 'aklasse') || vehicles[
 let cameraMode = 0; // 0 = Follow, 1 = Wide, 2 = Cockpit Interior
 let firstPersonOnFoot = false;
 let started = false;
-let carMenuOpen = false;
+let bigMapOpen = false;
 let settingsOpen = false;
 let lastBlinkerPhase = false;
 
@@ -131,37 +136,117 @@ const input = {
 
 // HUD Elements
 const elCrosshair = document.getElementById('crosshair');
-const elBiome = document.getElementById('biome-badge');
-const elSurface = document.getElementById('surface-tag');
-const elRainBadge = document.getElementById('rain-badge');
-const elTime = document.getElementById('time-display');
-const elMode = document.getElementById('mode-display');
-const elCollectible = document.getElementById('collectible-display');
 const elMoney = document.getElementById('money-display');
 const elPrompt = document.getElementById('prompt');
 const elPromptText = document.getElementById('prompt-text');
-const elVehicleName = document.getElementById('vehicle-name');
-const elDrivetrainBadge = document.getElementById('drivetrain-badge');
 const elSpeedVal = document.getElementById('speed-value');
 const elTachoNeedle = document.getElementById('tacho-needle');
-const elTachoArc = document.getElementById('tacho-arc');
 const elVehicleGauges = document.getElementById('vehicle-gauges');
 const elFuelText = document.getElementById('fuel-text');
 const elFuelBar = document.getElementById('fuel-bar');
 const elTurboText = document.getElementById('turbo-text');
 const elTurboBar = document.getElementById('turbo-bar');
 const elIntegrityText = document.getElementById('integrity-text');
-const elBlinkL = document.getElementById('blinker-left-ind');
-const elBlinkR = document.getElementById('blinker-right-ind');
-const elLights = document.getElementById('lights-indicator');
-const elMud = document.getElementById('mud-indicator');
-const elFuelWarn = document.getElementById('fuel-warning');
-const elDamage = document.getElementById('damage-indicator');
+const elIntegrityBar = document.getElementById('integrity-bar');
+const elRoutePill = document.getElementById('route-pill');
 const elRouteStatus = document.getElementById('route-status');
 const elRouteClear = document.getElementById('route-clear-btn');
+const elBigMapOverlay = document.getElementById('bigmap-overlay');
+const elBigMapRouteBadge = document.getElementById('bigmap-route-badge');
 const elJobHud = document.getElementById('job-hud');
 const startOverlay = document.getElementById('start-overlay');
 const startBtn = document.getElementById('start-btn');
+
+// Build crisp circular 0-300 km/h analog speedometer scale (matching target HUD design)
+(function initSpeedometerDial() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const cx = 100;
+  const cy = 100;
+  const startDeg = -135;
+  const sweepDeg = 270;
+
+  const polar = (r, deg) => {
+    const rad = ((deg - 90) * Math.PI) / 180;
+    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+  };
+
+  const arcPath = (r, a1, a2) => {
+    const [x1, y1] = polar(r, a1);
+    const [x2, y2] = polar(r, a2);
+    const largeArc = a2 - a1 > 180 ? 1 : 0;
+    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  };
+
+  const rim = document.getElementById('speedo-rim');
+  const redline = document.getElementById('speedo-redline');
+  const innerRim = document.getElementById('speedo-inner-rim');
+  const ticksGroup = document.getElementById('speedo-ticks');
+  if (!rim || !redline || !innerRim || !ticksGroup) return;
+
+  const redStartDeg = startDeg + (240 / 300) * sweepDeg;
+  rim.setAttribute('d', arcPath(86, startDeg, redStartDeg));
+  redline.setAttribute('d', arcPath(86, redStartDeg, startDeg + sweepDeg));
+  innerRim.setAttribute('d', arcPath(56, startDeg, startDeg + sweepDeg));
+
+  const majorLabels = new Set([0, 40, 80, 120, 150, 180, 240, 270, 300]);
+  for (let v = 0; v <= 300; v += 10) {
+    const deg = startDeg + (v / 300) * sweepDeg;
+    const isMajor = v % 30 === 0 || majorLabels.has(v);
+    const isRed = v >= 240;
+    const [x1, y1] = polar(84.5, deg);
+    const [x2, y2] = polar(isMajor ? 75 : 79.5, deg);
+    const tick = document.createElementNS(ns, 'line');
+    tick.setAttribute('x1', x1.toFixed(2));
+    tick.setAttribute('y1', y1.toFixed(2));
+    tick.setAttribute('x2', x2.toFixed(2));
+    tick.setAttribute('y2', y2.toFixed(2));
+    tick.setAttribute('stroke', isRed ? '#ef4444' : isMajor ? '#f1f5f9' : 'rgba(203,213,225,0.55)');
+    tick.setAttribute('stroke-width', isMajor ? '2' : '1.2');
+    tick.setAttribute('stroke-linecap', 'round');
+    ticksGroup.appendChild(tick);
+
+    if (majorLabels.has(v)) {
+      const [lx, ly] = polar(65, deg);
+      const txt = document.createElementNS(ns, 'text');
+      txt.setAttribute('x', lx.toFixed(2));
+      txt.setAttribute('y', (ly + 3.5).toFixed(2));
+      txt.setAttribute('text-anchor', 'middle');
+      txt.setAttribute('fill', isRed ? '#fca5a5' : '#f1f5f9');
+      txt.setAttribute('font-size', '10.5');
+      txt.setAttribute('font-weight', '700');
+      txt.textContent = String(v);
+      ticksGroup.appendChild(txt);
+    }
+  }
+
+  // Subtle inner secondary scale (0..190) for realistic cluster depth
+  for (let mph = 0; mph <= 180; mph += 20) {
+    const deg = startDeg + (mph / 190) * sweepDeg;
+    const [x1, y1] = polar(55.5, deg);
+    const [x2, y2] = polar(51.5, deg);
+    const tick = document.createElementNS(ns, 'line');
+    tick.setAttribute('x1', x1.toFixed(2));
+    tick.setAttribute('y1', y1.toFixed(2));
+    tick.setAttribute('x2', x2.toFixed(2));
+    tick.setAttribute('y2', y2.toFixed(2));
+    tick.setAttribute('stroke', 'rgba(148,163,184,0.35)');
+    tick.setAttribute('stroke-width', '1');
+    ticksGroup.appendChild(tick);
+
+    if (mph % 40 === 0 || mph === 180) {
+      const [lx, ly] = polar(44, deg);
+      const txt = document.createElementNS(ns, 'text');
+      txt.setAttribute('x', lx.toFixed(2));
+      txt.setAttribute('y', (ly + 2.5).toFixed(2));
+      txt.setAttribute('text-anchor', 'middle');
+      txt.setAttribute('fill', 'rgba(148,163,184,0.52)');
+      txt.setAttribute('font-size', '7');
+      txt.setAttribute('font-weight', '600');
+      txt.textContent = String(mph);
+      ticksGroup.appendChild(txt);
+    }
+  }
+})();
 
 // Settings Modal Elements
 const settingsOverlay = document.getElementById('settings-overlay');
@@ -194,21 +279,8 @@ const timePresetBtns = [
   document.getElementById('time-preset-night'),
 ];
 
-// Car Menu Elements
-const carMenuOverlay = document.getElementById('car-menu-overlay');
-const menuLightsBtn = document.getElementById('menu-lights-btn');
-const menuLightsState = document.getElementById('menu-lights-state');
-const menuBlinkL = document.getElementById('menu-blink-l');
-const menuBlinkH = document.getElementById('menu-blink-h');
-const menuBlinkR = document.getElementById('menu-blink-r');
-const menuDoorsBtn = document.getElementById('menu-doors-btn');
-const menuDoorsState = document.getElementById('menu-doors-state');
-const menuRepairBtn = document.getElementById('menu-repair-btn');
-const menuRepairState = document.getElementById('menu-repair-state');
-const spawnVehicleList = document.getElementById('spawn-vehicle-list');
-
 function isAnyModalOpen() {
-  return settingsOpen || carMenuOpen || garageSystem.isOpen || gasSystem.isOpen || propsSystem.dealerOpen || propsSystem.houseOpen;
+  return settingsOpen || bigMapOpen || garageSystem.isOpen || gasSystem.isOpen || propsSystem.dealerOpen || propsSystem.houseOpen;
 }
 
 function isAnyActivityActive() {
@@ -260,7 +332,7 @@ function renderSettingsUI() {
 
 function openSettings() {
   if (garageSystem.isOpen || gasSystem.isOpen || propsSystem.dealerOpen || propsSystem.houseOpen) return;
-  if (carMenuOpen) closeCarMenu();
+  if (bigMapOpen) closeBigMap();
   if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
   settingsOpen = true;
   renderSettingsUI();
@@ -272,6 +344,18 @@ function closeSettings() {
   settingsOverlay.classList.add('hidden');
 }
 
+function openBigMap() {
+  if (!started || settingsOpen || garageSystem.isOpen || gasSystem.isOpen || propsSystem.dealerOpen || propsSystem.houseOpen) return;
+  if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+  bigMapOpen = true;
+  elBigMapOverlay.classList.remove('hidden');
+}
+
+function closeBigMap() {
+  bigMapOpen = false;
+  elBigMapOverlay.classList.add('hidden');
+}
+
 function applyLanguage() {
   document.documentElement.lang = getLang();
   document.querySelectorAll('[data-i18n]').forEach((el) => {
@@ -279,12 +363,11 @@ function applyLanguage() {
     if (key) el.textContent = t(key);
   });
   const langLabel = getLang().toUpperCase();
-  document.getElementById('lang-btn').textContent = langLabel;
-  document.getElementById('start-lang-btn').textContent = langLabel;
+  const startLangBtn = document.getElementById('start-lang-btn');
+  if (startLangBtn) startLangBtn.textContent = langLabel;
   garageSystem.refreshIfOpen();
   gasSystem.refreshIfOpen();
   propsSystem.refreshIfOpen();
-  if (carMenuOpen) renderCarMenu();
   if (settingsOpen) renderSettingsUI();
 }
 
@@ -298,12 +381,16 @@ document.addEventListener('click', (e) => {
   }
 });
 
-document.getElementById('lang-btn').addEventListener('click', (e) => { cycleLang(); e.currentTarget.blur(); });
-document.getElementById('start-lang-btn').addEventListener('click', (e) => { cycleLang(); e.currentTarget.blur(); });
+document.getElementById('start-lang-btn')?.addEventListener('click', (e) => { cycleLang(); e.currentTarget.blur(); });
 document.getElementById('settings-btn').addEventListener('click', (e) => { openSettings(); e.currentTarget.blur(); });
-document.getElementById('start-settings-btn').addEventListener('click', (e) => { openSettings(); e.currentTarget.blur(); });
+document.getElementById('start-settings-btn')?.addEventListener('click', (e) => { openSettings(); e.currentTarget.blur(); });
 document.getElementById('settings-close').addEventListener('click', closeSettings);
 document.getElementById('settings-x').addEventListener('click', closeSettings);
+
+document.getElementById('bigmap-close').addEventListener('click', closeBigMap);
+elBigMapOverlay.addEventListener('click', (e) => {
+  if (e.target === elBigMapOverlay) closeBigMap();
+});
 
 for (const btn of langOptBtns) {
   btn.addEventListener('click', () => setLang(btn.getAttribute('data-lang')));
@@ -390,86 +477,17 @@ document.getElementById('save-reset-btn').addEventListener('click', () => {
 
 elRouteClear.addEventListener('click', (e) => { minimap.clearRoute(); e.currentTarget.blur(); });
 
-function getTargetVehicleForMenu() {
+function getTargetVehicleForSpawn() {
   if (activeVehicle) return activeVehicle;
   return findNearestVehicle(player.pos, 15) || vehicles.find((v) => garageSystem.isVehicleOwned(v.preset.id)) || vehicles[0];
 }
 
-function getLightLabel(v) {
-  if (v.parts.headlights.detached) return t('lightBroken');
-  if (v.lightMode === 2) return t('lightHigh');
-  if (v.lightMode === 1) return t('lightLow');
-  return t('lightOff');
-}
-
-function renderCarMenu() {
-  const v = getTargetVehicleForMenu();
-  menuLightsState.textContent = getLightLabel(v);
-  menuDoorsState.textContent = v.doorsOpen ? t('doorsOpen') : t('doorsClosed');
-  const integrity = v.getOverallIntegrity();
-  menuRepairState.textContent = integrity < 100 ? `${integrity}%` : t('repairFree');
-
-  menuBlinkL.classList.toggle('active', v.blinkerMode === 'left');
-  menuBlinkR.classList.toggle('active', v.blinkerMode === 'right');
-  menuBlinkH.classList.toggle('active', v.blinkerMode === 'hazard');
-
-  spawnVehicleList.innerHTML = '';
-  for (const veh of vehicles) {
-    const owned = garageSystem.isVehicleOwned(veh.preset.id);
-    const btn = document.createElement('button');
-    btn.className = 'spawn-car-btn' + (owned ? '' : ' locked');
-    btn.disabled = !owned;
-    btn.textContent = owned
-      ? `${t(`vehicles.${veh.preset.id}`)} (${veh.preset.drivetrain})`
-      : `🔒 ${t(`vehicles.${veh.preset.id}`)} (${t('lockedDealerHint')})`;
-    if (owned) {
-      btn.addEventListener('click', () => {
-        const refPos = activeVehicle ? activeVehicle.pos : player.pos;
-        veh.spawnOnNearestRoad(refPos);
-        activeVehicle = veh;
-        player.hide();
-        closeCarMenu();
-      });
-    }
-    spawnVehicleList.appendChild(btn);
-  }
-}
-
-function openCarMenu() {
-  if (!started || garageSystem.isOpen || gasSystem.isOpen || propsSystem.dealerOpen || propsSystem.houseOpen) return;
-  if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
-  carMenuOpen = true;
-  renderCarMenu();
-  carMenuOverlay.classList.remove('hidden');
-}
-
-function closeCarMenu() {
-  carMenuOpen = false;
-  carMenuOverlay.classList.add('hidden');
-}
-
-menuLightsBtn.addEventListener('click', () => { getTargetVehicleForMenu().cycleLights(); renderCarMenu(); });
-menuBlinkL.addEventListener('click', () => { getTargetVehicleForMenu().toggleBlinker('left'); renderCarMenu(); });
-menuBlinkR.addEventListener('click', () => { getTargetVehicleForMenu().toggleBlinker('right'); renderCarMenu(); });
-menuBlinkH.addEventListener('click', () => { getTargetVehicleForMenu().toggleBlinker('hazard'); renderCarMenu(); });
-menuDoorsBtn.addEventListener('click', () => { getTargetVehicleForMenu().toggleDoors(); renderCarMenu(); });
-menuRepairBtn.addEventListener('click', () => { getTargetVehicleForMenu().repairAll(); sound.playRepair(); renderCarMenu(); });
-
-document.getElementById('car-menu-btn').addEventListener('click', (e) => { openCarMenu(); e.currentTarget.blur(); });
-document.getElementById('car-menu-close').addEventListener('click', closeCarMenu);
-document.getElementById('car-menu-x').addEventListener('click', closeCarMenu);
-
 document.getElementById('spawn-road-btn').addEventListener('click', (e) => {
-  const v = getTargetVehicleForMenu();
+  const v = getTargetVehicleForSpawn();
   const refPos = activeVehicle ? activeVehicle.pos : player.pos;
   v.spawnOnNearestRoad(refPos);
   activeVehicle = v;
   player.hide();
-  e.currentTarget.blur();
-});
-
-document.getElementById('toggle-help').addEventListener('click', (e) => {
-  document.getElementById('controls-body').classList.toggle('collapsed');
   e.currentTarget.blur();
 });
 
@@ -569,7 +587,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (!e.repeat) {
       if (settingsOpen) closeSettings();
-      else if (carMenuOpen) closeCarMenu();
+      else if (bigMapOpen) closeBigMap();
       else if (garageSystem.isOpen) garageSystem.close();
       else if (gasSystem.isOpen) gasSystem.close();
       else if (propsSystem.dealerOpen) propsSystem.closeDealer();
@@ -605,13 +623,13 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyM':
       if (!e.repeat && started) {
-        if (carMenuOpen) closeCarMenu();
-        else openCarMenu();
+        if (bigMapOpen) closeBigMap();
+        else openBigMap();
       }
       break;
     case 'KeyE':
       if (!e.repeat && started) {
-        if (carMenuOpen) { closeCarMenu(); break; }
+        if (bigMapOpen) { closeBigMap(); break; }
         if (garageSystem.isOpen) { garageSystem.close(); break; }
         if (gasSystem.isOpen) { gasSystem.close(); break; }
         if (propsSystem.dealerOpen) { propsSystem.closeDealer(); break; }
@@ -819,7 +837,6 @@ function animate(now) {
 
   const focusPosPre = activeVehicle ? activeVehicle.pos : player.pos;
   const nightFactor = dayNight.update(dt, focusPosPre, weatherSystem.isRaining);
-  elTime.textContent = dayNight.getFormattedTime();
 
   const controlsPaused = !started || isAnyModalOpen() || raceSystem.isFrozenForCountdown();
   let currentSurf = null;
@@ -880,14 +897,8 @@ function animate(now) {
     elJobHud.classList.add('hidden');
   }
 
-  // HUD updates
-  elBiome.textContent = t(`biomes.${currentSurf.biomeKey}`);
-  elBiome.style.background = currentSurf.badgeColor;
-  elSurface.textContent = t(`surfaces.${currentSurf.surfaceKey}`);
-  elRainBadge.classList.toggle('hidden', !weatherSystem.isRaining);
-  elCollectible.textContent = `★ ${collectibleSystem.getCollectedCount()}/${TOTAL_COLLECTIBLES}`;
-  elMoney.textContent = `${garageSystem.money.toLocaleString('de-DE')} €`;
-  elMud.classList.toggle('hidden', !currentSurf.isMud);
+  // HUD updates (Money Pill, Crosshair, Combined Analog/Digital Speedometer)
+  elMoney.textContent = garageSystem.money.toLocaleString('de-DE');
 
   const showCrosshair = started && !activeVehicle && firstPersonOnFoot && !isAnyModalOpen();
   elCrosshair.classList.toggle('hidden', !showCrosshair);
@@ -897,10 +908,8 @@ function animate(now) {
     : Math.round(playerSpeed * 3.6);
   elSpeedVal.textContent = kmh;
 
-  const tachoRatio = Math.min(1, kmh / 260);
-  elTachoNeedle.setAttribute('transform', `rotate(${(-90 + tachoRatio * 180).toFixed(1)} 90 92)`);
-  elTachoArc.setAttribute('stroke-dashoffset', (220 * (1 - tachoRatio)).toFixed(1));
-  elTachoArc.setAttribute('stroke', tachoRatio > 0.78 ? '#ef4444' : tachoRatio > 0.48 ? '#facc15' : '#38bdf8');
+  const tachoRatio = Math.min(1, kmh / 300);
+  elTachoNeedle.setAttribute('transform', `rotate(${(-135 + tachoRatio * 270).toFixed(1)} 100 100)`);
 
   // Contextual Interaction Prompts & Crosshair Highlight
   let promptLabel = null;
@@ -963,20 +972,15 @@ function animate(now) {
   }
 
   if (activeVehicle) {
-    elMode.textContent = t('inVehicle');
-    elVehicleName.textContent = t(`vehicles.${activeVehicle.preset.id}`);
-    elDrivetrainBadge.textContent = activeVehicle.preset.drivetrain || 'AWD';
-    elDrivetrainBadge.className = 'drive-pill ' + (activeVehicle.preset.drivetrain || 'AWD').toLowerCase();
-    elDrivetrainBadge.classList.remove('hidden');
     elVehicleGauges.classList.remove('hidden');
 
     const fuelPct = Math.round((activeVehicle.fuel / activeVehicle.fuelCapacity) * 100);
-    elFuelText.textContent = `${fuelPct}% (${Math.round(activeVehicle.fuel)}L)`;
+    elFuelText.textContent = `${fuelPct}% / ${Math.round(activeVehicle.fuel)}L`;
     elFuelBar.style.width = `${fuelPct}%`;
     elFuelBar.classList.toggle('low', fuelPct <= 25 && fuelPct > 12);
     elFuelBar.classList.toggle('critical', fuelPct <= 12);
 
-    // Turbo-Boost HUD bar & cooldown label
+    // Turbo-Boost HUD bar & label
     const boostPct = Math.round(activeVehicle.boostCharge * 100);
     elTurboBar.style.width = `${boostPct}%`;
     elTurboBar.classList.toggle('active', activeVehicle.isBoosting);
@@ -984,22 +988,16 @@ function animate(now) {
     if (activeVehicle.isBoosting) {
       elTurboText.textContent = `${t('turboActive')} ${boostPct}%`;
     } else if (activeVehicle.boostCooldown > 0) {
-      elTurboText.textContent = `${t('turboCooldown')} (${activeVehicle.boostCooldown.toFixed(1)}s)`;
+      elTurboText.textContent = `${t('turboCooldown')} ${activeVehicle.boostCooldown.toFixed(1)}s`;
     } else {
-      elTurboText.textContent = `${t('turboReady')} (${boostPct}%)`;
+      elTurboText.textContent = `${t('turboReady')} ${boostPct}%`;
     }
 
-    if (activeVehicle.fuel <= 0) {
-      elFuelWarn.textContent = t('emptyFuel');
-      elFuelWarn.classList.remove('hidden');
-    } else if (fuelPct <= 15) {
-      elFuelWarn.textContent = t('lowFuel');
-      elFuelWarn.classList.remove('hidden');
-    } else {
-      elFuelWarn.classList.add('hidden');
-    }
-
-    elIntegrityText.textContent = `${activeVehicle.getOverallIntegrity()}%`;
+    const integrity = activeVehicle.getOverallIntegrity();
+    elIntegrityText.textContent = `${integrity}%`;
+    elIntegrityBar.style.width = `${integrity}%`;
+    elIntegrityBar.classList.toggle('low', integrity <= 55 && integrity > 25);
+    elIntegrityBar.classList.toggle('critical', integrity <= 25);
 
     const blinkOn = Math.floor(nowSec * 3.8) % 2 === 0;
     const blinkerActive = activeVehicle.blinkerMode !== 'off';
@@ -1007,50 +1005,48 @@ function animate(now) {
       sound.playBlinkerTick(blinkOn);
     }
     lastBlinkerPhase = blinkOn;
-    elBlinkL.classList.toggle('on', blinkOn && (activeVehicle.blinkerMode === 'left' || activeVehicle.blinkerMode === 'hazard'));
-    elBlinkR.classList.toggle('on', blinkOn && (activeVehicle.blinkerMode === 'right' || activeVehicle.blinkerMode === 'hazard'));
-
-    elLights.textContent = getLightLabel(activeVehicle);
-    elLights.classList.toggle('active', activeVehicle.lightMode === 1 && !activeVehicle.parts.headlights.detached);
-    elLights.classList.toggle('highbeam', activeVehicle.lightMode === 2 && !activeVehicle.parts.headlights.detached);
-    elLights.classList.toggle('danger', activeVehicle.parts.headlights.detached);
-    elLights.classList.remove('hidden');
-    elDamage.classList.toggle('hidden', !activeVehicle.engineDamaged);
   } else {
-    elMode.textContent = firstPersonOnFoot ? t('onFootFP') : t('onFoot');
-    elVehicleName.textContent = t('onFoot');
-    elDrivetrainBadge.classList.add('hidden');
     elVehicleGauges.classList.add('hidden');
-    elLights.classList.add('hidden');
-    elFuelWarn.classList.add('hidden');
-    elDamage.classList.add('hidden');
-    elBlinkL.classList.remove('on');
-    elBlinkR.classList.remove('on');
   }
 
-  // Minimap with ALL icons (including Police Station, Patrol Cars, Breakdowns, Time Trials & Collectibles)
-  const routeDist = minimap.draw(focusPos, focusYaw, vehicles.filter((v) => v.owned), activeVehicle, trafficAndPlanes.traffic, trafficAndPlanes.planes, {
-    garages: GARAGES,
-    gasStations: GAS_STATIONS,
-    dealer: DEALER_LOC,
-    houses: HOUSES,
-    isHouseOwned: (id) => garageSystem.isHouseOwned(id),
-    taxiStops: TAXI_STOPS,
-    courierHubs: COURIER_HUBS,
-    races: RACES,
-    timeTrials: TIME_TRIALS,
-    policeStation: POLICE_STATION,
-    policeCars: policeSystem.patrolCars,
-    breakdowns: towSystem.breakdowns,
-    collectibles: collectibleSystem.getUncollectedPositions(),
-    nextCheckpoint: raceSystem.getNextCheckpoint() || timeTrialSystem.getNextCheckpoint(),
-    opponents: raceSystem.opponents,
-  });
+  // Round Minimap & optional Big World Map (Key M)
+  const routeDist = minimap.draw(
+    focusPos,
+    focusYaw,
+    vehicles.filter((v) => v.owned),
+    activeVehicle,
+    trafficAndPlanes.traffic,
+    trafficAndPlanes.planes,
+    {
+      garages: GARAGES,
+      gasStations: GAS_STATIONS,
+      dealer: DEALER_LOC,
+      houses: HOUSES,
+      isHouseOwned: (id) => garageSystem.isHouseOwned(id),
+      taxiStops: TAXI_STOPS,
+      courierHubs: COURIER_HUBS,
+      races: RACES,
+      timeTrials: TIME_TRIALS,
+      policeStation: POLICE_STATION,
+      policeCars: policeSystem.patrolCars,
+      breakdowns: towSystem.breakdowns,
+      collectibles: collectibleSystem.getUncollectedPositions(),
+      nextCheckpoint: raceSystem.getNextCheckpoint() || timeTrialSystem.getNextCheckpoint(),
+      opponents: raceSystem.opponents,
+    },
+    bigMapOpen
+  );
+
   if (routeDist !== null) {
-    elRouteStatus.textContent = `${t('routeDist')}: ${routeDist} m`;
+    const label = `${t('routeTarget')}: ${routeDist} m`;
+    elRouteStatus.textContent = label;
+    elRoutePill.classList.remove('hidden');
+    elBigMapRouteBadge.textContent = label;
+    elBigMapRouteBadge.classList.remove('hidden');
     elRouteClear.classList.remove('hidden');
   } else {
-    elRouteStatus.textContent = t('routeHint');
+    elRoutePill.classList.add('hidden');
+    elBigMapRouteBadge.classList.add('hidden');
     elRouteClear.classList.add('hidden');
   }
 

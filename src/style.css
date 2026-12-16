@@ -1044,3 +1044,399 @@ kbd {
 .toggle-tile.danger:hover {
   background: rgba(239, 68, 68, 0.25);
 }
+
+/* =====================================================================
+   Redesigned Minimalist Glass HUD (Screenshot Layout) + Big Map (Key M)
+   ===================================================================== */
+
+/* Top Left: Money Pill */
+#money-hud {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  background: rgba(12, 18, 30, 0.74);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+  pointer-events: auto;
+}
+
+.money-currency {
+  color: #facc15;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+#money-display {
+  color: #4ade80;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Top Right: Action Bar ("Optionen" + "Auf Straße spawnen") */
+#top-actions {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  background: rgba(12, 18, 30, 0.74);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+  pointer-events: auto;
+}
+
+.top-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(30, 41, 59, 0.72);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.top-action-btn:hover {
+  background: rgba(51, 65, 85, 0.9);
+  border-color: rgba(148, 163, 184, 0.48);
+  color: #ffffff;
+}
+
+.top-action-btn:active {
+  transform: translateY(1px);
+}
+
+.top-action-btn .btn-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  opacity: 0.92;
+}
+
+/* Bottom Left: Circular Minimap + Dynamic Target Distance Pill */
+#minimap-wrap {
+  position: absolute;
+  top: auto;
+  right: auto;
+  bottom: 16px;
+  left: 16px;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.minimap-circle {
+  width: 186px;
+  height: 186px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2.5px solid rgba(148, 163, 184, 0.58);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(15, 23, 42, 0.8);
+  background: #0369a1;
+}
+
+#minimap {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 50%;
+  cursor: crosshair;
+}
+
+#route-pill {
+  margin-top: -13px;
+  z-index: 2;
+  padding: 3px 12px;
+  border-radius: 8px;
+  background: rgba(12, 18, 30, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bottom Right: Vehicle Status Bars + Circular Analog/Digital Speedometer */
+#bottom-right-hud {
+  position: absolute;
+  bottom: 14px;
+  right: 18px;
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  pointer-events: none;
+}
+
+#vehicle-gauges {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  width: 168px;
+  margin-bottom: 10px;
+}
+
+.status-gauge-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.gauge-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: rgba(226, 232, 240, 0.88);
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.75));
+}
+
+.gauge-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gauge-text {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(241, 245, 249, 0.92);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+
+.gauge-text strong {
+  font-weight: 700;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-bar-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.status-bar-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  transition: width 0.12s linear, background 0.2s ease;
+}
+
+#fuel-bar.status-bar-fill {
+  background: linear-gradient(90deg, #94a3b8, #e2e8f0);
+}
+
+#fuel-bar.status-bar-fill.low {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+#fuel-bar.status-bar-fill.critical {
+  background: linear-gradient(90deg, #dc2626, #ef4444);
+}
+
+#turbo-bar.status-bar-fill {
+  background: linear-gradient(90deg, #38bdf8, #7dd3fc);
+}
+
+#turbo-bar.status-bar-fill.active {
+  background: linear-gradient(90deg, #f97316, #facc15);
+}
+
+#turbo-bar.status-bar-fill.cooldown {
+  background: linear-gradient(90deg, #64748b, #94a3b8);
+}
+
+#integrity-bar.status-bar-fill {
+  background: linear-gradient(90deg, #4ade80, #86efac);
+}
+
+#integrity-bar.status-bar-fill.low {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+#integrity-bar.status-bar-fill.critical {
+  background: linear-gradient(90deg, #dc2626, #ef4444);
+}
+
+/* Circular Combined Analog & Digital Speedometer */
+.speedo-dial {
+  position: relative;
+  width: 196px;
+  height: 196px;
+  flex-shrink: 0;
+}
+
+.speedo-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.speedo-digital {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+
+#speed-value {
+  font-size: 32px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.5px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+  font-variant-numeric: tabular-nums;
+}
+
+.speedo-digital .speed-unit {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  letter-spacing: 0.4px;
+}
+
+/* Full-Screen / Large World Map Modal (Key M) */
+.bigmap-card {
+  width: min(740px, 94vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bigmap-canvas-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 12px;
+  padding: 8px;
+}
+
+#bigmap-canvas {
+  width: min(560px, 64vh, 84vw);
+  height: min(560px, 64vh, 84vw);
+  border-radius: 10px;
+  cursor: crosshair;
+  display: block;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.route-pill-inline {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(6, 182, 212, 0.18);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  color: #67e8f9;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bigmap-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.bigmap-legend {
+  max-width: 100%;
+  font-size: 11px;
+  gap: 8px 12px;
+}
+
+.bigmap-hint {
+  font-size: 12px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+/* Controls Table Inside Options Modal */
+.settings-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+}
+
+.ctrl-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+
+.ctrl-item kbd {
+  flex-shrink: 0;
+  min-width: 44px;
+  text-align: center;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #f8fafc;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media (max-width: 680px) {
+  .settings-controls-grid {
+    grid-template-columns: 1fr;
+  }
+  .minimap-circle {
+    width: 140px;
+    height: 140px;
+  }
+  .speedo-dial {
+    width: 156px;
+    height: 156px;
+  }
+  #vehicle-gauges {
+    width: 138px;
+  }
+}
+
