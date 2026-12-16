@@ -46,6 +46,12 @@ for (const jsFile of jsFiles) {
 
 const outPath = path.join(root, 'Spile-Auto.html');
 fs.writeFileSync(outPath, out, 'utf8');
+
+const launcherDir = path.join(root, 'scripts', 'windows-launcher');
+if (fs.existsSync(launcherDir)) {
+  fs.writeFileSync(path.join(launcherDir, 'embedded-game.html'), out, 'utf8');
+}
+
 console.log(
   `Built standalone game file: ${outPath} (${(out.length / 1024).toFixed(1)} KB, ${cssFiles.length} CSS + ${jsFiles.length} JS inlined)`
 );

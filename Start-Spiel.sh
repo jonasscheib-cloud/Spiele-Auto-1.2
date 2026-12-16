@@ -2,10 +2,22 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GAME_FILE="$SCRIPT_DIR/Spile-Auto.html"
+GAME_FILE=""
 
-if [ ! -f "$GAME_FILE" ]; then
-  echo "Fehler: $GAME_FILE wurde nicht gefunden." >&2
+for candidate in \
+  "$SCRIPT_DIR/Spile-Auto.html" \
+  "$SCRIPT_DIR/Spiele-Auto.html" \
+  "$SCRIPT_DIR/dist/index.html" \
+  "$SCRIPT_DIR/index.html"
+do
+  if [ -f "$candidate" ]; then
+    GAME_FILE="$candidate"
+    break
+  fi
+done
+
+if [ -z "$GAME_FILE" ]; then
+  echo "Fehler: Keine startbare Spieldatei in $SCRIPT_DIR gefunden." >&2
   exit 1
 fi
 
