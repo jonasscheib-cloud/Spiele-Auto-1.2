@@ -4,6 +4,11 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+# 0. Desktop-Verknüpfung "Rennspiel (Auto)" & Git-Hooks lautlos prüfen/aktualisieren
+if [ -f "$SCRIPT_DIR/scripts/setup-desktop-shortcut.sh" ]; then
+  bash "$SCRIPT_DIR/scripts/setup-desktop-shortcut.sh" --silent >/dev/null 2>&1 || true
+fi
+
 if [ ! -f "$SCRIPT_DIR/electron/main.cjs" ]; then
   echo "Fehler: electron/main.cjs wurde in $SCRIPT_DIR nicht gefunden." >&2
   exit 1

@@ -20,6 +20,9 @@ npm run build
 npm run dist
 ```
 
+> **Automatische Desktop-Verknüpfung:** Die Desktop-Verknüpfung **`Rennspiel (Auto)`** (inklusive `icon.ico` unter Windows bzw. `icon.png` unter Linux) wird beim **ersten Start** (`Spiele-Auto-Starter.exe`, `Start-Spiel.bat`, `Start-Spiel.sh`) sowie automatisch nach jedem `npm install` und `git pull` (über `postinstall`/`prepare` und die Git-Hooks `post-merge`/`post-checkout`) eingerichtet bzw. auf den aktuellen Projektordner aktualisiert. Optional kann sie jederzeit manuell über `Desktop-Icon-erstellen.bat` (Windows), `Desktop-Icon-erstellen.sh` (Linux) oder `npm run setup:shortcut` aktualisiert werden.
+
+
 ## Neue Features in Version 1.5
 
 - **Eigenständige Desktop-App (Electron):** Startet direkt im eigenen Fenster mit App-Icon, `F11`-Vollbild-Option und nativen Datei-Dialogen für Speicherstand-Export/-Import.

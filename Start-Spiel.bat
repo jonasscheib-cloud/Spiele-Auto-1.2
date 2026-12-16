@@ -3,6 +3,11 @@ setlocal
 set "SCRIPT_DIR=%~dp0"
 if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
 
+REM 0. Desktop-Verknuepfung "Rennspiel (Auto).lnk" & Git-Hooks lautlos pruefen/aktualisieren
+if exist "%SCRIPT_DIR%\scripts\setup-desktop-shortcut.ps1" (
+    powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%SCRIPT_DIR%\scripts\setup-desktop-shortcut.ps1" -ProjectDir "%SCRIPT_DIR%" -Silent >nul 2>&1
+)
+
 REM 1. Eigenstaendige Electron-Desktop-App (Portable EXE) bevorzugen
 if exist "%SCRIPT_DIR%\windows-app\Spiele-Auto-1.5-Windows-Portable.exe" (
     start "" /D "%SCRIPT_DIR%" "%SCRIPT_DIR%\windows-app\Spiele-Auto-1.5-Windows-Portable.exe"

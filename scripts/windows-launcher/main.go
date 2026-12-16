@@ -40,6 +40,26 @@ func runHidden(exe string, args []string, workDir string) error {
 	return cmd.Run()
 }
 
+// ensureDesktopShortcut silently verifies and updates "Rennspiel (Auto).lnk" on the user's Desktop
+// and installs Git hooks if inside a repository, without delaying app launch.
+func ensureDesktopShortcut(dir string) {
+	psPath, err := exec.LookPath("powershell.exe")
+	if err != nil {
+		return
+	}
+	scriptPath := filepath.Join(dir, "scripts", "setup-desktop-shortcut.ps1")
+	if fileExists(scriptPath) {
+		_ = startDetached(psPath, []string{
+			"-NoProfile",
+			"-ExecutionPolicy", "Bypass",
+			"-WindowStyle", "Hidden",
+			"-File", scriptPath,
+			"-ProjectDir", dir,
+			"-Silent",
+		}, dir)
+	}
+}
+
 func main() {
 	exePath, err := os.Executable()
 	if err != nil {
@@ -47,6 +67,9 @@ func main() {
 		os.Exit(1)
 	}
 	dir := filepath.Dir(exePath)
+
+	// 0. Automatically verify/update Desktop shortcut "Rennspiel (Auto).lnk" & Git hooks in background
+	ensureDesktopShortcut(dir)
 
 	// 1. Prefer packaged standalone Electron Desktop App (runs without Node.js)
 	packagedApps := []string{

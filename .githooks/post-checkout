@@ -1,0 +1,17 @@
+#!/bin/sh
+# Automatically create/update Desktop shortcut "Rennspiel (Auto)" after git checkout
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+
+if [ -n "${WINDIR:-}" ] || [ "${OS:-}" = "Windows_NT" ]; then
+  if command -v powershell.exe >/dev/null 2>&1 && [ -f "$REPO_ROOT/scripts/setup-desktop-shortcut.ps1" ]; then
+    WIN_SCRIPT="$REPO_ROOT/scripts/setup-desktop-shortcut.ps1"
+    if command -v cygpath >/dev/null 2>&1; then
+      WIN_SCRIPT="$(cygpath -w "$WIN_SCRIPT")"
+    fi
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$WIN_SCRIPT" -Silent >/dev/null 2>&1 || true
+  fi
+elif [ -f "$REPO_ROOT/scripts/setup-desktop-shortcut.sh" ]; then
+  bash "$REPO_ROOT/scripts/setup-desktop-shortcut.sh" --silent >/dev/null 2>&1 || true
+fi
+
+exit 0

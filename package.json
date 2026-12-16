@@ -15,7 +15,10 @@
     "build": "vite build && node scripts/build-standalone.mjs && electron-builder --dir",
     "dist": "vite build && electron-builder",
     "dist:win": "vite build && electron-builder --win portable",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "setup:shortcut": "node scripts/setup-desktop-shortcut.mjs",
+    "postinstall": "node scripts/setup-desktop-shortcut.mjs --silent",
+    "prepare": "node scripts/setup-desktop-shortcut.mjs --silent"
   },
   "dependencies": {
     "three": "^0.170.0"
