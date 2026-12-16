@@ -234,7 +234,7 @@
       "airport-drag": "Flughafen-Drag-Race"
     },
     "legendPolice": "Polizei",
-    "legendTow": "Abschlepp.",
+    "legendTow": "Abschleppen",
     "legendTimeTrial": "Zeitfahren",
     "turboLabel": "Turbo",
     "turboReady": "Bereit",
@@ -313,14 +313,15 @@
     "optionsBtn": "Optionen",
     "spawnRoadShort": "Auf Straße spawnen",
     "bigMapTitle": "Weltkarte",
-    "bigMapHint": "Klick auf Karte = GPS-Route setzen · M / Esc = Schließen",
+    "bigMapHint": "Klick = Route setzen · Erneuter Klick auf Ziel = Route entfernen · M / Esc = Schließen",
     "ctrlBigMap": "Große Karte öffnen / schließen",
     "ctrlSpawnRoad": "Auf Straße spawnen",
     "ctrlOptions": "Optionen öffnen / schließen",
     "ctrlCamera": "Kamera / Cockpit wechseln",
     "ctrlRain": "Regen umschalten",
     "ctrlFullscreen": "Vollbild",
-    "routeTarget": "Ziel"
+    "routeTarget": "Ziel",
+    "mapOutlineTitle": "Gliederung"
   },
   "en": {
     "title": "SPIELE AUTO 1.5 — DESKTOP EDITION",
@@ -557,7 +558,7 @@
       "airport-drag": "Airport Drag Race"
     },
     "legendPolice": "Police",
-    "legendTow": "Tow Truck",
+    "legendTow": "Towing",
     "legendTimeTrial": "Time Trial",
     "turboLabel": "Turbo",
     "turboReady": "Ready",
@@ -636,14 +637,15 @@
     "optionsBtn": "Options",
     "spawnRoadShort": "Spawn on Road",
     "bigMapTitle": "World Map",
-    "bigMapHint": "Click map = set GPS route · M / Esc = Close",
+    "bigMapHint": "Click = set route · Click target again = clear route · M / Esc = Close",
     "ctrlBigMap": "Open / close world map",
     "ctrlSpawnRoad": "Spawn on road",
     "ctrlOptions": "Open / close options",
     "ctrlCamera": "Switch camera / cockpit",
     "ctrlRain": "Toggle rain",
     "ctrlFullscreen": "Fullscreen",
-    "routeTarget": "Target"
+    "routeTarget": "Target",
+    "mapOutlineTitle": "Legend"
   },
   "fr": {
     "title": "SPIELE AUTO 1.5 — ÉDITION DESKTOP",
@@ -959,13 +961,14 @@
     "optionsBtn": "Options",
     "spawnRoadShort": "Sur la route",
     "bigMapTitle": "Carte du monde",
-    "bigMapHint": "Cliquer = itinéraire GPS · M / Esc = Fermer",
+    "bigMapHint": "Cliquer = itinéraire · Re-cliquer = effacer · M / Esc = Fermer",
     "ctrlBigMap": "Ouvrir / fermer la grande carte",
     "ctrlSpawnRoad": "Apparaître sur la route",
     "ctrlOptions": "Ouvrir / fermer les options",
     "ctrlCamera": "Changer caméra / cockpit",
     "ctrlRain": "Activer / désactiver la pluie",
     "ctrlFullscreen": "Plein écran",
-    "routeTarget": "Cible"
+    "routeTarget": "Cible",
+    "mapOutlineTitle": "Légende"
   }
 }

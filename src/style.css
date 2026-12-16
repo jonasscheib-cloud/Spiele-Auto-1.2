@@ -1332,32 +1332,141 @@ kbd {
   letter-spacing: 0.4px;
 }
 
-/* Full-Screen / Large World Map Modal (Key M) */
-.bigmap-card {
-  width: min(740px, 94vw);
-  max-height: 92vh;
+/* Full-Screen World Map Modal (Key M — Reference Design) */
+#bigmap-overlay {
+  padding: 20px 24px;
+  background: rgba(8, 12, 22, 0.72);
+  backdrop-filter: blur(8px);
+  align-items: stretch;
+  justify-content: center;
+}
+
+.bigmap-shell {
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
+  min-height: 0;
+}
+
+.bigmap-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: rgba(18, 25, 38, 0.88);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  flex-shrink: 0;
+}
+
+.bigmap-topbar h2 {
+  font-size: 22px;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: 0.2px;
+}
+
+.bigmap-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font-size: 16px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.bigmap-close-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.bigmap-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 18px;
+  align-items: stretch;
 }
 
 .bigmap-canvas-wrap {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   justify-content: center;
   align-items: center;
-  background: rgba(2, 6, 23, 0.55);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  border-radius: 12px;
-  padding: 8px;
+  background: #2e7fb5;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  padding: 0;
 }
 
 #bigmap-canvas {
-  width: min(560px, 64vh, 84vw);
-  height: min(560px, 64vh, 84vw);
-  border-radius: 10px;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
   cursor: crosshair;
   display: block;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.bigmap-sidebar {
+  width: 230px;
+  flex-shrink: 0;
+  align-self: flex-start;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 18px 20px;
+  background: rgba(18, 25, 38, 0.88);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+.bigmap-sidebar h3 {
+  font-size: 18px;
+  font-weight: 700;
+  color: #f8fafc;
+  margin-bottom: 16px;
+}
+
+.gliederung-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.gliederung-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #e2e8f0;
+}
+
+.gl-icon {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 
 .route-pill-inline {
@@ -1369,25 +1478,6 @@ kbd {
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.bigmap-footer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.bigmap-legend {
-  max-width: 100%;
-  font-size: 11px;
-  gap: 8px 12px;
-}
-
-.bigmap-hint {
-  font-size: 12px;
-  color: #94a3b8;
-  text-align: center;
 }
 
 /* Controls Table Inside Options Modal */

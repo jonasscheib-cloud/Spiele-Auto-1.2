@@ -155,41 +155,121 @@
     </div>
   </div>
 
-  <!-- Full-Screen / Large World Map Modal (Key M) -->
+  <!-- Full-Screen World Map Modal (Key M) -->
   <div id="bigmap-overlay" class="modal-backdrop hidden">
-    <div class="modal-card bigmap-card">
-      <div class="modal-header">
+    <div class="bigmap-shell">
+      <div class="bigmap-topbar">
         <div class="row">
           <h2 data-i18n="bigMapTitle">Weltkarte</h2>
           <span id="bigmap-route-badge" class="route-pill-inline hidden">Ziel: 0 m</span>
         </div>
         <div class="row">
           <button id="route-clear-btn" class="hud-mini-btn hidden" data-i18n="routeClear">Route löschen</button>
-          <button id="bigmap-close" class="hud-mini-btn">✕</button>
+          <button id="bigmap-close" class="bigmap-close-btn" title="Schließen (M / Esc)">✕</button>
         </div>
       </div>
-      <div class="bigmap-canvas-wrap">
-        <canvas id="bigmap-canvas" width="640" height="640" title="Klick = GPS-Route setzen"></canvas>
-      </div>
-      <div class="bigmap-footer">
-        <div class="minimap-legend bigmap-legend">
-          <span><i style="background:#5a6577"></i><span data-i18n="legendCity">Stadt</span></span>
-          <span><i style="background:#0f766e"></i><span data-i18n="legendVillage">Dorf</span></span>
-          <span><i style="background:#d9b36c"></i><span data-i18n="legendDesert">Wüste</span></span>
-          <span><i style="background:#3e7a43"></i><span data-i18n="legendForest">Wald</span></span>
-          <span><i style="background:#0ea5e9"></i><span data-i18n="legendLake">See</span></span>
-          <span><i style="background:#8899aa"></i><span data-i18n="legendAirport">Flughafen</span></span>
-          <span><i style="background:#f97316"></i><span data-i18n="legendGarage">Werkstatt</span></span>
-          <span><i style="background:#06b6d4"></i><span data-i18n="legendGas">Tankstelle</span></span>
-          <span><i style="background:#2563eb"></i><span data-i18n="legendPolice">Polizei</span></span>
-          <span><i style="background:#8b5cf6"></i><span data-i18n="legendDealer">Autohaus</span></span>
-          <span><i style="background:#facc15"></i><span data-i18n="legendHouse">Haus</span></span>
-          <span><i style="background:#fde047"></i><span data-i18n="legendJob">Taxi/Kurier</span></span>
-          <span><i style="background:#f59e0b"></i><span data-i18n="legendTow">Abschlepp.</span></span>
-          <span><i style="background:#22c55e"></i><span data-i18n="legendRace">Rennen</span></span>
-          <span><i style="background:#e879f9"></i><span data-i18n="legendTimeTrial">Zeitfahren</span></span>
+
+      <div class="bigmap-main">
+        <div class="bigmap-canvas-wrap">
+          <canvas id="bigmap-canvas" width="900" height="900" title="Klick = Route setzen / Erneuter Klick auf Ziel = Entfernen"></canvas>
         </div>
-        <div class="bigmap-hint" data-i18n="bigMapHint">Klick auf Karte = GPS-Route setzen · M / Esc = Schließen</div>
+
+        <aside class="bigmap-sidebar">
+          <h3 data-i18n="mapOutlineTitle">Gliederung</h3>
+          <ul class="gliederung-list">
+            <li>
+              <svg class="gl-icon" viewBox="0 0 28 28" aria-hidden="true">
+                <polygon points="3,12 14,4 25,12" fill="#94a3b8" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round" />
+                <rect x="5" y="12" width="18" height="12" rx="1.2" fill="#64748b" stroke="#0f172a" stroke-width="1.5" />
+                <rect x="8.5" y="15" width="11" height="9" fill="#1e293b" />
+                <path d="M11 21.5 L16.5 16.5" stroke="#ef4444" stroke-width="2" stroke-linecap="round" />
+                <path d="M16.5 21.5 L11.5 17" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+              <span data-i18n="legendGarage">Werkstatt</span>
+            </li>
+            <li>
+              <svg class="gl-icon" viewBox="0 0 28 28" aria-hidden="true">
+                <rect x="6" y="5" width="11" height="19" rx="1.6" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.5" />
+                <rect x="8.5" y="8" width="6" height="5" rx="0.8" fill="#1e293b" />
+                <rect x="4.5" y="23" width="14" height="2.2" rx="1" fill="#64748b" stroke="#0f172a" stroke-width="1" />
+                <path d="M17 10 h2.5 a2 2 0 0 1 2 2 v6 a1.8 1.8 0 0 1 -3.6 0 v-3.5" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" />
+              </svg>
+              <span data-i18n="legendGas">Tankstelle</span>
+            </li>
+            <li>
+              <svg class="gl-icon" viewBox="0 0 28 28" aria-hidden="true">
+                <rect x="5" y="10" width="18" height="14" rx="1.5" fill="#94a3b8" stroke="#0f172a" stroke-width="1.5" />
+                <rect x="8" y="14" width="3.5" height="3.5" fill="#1e293b" />
+                <rect x="16.5" y="14" width="3.5" height="3.5" fill="#1e293b" />
+                <rect x="12" y="18.5" width="4" height="5.5" fill="#1e293b" />
+                <polygon points="14,3 18.5,5.2 18,10 14,12.2 10,10 9.5,5.2" fill="#facc15" stroke="#0f172a" stroke-width="1.3" />
+                <circle cx="14" cy="7.5" r="1.5" fill="#1d4ed8" />
+              </svg>
+              <span data-i18n="legendPolice">Polizei</span>
+            </li>
+            <li>
+              <svg class="gl-icon" viewBox="0 0 28 28" aria-hidden="true">
+                <rect x="4" y="10" width="20" height="14" rx="1.5" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.5" />
+                <rect x="4" y="7" width="20" height="4" rx="1" fill="#2563eb" stroke="#0f172a" stroke-width="1.3" />
+                <rect x="7" y="14" width="14" height="10" fill="#1e293b" />
+                <path d="M9 20.5 h10 l-1.5 -3.5 h-7 z" fill="#38bdf8" />
+                <circle cx="11" cy="21" r="1.3" fill="#f8fafc" />
+                <circle cx="17" cy="21" r="1.3" fill="#f8fafc" />
+              </svg>
+              <span data-i18n="legendDealer">Autohaus</span>
+            </li>
+            <li>
+              <svg class="gl-icon" viewBox="0 0 28 28" aria-hidden="true">
+                <polygon points="3.5,13 14,4.5 24.5,13" fill="#a16207" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round" />
+                <rect x="6.5" y="13" width="15" height="11" rx="1" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
+                <rect x="12" y="17" width="4" height="7" fill="#78350f" />
+                <rect x="8.3" y="15.2" width="2.6" height="2.6" fill="#38bdf8" />
+                <rect x="17.1" y="15.2" width="2.6" height="2.6" fill="#38bdf8" />
+              </svg>
+              <span data-i18n="legendHouse">Haus</span>
+            </li>
+            <li>
+              <svg class="gl-icon" viewBox="0 0 28 28" aria-hidden="true">
+                <circle cx="14" cy="14" r="9.5" fill="#facc15" stroke="#0f172a" stroke-width="1.8" />
+              </svg>
+              <span data-i18n="legendJob">Taxi/Kurier</span>
+            </li>
+            <li>
+              <svg class="gl-icon" viewBox="0 0 28 28" aria-hidden="true">
+                <path d="M4 19 h19 v-4.5 h-4.5 l-2 -4.5 h-4.5 v4.5 h-8 z" fill="#f97316" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round" />
+                <rect x="13.5" y="11.2" width="3.6" height="3" fill="#bae6fd" />
+                <path d="M10.5 14.5 L5.5 8.5 M5.5 8.5 v4" stroke="#f97316" stroke-width="2" stroke-linecap="round" />
+                <circle cx="8.5" cy="20" r="2.6" fill="#1e293b" stroke="#f8fafc" stroke-width="1" />
+                <circle cx="19" cy="20" r="2.6" fill="#1e293b" stroke="#f8fafc" stroke-width="1" />
+              </svg>
+              <span data-i18n="legendTow">Abschleppen</span>
+            </li>
+            <li>
+              <svg class="gl-icon" viewBox="0 0 28 28" aria-hidden="true">
+                <line x1="7" y1="5" x2="7" y2="24" stroke="#e2e8f0" stroke-width="2" stroke-linecap="round" />
+                <path d="M8 6 Q13 4.5 18 6.5 Q21 7.5 23 6.5 L23 15.5 Q20 16.5 17 15.5 Q12.5 14 8 15.5 Z" fill="#ffffff" stroke="#0f172a" stroke-width="1.2" />
+                <rect x="8.5" y="6.3" width="3.5" height="3" fill="#0f172a" />
+                <rect x="15.5" y="6.8" width="3.5" height="3" fill="#0f172a" />
+                <rect x="12" y="9.5" width="3.5" height="3" fill="#0f172a" />
+                <rect x="19" y="9.8" width="3.5" height="3" fill="#0f172a" />
+                <rect x="8.5" y="12.2" width="3.5" height="2.8" fill="#0f172a" />
+                <rect x="15.5" y="12.5" width="3.5" height="2.8" fill="#0f172a" />
+              </svg>
+              <span data-i18n="legendRace">Rennen</span>
+            </li>
+            <li>
+              <svg class="gl-icon" viewBox="0 0 28 28" aria-hidden="true">
+                <rect x="11.5" y="3.5" width="5" height="2.4" rx="1" fill="#cbd5e1" stroke="#0f172a" stroke-width="1" />
+                <line x1="14" y1="5.8" x2="14" y2="7.5" stroke="#cbd5e1" stroke-width="2" />
+                <circle cx="14" cy="15.5" r="8.5" fill="#f8fafc" stroke="#334155" stroke-width="2.2" />
+                <line x1="14" y1="15.5" x2="14" y2="10.2" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" />
+                <line x1="14" y1="15.5" x2="18.2" y2="13.2" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round" />
+                <circle cx="14" cy="15.5" r="1.5" fill="#ef4444" />
+              </svg>
+              <span data-i18n="legendTimeTrial">Zeitfahren</span>
+            </li>
+          </ul>
+        </aside>
       </div>
     </div>
   </div>
