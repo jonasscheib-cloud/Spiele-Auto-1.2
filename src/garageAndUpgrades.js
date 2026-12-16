@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { addBoxCollider, getTerrainHeight } from './worldData.js';
 import { t } from './i18n.js';
 
-const STORAGE_KEY = 'spile_auto_save_v1';
+const STORAGE_KEY = 'spile_auto_save_v2';
 
 // 3 well-distributed Drive-In Garages along main roads (City, Highway/Airport, Village/Lake)
 export const GARAGES = [
@@ -351,14 +351,14 @@ export class GarageSystem {
 
     this.elList.innerHTML = '';
 
-    // Engine Repair row if water-damaged!
-    if (v.engineDamaged || v.engineHealth < 100) {
+    // Full repair row if engine or any part is damaged!
+    if (v.engineDamaged || v.getOverallIntegrity() < 100) {
       const repRow = document.createElement('div');
       repRow.className = 'upgrade-row';
       repRow.innerHTML = `
         <div class="upgrade-info">
           <div class="upgrade-name" style="color:#f87171">${t('repairEngine')}</div>
-          <div class="upgrade-desc">${t('engineDamage')} (${Math.round(v.engineHealth)}%)</div>
+          <div class="upgrade-desc">${t('integrityLabel')}: ${v.getOverallIntegrity()}%</div>
         </div>
         <button class="upgrade-btn">100 €</button>
       `;
@@ -366,7 +366,7 @@ export class GarageSystem {
       rBtn.addEventListener('click', () => {
         if (this.money >= 100) {
           this.money -= 100;
-          v.repairEngine();
+          v.repairAll();
           this._save();
           this._renderUI();
         }

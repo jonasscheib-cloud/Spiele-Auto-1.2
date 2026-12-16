@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spiele (Auto) — Open-World 3D</title>
+  <title>Spiele Auto 1.2 — Open-World 3D</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231e293b'/><rect x='6' y='13' width='20' height='8' rx='2' fill='%23ef4444'/><circle cx='11' cy='22' r='3' fill='%23f8fafc'/><circle cx='21' cy='22' r='3' fill='%23f8fafc'/></svg>" />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
@@ -56,6 +56,7 @@
         <span><i style="background:#0ea5e9"></i><span data-i18n="legendLake">See</span></span>
         <span><i style="background:#8899aa"></i><span data-i18n="legendAirport">Flughafen</span></span>
         <span><i style="background:#f97316"></i><span data-i18n="legendGarage">Werkstatt</span></span>
+        <span><i style="background:#06b6d4"></i><span data-i18n="legendGas">Tankstelle</span></span>
         <span><i style="background:#22c55e"></i><span data-i18n="legendRace">Rennen</span></span>
       </div>
     </div>
@@ -73,19 +74,24 @@
       </div>
       <div id="controls-body">
         <div><kbd>W A S D</kbd> <span data-i18n="ctrlMove">Fahren / Laufen</span></div>
-        <div><kbd>Maus</kbd> <span data-i18n="ctrlMouse">Umsehen &amp; Zoom</span></div>
+        <div><kbd>Maus</kbd> <span data-i18n="ctrlMouse">Umsehen (Ziehen) &amp; Zoom</span></div>
         <div><kbd>Space</kbd> <span data-i18n="ctrlSpace">Handbremse / Springen</span></div>
         <div><kbd>Shift</kbd> <span data-i18n="ctrlShift">Sprinten / Boost</span></div>
-        <div><kbd>E</kbd> <span data-i18n="ctrlE">Einsteigen / Werkstatt / Rennen</span></div>
+        <div><kbd>E</kbd> <span data-i18n="ctrlE">Einsteigen / Tankstelle / Werkstatt / Rennen</span></div>
         <div><kbd>F</kbd> <span data-i18n="ctrlF">Ein- / Aussteigen</span></div>
-        <div><kbd>M</kbd> <span data-i18n="ctrlM">Auto-Menü (Licht, Türen, Spawn)</span></div>
-        <div><kbd>L</kbd> <kbd>T</kbd> <kbd>C</kbd> <kbd>R</kbd> <span data-i18n="ctrlMisc">Licht · Zeit · Kamera · Reset</span></div>
+        <div><kbd>M</kbd> <span data-i18n="ctrlM">Auto-Menü (Licht, Blinker, Türen, Spawn)</span></div>
+        <div><kbd>L</kbd> <kbd>Q</kbd> <kbd>Y</kbd> <kbd>H</kbd> <span data-i18n="ctrlLights">Licht · Blinker · Warnbl.</span></div>
+        <div><kbd>T</kbd> <kbd>C</kbd> <kbd>R</kbd> <span data-i18n="ctrlMisc">Zeit · Kamera · Reset</span></div>
       </div>
     </div>
 
-    <!-- Bottom Right: Analog+Digital Tacho (km/h) & Quick Buttons -->
+    <!-- Bottom Right: Tacho (km/h), Fuel Gauge, Blinkers, Integrity & Quick Actions -->
     <div id="speed-panel" class="panel">
-      <div id="vehicle-name">Sportwagen</div>
+      <div class="veh-header-row">
+        <span id="blinker-left-ind" class="blinker-arrow">◀</span>
+        <span id="vehicle-name">Sportwagen</span>
+        <span id="blinker-right-ind" class="blinker-arrow">▶</span>
+      </div>
 
       <!-- Analog Tachometer SVG Dial -->
       <div class="tacho-wrap">
@@ -104,9 +110,21 @@
         </div>
       </div>
 
+      <!-- Fuel Gauge & Integrity Bar -->
+      <div id="vehicle-gauges">
+        <div class="gauge-row">
+          <span class="gauge-label"><span data-i18n="fuelLabel">Tank</span>: <strong id="fuel-text">100%</strong></span>
+          <span class="gauge-label"><span data-i18n="integrityLabel">Zustand</span>: <strong id="integrity-text">100%</strong></span>
+        </div>
+        <div class="fuel-bar-bg">
+          <div id="fuel-bar"></div>
+        </div>
+      </div>
+
       <div class="status-icons">
         <span id="lights-indicator" class="icon-pill">Licht: AUS</span>
         <span id="mud-indicator" class="icon-pill hidden" data-i18n="mudWarning">MATSCH!</span>
+        <span id="fuel-warning" class="icon-pill danger hidden" data-i18n="lowFuel">TANK FAST LEER!</span>
         <span id="damage-indicator" class="icon-pill danger hidden" data-i18n="engineDamage">MOTORSCHADEN!</span>
       </div>
 
@@ -117,7 +135,7 @@
     </div>
   </div>
 
-  <!-- Car Control Menu (Headlights, Doors, Repair, Spawn on Nearest Road) -->
+  <!-- Car Control Menu (Lights, Blinkers, Doors, Repair, 5-Vehicle Road Spawner) -->
   <div id="car-menu-overlay" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-header">
@@ -126,15 +144,20 @@
       </div>
       <div class="car-controls-grid">
         <button id="menu-lights-btn" class="toggle-tile">
-          <span data-i18n="toggleLights">Scheinwerfer</span>
+          <span data-i18n="toggleLights">Scheinwerfer-Modus</span>
           <strong id="menu-lights-state">AUS</strong>
         </button>
+        <div class="blinker-btn-row">
+          <button id="menu-blink-l" class="toggle-tile compact"><span data-i18n="toggleBlinkerLeft">Blinker Links</span></button>
+          <button id="menu-blink-h" class="toggle-tile compact"><span data-i18n="toggleHazard">Warnblinker</span></button>
+          <button id="menu-blink-r" class="toggle-tile compact"><span data-i18n="toggleBlinkerRight">Blinker Rechts</span></button>
+        </div>
         <button id="menu-doors-btn" class="toggle-tile">
           <span data-i18n="toggleDoors">Türen öffnen / schließen</span>
           <strong id="menu-doors-state">Geschlossen</strong>
         </button>
         <button id="menu-repair-btn" class="toggle-tile">
-          <span data-i18n="repairEngine">Motor reparieren</span>
+          <span data-i18n="repairEngine">Motor &amp; Teile reparieren</span>
           <strong id="menu-repair-state">100%</strong>
         </button>
       </div>
@@ -143,6 +166,33 @@
         <div id="spawn-vehicle-list" class="spawn-grid"></div>
       </div>
       <button id="car-menu-close" class="primary-btn" data-i18n="close">Schließen</button>
+    </div>
+  </div>
+
+  <!-- Gas Station Modal (Tanken & Reparieren) -->
+  <div id="gas-overlay" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="gas-title">Tankstelle</h2>
+        <span id="gas-money" class="money-pill big">300 €</span>
+      </div>
+      <div class="upgrades-list">
+        <div class="upgrade-row">
+          <div class="upgrade-info">
+            <div class="upgrade-name" data-i18n="fuelLabel">Tank</div>
+            <div class="upgrade-desc" id="gas-fuel-info">65 / 65 L (100%)</div>
+          </div>
+          <button id="gas-refuel-btn" class="upgrade-btn cyan">Volltanken</button>
+        </div>
+        <div class="upgrade-row">
+          <div class="upgrade-info">
+            <div class="upgrade-name" data-i18n="repairEngine">Motor &amp; Teile reparieren</div>
+            <div class="upgrade-desc" id="gas-damage-info">Zustand: 100%</div>
+          </div>
+          <button id="gas-repair-btn" class="upgrade-btn">Komplett reparieren</button>
+        </div>
+      </div>
+      <button id="gas-close" class="primary-btn" data-i18n="continueDriving">Weiterfahren</button>
     </div>
   </div>
 
@@ -176,14 +226,14 @@
   <div id="start-overlay">
     <div class="start-card">
       <div class="modal-header">
-        <h1 data-i18n="title">SPIELE (AUTO)</h1>
+        <h1 data-i18n="title">SPIELE AUTO 1.2</h1>
         <button id="start-lang-btn" class="hud-mini-btn">DE / EN</button>
       </div>
-      <p data-i18n="subtitle">Offene 3D-Inselwelt mit Stadt, Dorf, See, Wüste, Wald &amp; Matsch, Flughafen, Autobahn, Werkstätten und KI-Rennen.</p>
+      <p data-i18n="subtitle">Offene 3D-Inselwelt mit 5 neuen Fahrzeugen, zerstörbaren Einzelteilen, Licht- &amp; Blinkersystem, Tanksystem, Tankstellen, Werkstätten und KI-Rennen.</p>
       <ul>
-        <li data-i18n="startBullet1">Fahre Rennen gegen 3 KI-Autos (grüne Symbole), verdiene Geld (€) und tune deine Fahrzeuge in befahrbaren Werkstätten (orange).</li>
-        <li data-i18n="startBullet2">Klicke auf die Minimap, um eine GPS-Route zu setzen, oder spawne dein Auto per Menü auf der nächsten Straße.</li>
-        <li data-i18n="startBullet3">Achtung im See &amp; Meer: Zu tiefes Wasser verursacht Motorschaden! Öffne Türen &amp; Licht im Auto-Menü (M).</li>
+        <li data-i18n="startBullet1">5 neue Fahrzeuge: Sportwagen, G-Klasse, A-Klasse, SUV &amp; M-Klasse — jederzeit über das Auto-Menü (M) auf der nächsten Straße spawnen.</li>
+        <li data-i18n="startBullet2">Achte auf deinen Tank &amp; Zustand: Fahre zu Tankstellen (türkise Symbole), um zu tanken und beschädigte/abgefallene Teile zu reparieren.</li>
+        <li data-i18n="startBullet3">Steuerung: L = Licht (Aus / Abblendlicht / Fernlicht), Q / Y = Blinker, H = Warnblinker, M = Auto-Menü, Klick auf Minimap = GPS-Route.</li>
       </ul>
       <button id="start-btn" data-i18n="startBtn">Losfahren</button>
     </div>

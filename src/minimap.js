@@ -248,6 +248,21 @@ export class Minimap {
       }
     }
 
+    // Gas Stations (cyan squares with yellow dot)
+    if (extras.gasStations) {
+      for (const st of extras.gasStations) {
+        const sx = this._toMap(st.x);
+        const sz = this._toMap(st.z);
+        ctx.fillStyle = '#06b6d4';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.fillRect(sx - 3.5, sz - 3.5, 7, 7);
+        ctx.strokeRect(sx - 3.5, sz - 3.5, 7, 7);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(sx - 1.2, sz - 1.2, 2.4, 2.4);
+      }
+    }
+
     // Race starts (green diamonds)
     if (extras.races) {
       ctx.fillStyle = '#22c55e';

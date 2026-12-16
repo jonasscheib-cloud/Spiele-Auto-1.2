@@ -6,6 +6,7 @@ import { PlayerCharacter } from './player.js';
 import { TrafficAndPlanes } from './trafficAndPlanes.js';
 import { Minimap } from './minimap.js';
 import { GarageSystem, GARAGES } from './garageAndUpgrades.js';
+import { GasStationSystem, GAS_STATIONS } from './gasStations.js';
 import { RaceSystem, RACES } from './races.js';
 import { t, toggleLang, onLangChange, getLang } from './i18n.js';
 
@@ -55,24 +56,25 @@ const moonOrb = new THREE.Mesh(
 );
 scene.add(moonOrb);
 
-// Build World, Vehicles, Player, Traffic, Garages, Races, Minimap
+// Build World, 5 New Vehicles, Player, Traffic, Garages, Gas Stations, Races, Minimap
 const world = buildWorld(scene);
-const particles = new ParticleSystem(scene, 180);
+const particles = new ParticleSystem(scene, 200);
 const vehicles = VEHICLE_PRESETS.map((p) => new Vehicle(scene, p));
 const player = new PlayerCharacter(scene);
 const trafficAndPlanes = new TrafficAndPlanes(scene);
 const garageSystem = new GarageSystem(scene, vehicles);
+const gasSystem = new GasStationSystem(scene, garageSystem);
 const raceSystem = new RaceSystem(scene, garageSystem);
 const minimap = new Minimap(document.getElementById('minimap'), world.buildingPositions, scene);
 
 // Game state
-let activeVehicle = vehicles[0];
+let activeVehicle = vehicles[0]; // Start in the new Sportwagen!
 let timeOfDay = 10.5;
 let cameraMode = 0;
 let started = false;
 let carMenuOpen = false;
 
-// Mouse camera orbit state
+// Mouse camera orbit state (free cursor + drag on canvas)
 let camYaw = activeVehicle.yaw + Math.PI;
 let camPitch = 0.3;
 let camDistZoom = 1.0;
@@ -102,8 +104,15 @@ const elVehicleName = document.getElementById('vehicle-name');
 const elSpeedVal = document.getElementById('speed-value');
 const elTachoNeedle = document.getElementById('tacho-needle');
 const elTachoArc = document.getElementById('tacho-arc');
+const elVehicleGauges = document.getElementById('vehicle-gauges');
+const elFuelText = document.getElementById('fuel-text');
+const elFuelBar = document.getElementById('fuel-bar');
+const elIntegrityText = document.getElementById('integrity-text');
+const elBlinkL = document.getElementById('blinker-left-ind');
+const elBlinkR = document.getElementById('blinker-right-ind');
 const elLights = document.getElementById('lights-indicator');
 const elMud = document.getElementById('mud-indicator');
+const elFuelWarn = document.getElementById('fuel-warning');
 const elDamage = document.getElementById('damage-indicator');
 const elRouteStatus = document.getElementById('route-status');
 const elRouteClear = document.getElementById('route-clear-btn');
@@ -114,6 +123,9 @@ const startBtn = document.getElementById('start-btn');
 const carMenuOverlay = document.getElementById('car-menu-overlay');
 const menuLightsBtn = document.getElementById('menu-lights-btn');
 const menuLightsState = document.getElementById('menu-lights-state');
+const menuBlinkL = document.getElementById('menu-blink-l');
+const menuBlinkH = document.getElementById('menu-blink-h');
+const menuBlinkR = document.getElementById('menu-blink-r');
 const menuDoorsBtn = document.getElementById('menu-doors-btn');
 const menuDoorsState = document.getElementById('menu-doors-state');
 const menuRepairBtn = document.getElementById('menu-repair-btn');
@@ -131,6 +143,7 @@ function applyLanguage() {
   document.getElementById('lang-btn').textContent = langLabel;
   document.getElementById('start-lang-btn').textContent = langLabel;
   garageSystem.refreshIfOpen();
+  gasSystem.refreshIfOpen();
   if (carMenuOpen) renderCarMenu();
 }
 
@@ -151,30 +164,28 @@ elRouteClear.addEventListener('click', (e) => {
   e.currentTarget.blur();
 });
 
-function safeRequestPointerLock() {
-  if (!canvas.requestPointerLock) return;
-  try {
-    const res = canvas.requestPointerLock();
-    if (res && typeof res.catch === 'function') {
-      res.catch(() => {});
-    }
-  } catch {
-    // Fallback to mouse drag
-  }
-}
-
 function getTargetVehicleForMenu() {
   if (activeVehicle) return activeVehicle;
   return findNearestVehicle(player.pos, 15) || vehicles[0];
 }
 
+function getLightLabel(v) {
+  if (v.parts.headlights.detached) return t('lightBroken');
+  if (v.lightMode === 2) return t('lightHigh');
+  if (v.lightMode === 1) return t('lightLow');
+  return t('lightOff');
+}
+
 function renderCarMenu() {
   const v = getTargetVehicleForMenu();
-  menuLightsState.textContent = v.lightsOn ? (getLang() === 'de' ? 'AN' : 'ON') : (getLang() === 'de' ? 'AUS' : 'OFF');
+  menuLightsState.textContent = getLightLabel(v);
   menuDoorsState.textContent = v.doorsOpen ? t('doorsOpen') : t('doorsClosed');
-  menuRepairState.textContent = v.engineDamaged || v.engineHealth < 100
-    ? `${Math.round(v.engineHealth)}%`
-    : t('repairFree');
+  const integrity = v.getOverallIntegrity();
+  menuRepairState.textContent = integrity < 100 ? `${integrity}%` : t('repairFree');
+
+  menuBlinkL.classList.toggle('active', v.blinkerMode === 'left');
+  menuBlinkR.classList.toggle('active', v.blinkerMode === 'right');
+  menuBlinkH.classList.toggle('active', v.blinkerMode === 'hazard');
 
   spawnVehicleList.innerHTML = '';
   for (const veh of vehicles) {
@@ -193,11 +204,8 @@ function renderCarMenu() {
 }
 
 function openCarMenu() {
-  if (!started || garageSystem.isOpen) return;
+  if (!started || garageSystem.isOpen || gasSystem.isOpen) return;
   carMenuOpen = true;
-  if (document.pointerLockElement && document.exitPointerLock) {
-    document.exitPointerLock();
-  }
   renderCarMenu();
   carMenuOverlay.classList.remove('hidden');
 }
@@ -209,19 +217,32 @@ function closeCarMenu() {
 
 menuLightsBtn.addEventListener('click', () => {
   const v = getTargetVehicleForMenu();
-  v.setLights(!v.lightsOn);
+  v.cycleLights();
+  renderCarMenu();
+});
+
+menuBlinkL.addEventListener('click', () => {
+  getTargetVehicleForMenu().toggleBlinker('left');
+  renderCarMenu();
+});
+
+menuBlinkR.addEventListener('click', () => {
+  getTargetVehicleForMenu().toggleBlinker('right');
+  renderCarMenu();
+});
+
+menuBlinkH.addEventListener('click', () => {
+  getTargetVehicleForMenu().toggleBlinker('hazard');
   renderCarMenu();
 });
 
 menuDoorsBtn.addEventListener('click', () => {
-  const v = getTargetVehicleForMenu();
-  v.toggleDoors();
+  getTargetVehicleForMenu().toggleDoors();
   renderCarMenu();
 });
 
 menuRepairBtn.addEventListener('click', () => {
-  const v = getTargetVehicleForMenu();
-  v.repairEngine();
+  getTargetVehicleForMenu().repairAll();
   renderCarMenu();
 });
 
@@ -253,7 +274,7 @@ startBtn.addEventListener('click', () => {
 });
 
 canvas.addEventListener('mousedown', (e) => {
-  if (!started || garageSystem.isOpen || carMenuOpen) return;
+  if (!started || garageSystem.isOpen || gasSystem.isOpen || carMenuOpen) return;
   isDraggingMouse = true;
   lastDragX = e.clientX;
   lastDragY = e.clientY;
@@ -266,12 +287,8 @@ window.addEventListener('mouseup', () => {
 });
 
 window.addEventListener('mousemove', (e) => {
-  if (!started || garageSystem.isOpen || carMenuOpen) return;
-  if (document.pointerLockElement === canvas) {
-    camYaw -= e.movementX * 0.0028;
-    camPitch = THREE.MathUtils.clamp(camPitch + e.movementY * 0.0024, 0.06, 1.15);
-    lastMouseMoveTime = performance.now() * 0.001;
-  } else if (isDraggingMouse) {
+  if (!started || garageSystem.isOpen || gasSystem.isOpen || carMenuOpen) return;
+  if (isDraggingMouse) {
     const dx = e.clientX - lastDragX;
     const dy = e.clientY - lastDragY;
     lastDragX = e.clientX;
@@ -285,7 +302,7 @@ window.addEventListener('mousemove', (e) => {
 window.addEventListener(
   'wheel',
   (e) => {
-    if (!started || garageSystem.isOpen || carMenuOpen) return;
+    if (!started || garageSystem.isOpen || gasSystem.isOpen || carMenuOpen) return;
     camDistZoom = THREE.MathUtils.clamp(camDistZoom + e.deltaY * 0.0008, 0.65, 1.7);
   },
   { passive: true }
@@ -343,7 +360,13 @@ window.addEventListener('keydown', (e) => {
       if (!e.repeat && started) {
         if (carMenuOpen) { closeCarMenu(); break; }
         if (garageSystem.isOpen) { garageSystem.close(); break; }
+        if (gasSystem.isOpen) { gasSystem.close(); break; }
         if (activeVehicle) {
+          const nearGas = gasSystem.findNearbyStation(activeVehicle.pos);
+          if (nearGas && raceSystem.state === 'idle') {
+            gasSystem.open(nearGas, activeVehicle);
+            break;
+          }
           const nearGarage = garageSystem.findNearbyGarage(activeVehicle.pos);
           if (nearGarage && raceSystem.state === 'idle') {
             garageSystem.open(nearGarage, activeVehicle);
@@ -359,19 +382,25 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyF':
-      if (!e.repeat && started && !garageSystem.isOpen && !carMenuOpen && raceSystem.state === 'idle') {
+      if (!e.repeat && started && !garageSystem.isOpen && !gasSystem.isOpen && !carMenuOpen && raceSystem.state === 'idle') {
         toggleEnterExit();
       }
       break;
     case 'KeyX':
-      if (!e.repeat && raceSystem.state !== 'idle') {
-        raceSystem.cancelRace();
-      }
+      if (!e.repeat && raceSystem.state !== 'idle') raceSystem.cancelRace();
       break;
     case 'KeyL':
-      if (!e.repeat && activeVehicle) {
-        activeVehicle.setLights(!activeVehicle.lightsOn);
-      }
+      if (!e.repeat && activeVehicle) activeVehicle.cycleLights();
+      break;
+    case 'KeyQ':
+      if (!e.repeat && activeVehicle) activeVehicle.toggleBlinker('left');
+      break;
+    case 'KeyY':
+    case 'KeyZ':
+      if (!e.repeat && activeVehicle) activeVehicle.toggleBlinker('right');
+      break;
+    case 'KeyH':
+      if (!e.repeat && activeVehicle) activeVehicle.toggleBlinker('hazard');
       break;
     case 'KeyT':
       timeOfDay = (timeOfDay + 2) % 24;
@@ -504,11 +533,15 @@ function animate(now) {
   lastTime = now;
   const nowSec = now * 0.001;
 
-  const controlsPaused = !started || garageSystem.isOpen || carMenuOpen || raceSystem.isFrozenForCountdown();
+  const focusPosPre = activeVehicle ? activeVehicle.pos : player.pos;
+  const nightFactor = updateDayNight(dt, focusPosPre);
+
+  const controlsPaused =
+    !started || garageSystem.isOpen || gasSystem.isOpen || carMenuOpen || raceSystem.isFrozenForCountdown();
   let currentSurf = null;
   for (const v of vehicles) {
     const isCtrl = !controlsPaused && v === activeVehicle;
-    const surf = v.update(dt, isCtrl ? input : null, isCtrl, particles, vehicles);
+    const surf = v.update(dt, isCtrl ? input : null, isCtrl, particles, vehicles, nightFactor, nowSec);
     if (v === activeVehicle) currentSurf = surf;
   }
 
@@ -531,15 +564,15 @@ function animate(now) {
 
   if (!currentSurf) currentSurf = getSurfaceInfo(focusPos.x, focusPos.z);
 
-  const nightFactor = updateDayNight(dt, focusPos);
   world.update(dt, nightFactor, nowSec);
   trafficAndPlanes.update(dt, nightFactor, focusPos);
   garageSystem.update(dt, nowSec);
+  gasSystem.update(dt, nowSec);
   raceSystem.update(dt, nowSec, activeVehicle);
   particles.update(dt);
   updateCamera(dt, nowSec);
 
-  // Localized HUD updates
+  // HUD updates
   elBiome.textContent = t(`biomes.${currentSurf.biomeKey}`);
   elBiome.style.background = currentSurf.badgeColor;
   elSurface.textContent = t(`surfaces.${currentSurf.surfaceKey}`);
@@ -551,25 +584,59 @@ function animate(now) {
     : Math.round(playerSpeed * 3.6);
   elSpeedVal.textContent = kmh;
 
-  // Update Analog Tachometer needle (-90 deg = 0 km/h, +90 deg = 260 km/h)
   const tachoRatio = Math.min(1, kmh / 260);
-  const needleDeg = -90 + tachoRatio * 180;
-  elTachoNeedle.setAttribute('transform', `rotate(${needleDeg.toFixed(1)} 90 92)`);
+  elTachoNeedle.setAttribute('transform', `rotate(${(-90 + tachoRatio * 180).toFixed(1)} 90 92)`);
   elTachoArc.setAttribute('stroke-dashoffset', (220 * (1 - tachoRatio)).toFixed(1));
   elTachoArc.setAttribute('stroke', tachoRatio > 0.78 ? '#ef4444' : tachoRatio > 0.48 ? '#facc15' : '#38bdf8');
 
   if (activeVehicle) {
     elMode.textContent = t('inVehicle');
     elVehicleName.textContent = t(`vehicles.${activeVehicle.preset.id}`);
-    elLights.textContent = activeVehicle.lightsOn ? t('headlightsOn') : t('headlightsOff');
-    elLights.classList.toggle('active', activeVehicle.lightsOn);
+    elVehicleGauges.classList.remove('hidden');
+
+    // Fuel gauge
+    const fuelPct = Math.round((activeVehicle.fuel / activeVehicle.fuelCapacity) * 100);
+    elFuelText.textContent = `${fuelPct}% (${Math.round(activeVehicle.fuel)}L)`;
+    elFuelBar.style.width = `${fuelPct}%`;
+    elFuelBar.classList.toggle('low', fuelPct <= 25 && fuelPct > 12);
+    elFuelBar.classList.toggle('critical', fuelPct <= 12);
+
+    if (activeVehicle.fuel <= 0) {
+      elFuelWarn.textContent = t('emptyFuel');
+      elFuelWarn.classList.remove('hidden');
+    } else if (fuelPct <= 15) {
+      elFuelWarn.textContent = t('lowFuel');
+      elFuelWarn.classList.remove('hidden');
+    } else {
+      elFuelWarn.classList.add('hidden');
+    }
+
+    // Integrity readout
+    elIntegrityText.textContent = `${activeVehicle.getOverallIntegrity()}%`;
+
+    // Blinker arrows in HUD
+    const blinkOn = Math.floor(nowSec * 3.8) % 2 === 0;
+    elBlinkL.classList.toggle('on', blinkOn && (activeVehicle.blinkerMode === 'left' || activeVehicle.blinkerMode === 'hazard'));
+    elBlinkR.classList.toggle('on', blinkOn && (activeVehicle.blinkerMode === 'right' || activeVehicle.blinkerMode === 'hazard'));
+
+    // Headlights pill
+    elLights.textContent = getLightLabel(activeVehicle);
+    elLights.classList.toggle('active', activeVehicle.lightMode === 1 && !activeVehicle.parts.headlights.detached);
+    elLights.classList.toggle('highbeam', activeVehicle.lightMode === 2 && !activeVehicle.parts.headlights.detached);
+    elLights.classList.toggle('danger', activeVehicle.parts.headlights.detached);
     elLights.classList.remove('hidden');
+
     elDamage.classList.toggle('hidden', !activeVehicle.engineDamaged);
 
-    if (!garageSystem.isOpen && !carMenuOpen && raceSystem.state === 'idle') {
-      const nearGarage = garageSystem.findNearbyGarage(activeVehicle.pos);
-      const nearRace = nearGarage ? null : raceSystem.findNearbyRaceStart(activeVehicle.pos);
-      if (nearGarage) {
+    // Contextual E-prompt (Gas Station > Garage > Race Start)
+    if (!garageSystem.isOpen && !gasSystem.isOpen && !carMenuOpen && raceSystem.state === 'idle') {
+      const nearGas = gasSystem.findNearbyStation(activeVehicle.pos);
+      const nearGarage = nearGas ? null : garageSystem.findNearbyGarage(activeVehicle.pos);
+      const nearRace = nearGas || nearGarage ? null : raceSystem.findNearbyRaceStart(activeVehicle.pos);
+      if (nearGas) {
+        elPromptText.textContent = t('gasPrompt', { name: t(`gasStations.${nearGas.id}`) });
+        elPrompt.classList.remove('hidden');
+      } else if (nearGarage) {
         elPromptText.textContent = t('garagePrompt', { name: t(`garages.${nearGarage.id}`) });
         elPrompt.classList.remove('hidden');
       } else if (nearRace) {
@@ -587,8 +654,12 @@ function animate(now) {
   } else {
     elMode.textContent = t('onFoot');
     elVehicleName.textContent = t('onFoot');
+    elVehicleGauges.classList.add('hidden');
     elLights.classList.add('hidden');
+    elFuelWarn.classList.add('hidden');
     elDamage.classList.add('hidden');
+    elBlinkL.classList.remove('on');
+    elBlinkR.classList.remove('on');
 
     const near = findNearestVehicle(player.pos, 6.2);
     if (near && !carMenuOpen) {
@@ -599,9 +670,10 @@ function animate(now) {
     }
   }
 
-  // Minimap + GPS Route Planner distance readout
+  // Minimap with garages, gas stations, races, checkpoints, opponents & GPS route
   const routeDist = minimap.draw(focusPos, focusYaw, vehicles, activeVehicle, trafficAndPlanes.traffic, trafficAndPlanes.planes, {
     garages: GARAGES,
+    gasStations: GAS_STATIONS,
     races: RACES,
     nextCheckpoint: raceSystem.getNextCheckpoint(),
     opponents: raceSystem.opponents,
