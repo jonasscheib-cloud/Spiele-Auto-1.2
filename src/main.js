@@ -1,3 +1,4 @@
+import './style.css';
 import * as THREE from 'three';
 import { buildWorld } from './worldBuilder.js';
 import { getSurfaceInfo, getTerrainHeight } from './worldData.js';

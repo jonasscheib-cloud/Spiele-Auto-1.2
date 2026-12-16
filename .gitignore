@@ -4,6 +4,7 @@ release/
 dist-electron/
 *.AppImage
 *.exe
+!Spiele-Auto-Starter.exe
 !windows-app/*.exe
 *.deb
 *.dmg
