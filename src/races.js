@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getTerrainHeight, getSurfaceInfo } from './worldData.js';
 import { t } from './i18n.js';
+import { sound } from './audio.js';
 
 export const RACES = [
   {
@@ -312,6 +313,7 @@ export class RaceSystem {
       else {
         this.elCountdown.textContent = 'GO!';
         this.state = 'racing';
+        sound.playRaceBeep(true);
         setTimeout(() => this.elCountdown.classList.add('hidden'), 650);
       }
       return;
@@ -409,6 +411,7 @@ export class RaceSystem {
     const place = this.finishOrder.indexOf('PLAYER') + 1;
     const prize = this.activeRace.rewards[Math.min(3, Math.max(0, place - 1))];
     this.garageSystem.addMoney(prize);
+    sound.playVictory();
 
     const raceName = t(`races.${this.activeRace.id}`);
     const isWin = place === 1;

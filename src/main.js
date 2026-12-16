@@ -8,7 +8,8 @@ import { Minimap } from './minimap.js';
 import { GarageSystem, GARAGES } from './garageAndUpgrades.js';
 import { GasStationSystem, GAS_STATIONS } from './gasStations.js';
 import { RaceSystem, RACES } from './races.js';
-import { t, toggleLang, onLangChange, getLang } from './i18n.js';
+import { t, cycleLang, setLang, onLangChange, getLang } from './i18n.js';
+import { sound } from './audio.js';
 
 // Renderer & Scene
 const canvas = document.getElementById('game-canvas');
@@ -73,6 +74,8 @@ let timeOfDay = 10.5;
 let cameraMode = 0;
 let started = false;
 let carMenuOpen = false;
+let settingsOpen = false;
+let lastBlinkerPhase = false;
 
 // Mouse camera orbit state (free cursor + drag on canvas)
 let camYaw = activeVehicle.yaw + Math.PI;
@@ -119,6 +122,22 @@ const elRouteClear = document.getElementById('route-clear-btn');
 const startOverlay = document.getElementById('start-overlay');
 const startBtn = document.getElementById('start-btn');
 
+// Settings Modal Elements
+const settingsOverlay = document.getElementById('settings-overlay');
+const audioToggleBtn = document.getElementById('audio-toggle-btn');
+const audioToggleState = document.getElementById('audio-toggle-state');
+const volMaster = document.getElementById('vol-master');
+const volMasterVal = document.getElementById('vol-master-val');
+const volEngine = document.getElementById('vol-engine');
+const volEngineVal = document.getElementById('vol-engine-val');
+const volSfx = document.getElementById('vol-sfx');
+const volSfxVal = document.getElementById('vol-sfx-val');
+const langOptBtns = [
+  document.getElementById('lang-opt-de'),
+  document.getElementById('lang-opt-en'),
+  document.getElementById('lang-opt-fr'),
+];
+
 // Car Menu Elements
 const carMenuOverlay = document.getElementById('car-menu-overlay');
 const menuLightsBtn = document.getElementById('menu-lights-btn');
@@ -132,31 +151,101 @@ const menuRepairBtn = document.getElementById('menu-repair-btn');
 const menuRepairState = document.getElementById('menu-repair-state');
 const spawnVehicleList = document.getElementById('spawn-vehicle-list');
 
-// Apply DE / EN translations across all static [data-i18n] nodes
+function renderSettingsUI() {
+  const curLang = getLang();
+  for (const btn of langOptBtns) {
+    btn.classList.toggle('active', btn.getAttribute('data-lang') === curLang);
+  }
+  const s = sound.settings;
+  audioToggleState.textContent = s.enabled ? t('soundOn') : t('soundOff');
+  volMaster.value = Math.round(s.master * 100);
+  volMasterVal.textContent = `${volMaster.value}%`;
+  volEngine.value = Math.round(s.engine * 100);
+  volEngineVal.textContent = `${volEngine.value}%`;
+  volSfx.value = Math.round(s.sfx * 100);
+  volSfxVal.textContent = `${volSfx.value}%`;
+}
+
+function openSettings() {
+  if (garageSystem.isOpen || gasSystem.isOpen) return;
+  if (carMenuOpen) closeCarMenu();
+  settingsOpen = true;
+  renderSettingsUI();
+  settingsOverlay.classList.remove('hidden');
+}
+
+function closeSettings() {
+  settingsOpen = false;
+  settingsOverlay.classList.add('hidden');
+}
+
+// Apply DE / EN / FR translations across all static [data-i18n] nodes
 function applyLanguage() {
   document.documentElement.lang = getLang();
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
     if (key) el.textContent = t(key);
   });
-  const langLabel = getLang() === 'de' ? 'DE / EN' : 'EN / DE';
+  const langLabel = getLang().toUpperCase();
   document.getElementById('lang-btn').textContent = langLabel;
   document.getElementById('start-lang-btn').textContent = langLabel;
   garageSystem.refreshIfOpen();
   gasSystem.refreshIfOpen();
   if (carMenuOpen) renderCarMenu();
+  if (settingsOpen) renderSettingsUI();
 }
 
 onLangChange(applyLanguage);
 applyLanguage();
 
+// Unlock Web Audio + subtle UI click sound on button presses
+document.addEventListener('click', (e) => {
+  sound.unlock();
+  if (e.target && e.target.closest('button')) {
+    sound.playUiClick();
+  }
+});
+
 document.getElementById('lang-btn').addEventListener('click', (e) => {
-  toggleLang();
+  cycleLang();
   e.currentTarget.blur();
 });
 document.getElementById('start-lang-btn').addEventListener('click', (e) => {
-  toggleLang();
+  cycleLang();
   e.currentTarget.blur();
+});
+document.getElementById('settings-btn').addEventListener('click', (e) => {
+  openSettings();
+  e.currentTarget.blur();
+});
+document.getElementById('start-settings-btn').addEventListener('click', (e) => {
+  openSettings();
+  e.currentTarget.blur();
+});
+document.getElementById('settings-close').addEventListener('click', closeSettings);
+document.getElementById('settings-x').addEventListener('click', closeSettings);
+
+for (const btn of langOptBtns) {
+  btn.addEventListener('click', () => {
+    setLang(btn.getAttribute('data-lang'));
+  });
+}
+
+audioToggleBtn.addEventListener('click', () => {
+  sound.setSettings({ enabled: !sound.settings.enabled });
+  renderSettingsUI();
+});
+volMaster.addEventListener('input', () => {
+  sound.setSettings({ master: Number(volMaster.value) / 100 });
+  volMasterVal.textContent = `${volMaster.value}%`;
+});
+volEngine.addEventListener('input', () => {
+  sound.setSettings({ engine: Number(volEngine.value) / 100 });
+  volEngineVal.textContent = `${volEngine.value}%`;
+});
+volSfx.addEventListener('input', () => {
+  sound.setSettings({ sfx: Number(volSfx.value) / 100 });
+  volSfxVal.textContent = `${volSfx.value}%`;
 });
 
 elRouteClear.addEventListener('click', (e) => {
@@ -243,6 +332,7 @@ menuDoorsBtn.addEventListener('click', () => {
 
 menuRepairBtn.addEventListener('click', () => {
   getTargetVehicleForMenu().repairAll();
+  sound.playRepair();
   renderCarMenu();
 });
 
@@ -323,12 +413,14 @@ function findNearestVehicle(pos, maxDist = 5.5) {
 
 function toggleEnterExit() {
   if (activeVehicle) {
+    sound.playDoor(true);
     const exitPos = activeVehicle.getExitPosition();
     player.spawnAt(exitPos, activeVehicle.yaw);
     activeVehicle = null;
   } else {
     const near = findNearestVehicle(player.pos, 6.2);
     if (near) {
+      sound.playDoor(false);
       activeVehicle = near;
       player.hide();
     }
@@ -336,11 +428,22 @@ function toggleEnterExit() {
 }
 
 window.addEventListener('keydown', (e) => {
+  sound.unlock();
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
     e.preventDefault();
   }
+  if (e.code === 'Escape' || e.code === 'KeyP') {
+    if (!e.repeat) {
+      if (settingsOpen) closeSettings();
+      else if (carMenuOpen) closeCarMenu();
+      else if (garageSystem.isOpen) garageSystem.close();
+      else if (gasSystem.isOpen) gasSystem.close();
+      else openSettings();
+    }
+    return;
+  }
   if (!started && (e.code === 'Enter' || e.code === 'Space')) {
-    startBtn.click();
+    if (!settingsOpen) startBtn.click();
     return;
   }
   switch (e.code) {
@@ -537,13 +640,15 @@ function animate(now) {
   const nightFactor = updateDayNight(dt, focusPosPre);
 
   const controlsPaused =
-    !started || garageSystem.isOpen || gasSystem.isOpen || carMenuOpen || raceSystem.isFrozenForCountdown();
+    !started || settingsOpen || garageSystem.isOpen || gasSystem.isOpen || carMenuOpen || raceSystem.isFrozenForCountdown();
   let currentSurf = null;
   for (const v of vehicles) {
     const isCtrl = !controlsPaused && v === activeVehicle;
     const surf = v.update(dt, isCtrl ? input : null, isCtrl, particles, vehicles, nightFactor, nowSec);
     if (v === activeVehicle) currentSurf = surf;
   }
+
+  sound.updateDriving(activeVehicle, input, controlsPaused);
 
   let playerSpeed = 0;
   if (!activeVehicle) {
@@ -614,8 +719,13 @@ function animate(now) {
     // Integrity readout
     elIntegrityText.textContent = `${activeVehicle.getOverallIntegrity()}%`;
 
-    // Blinker arrows in HUD
+    // Blinker arrows in HUD + relay tick sound
     const blinkOn = Math.floor(nowSec * 3.8) % 2 === 0;
+    const blinkerActive = activeVehicle.blinkerMode !== 'off';
+    if (blinkerActive && blinkOn !== lastBlinkerPhase) {
+      sound.playBlinkerTick(blinkOn);
+    }
+    lastBlinkerPhase = blinkOn;
     elBlinkL.classList.toggle('on', blinkOn && (activeVehicle.blinkerMode === 'left' || activeVehicle.blinkerMode === 'hazard'));
     elBlinkR.classList.toggle('on', blinkOn && (activeVehicle.blinkerMode === 'right' || activeVehicle.blinkerMode === 'hazard'));
 

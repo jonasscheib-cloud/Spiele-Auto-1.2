@@ -1,44 +1,22 @@
-# Spile Auto — Open-World 3D
+# Spiele Auto 1.3 — Open-World 3D
 
-Ein Open-World-3D-Fahr- und Erkundungsspiel für den Browser (direkt startbar unter **Windows** und **Linux** mit Maus und Tastatur).
+Ein Open-World-3D-Fahr- und Erkundungsspiel für den Browser (direkt offline startbar unter **Windows** und **Linux** mit Maus und Tastatur).
 
 ## Direkt starten (ohne Installation)
 
 - **Windows:** Doppelklick auf **`Spile-Auto.html`** (oder **`Start-Spiel.bat`**).
 - **Linux:** Doppelklick auf **`Spile-Auto.html`** oder im Terminal **`./Start-Spiel.sh`** ausführen.
 
-Das Spiel öffnet sich direkt im Standard-Browser (Chrome, Chromium, Edge oder Firefox) — komplett offline spielbar.
+## Features (Version 1.3)
 
-## Features
-
-- **5 Zonen auf einer offenen 3D-Map**:
-  - **Stadt** (Nordwesten): Straßennetz, Hochhäuser mit beleuchteten Fenstern bei Nacht, Stadtpark mit Brunnen
-  - **Wüste** (Nordosten): Sanddünen mit Drift-Physik, Kakteen, Felsen, Oase und Sprungschanzen
-  - **Wald & Matschiger Wald** (Südwesten): Bäume, Waldwege, Forsthaus und tiefe Matsch-Zonen (normale Autos bleiben langsam, der **Offroader 4x4** fährt problemlos durch)
-  - **Flughafen** (Südosten): Landebahn mit Beleuchtung, Terminal, Tower mit drehendem Radar, Hangars und startende/landende Flugzeuge
-  - **Autobahn**: 4-spurige Autobahn quer über die gesamte Karte mit Leitplanken, blauen Schildern, Beleuchtung und KI-Verkehr
-- **Werkstätten & Tuning-System**: 2 Werkstätten auf der Map (orange Symbole auf der Minimap), um Motor, Turbo/Boost, Reifen/Lenkung, Offroad-Fahrwerk und Lackierung für Geld (`€`) zu verbessern (Spielstand wird automatisch gespeichert)
-- **Rennen gegen 3 KI-Autos**: 3 Rennstrecken (Autobahn-Sprint, Wüsten-Rallye, Wald- & Matsch-Cup — grüne Symbole auf der Minimap) mit Checkpoints, Live-Platzierung und Preisgeld (extra Siegesbonus für Platz 1!)
-- **4 fahrbare Fahrzeuge** zum freien Wechseln: Sportwagen, Offroader 4x4, Wüsten-Buggy und Stadtauto
-- **Ein- & Aussteigen**: Jederzeit aussteigen, herumlaufen, sprinten und springen
-- **Tag/Nacht-Wechsel** mit Scheinwerfern und Bremslichtern
-- **Live-Minimap** mit allen Biomen, Werkstätten, Rennstarts, Fahrzeugen, KI-Verkehr und Flugzeugen
-
-## Steuerung (Maus & Tastatur)
-
-| Taste | Aktion |
-| --- | --- |
-| `W` `A` `S` `D` oder Pfeiltasten | Fahren / Laufen |
-| Maus bewegen | Kamera drehen / Umsehen |
-| Mausrad | Kamera zoomen |
-| `Leertaste` | Handbremse (Drift) / Springen (zu Fuß) |
-| `Shift` | Boost (im Auto) / Sprinten (zu Fuß) |
-| `E` (oder `F`) | Aus dem Auto aussteigen / In nahes Auto einsteigen |
-| `L` | Scheinwerfer an / aus |
-| `T` | Tageszeit vorspulen |
-| `C` | Kamera-Ansicht wechseln |
-| `R` | Fahrzeug aufrichten |
-| `Esc` | Mauszeiger wieder freigeben |
+- **5 Fahrzeuge mit eigener 3D-Optik & Fahrphysik:** Sportwagen, G-Klasse, A-Klasse, SUV und M-Klasse — alle mit Einzelrad-Federung, öffnenden Türen und eigenem Tankvolumen.
+- **Zerstörbare Einzelteile:** Front-/Heckstoßstange, Motorhaube, Türen, Frontscheibe, Scheinwerfer, Reifen/Räder und Motor können bei Kollisionen beschädigt werden oder abfallen.
+- **Vollständige Beleuchtung:** 3-stufige Scheinwerfer (`Aus` → `Abblendlicht` → `Fernlicht`, plus Nacht-Automatik), Rücklichter, Bremslichter sowie Blinker (`Q`/`Y`/`Z`) und Warnblinker (`H`).
+- **Tanksystem & 3 Tankstellen:** Dynamischer Kraftstoffverbrauch, Tankanzeige im HUD sowie 3 Tankstellen (türkise Symbole auf der Minimap) zum **Volltanken** und **Komplettreparieren**.
+- **3 befahrbare Werkstätten & 3 KI-Rennen:** Tuning (Motor, Turbo, Handling, Offroad, Lackierung) gegen Preisgeld aus KI-Rennen.
+- **Einstellungsmenü (`P` / `Esc` / `⚙`) & Sprachen (`DE` / `EN` / `FR`):** Zentrale JSON-Lokalisierung (`src/locales.json`) für Deutsch, Englisch und Französisch mit sofortiger Umschaltung & Speicherung.
+- **Soundeffekte (`src/audio.js`):** Dynamisches Motor-/Fahrgeräusch, Bremsquietschen, Tür-Sounds, Kollisions-Sounds, Blinker-Klicken, UI-Klicks sowie Tank-, Reparatur- und Renn-Sounds – im Einstellungsmenü regelbar.
+- **1200×1200 Insel-Welt & Minimap-Routenplaner:** Stadt, Dorf, See, Wüste, Wald & Matsch, Flughafen, Autobahn und Klick-GPS auf der Minimap.
 
 ## Entwicklung (optional)
 

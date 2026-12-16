@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { addBoxCollider, getTerrainHeight } from './worldData.js';
 import { t } from './i18n.js';
+import { sound } from './audio.js';
 
 export const GAS_STATIONS = [
   { id: 'autobahn-gas', x: -38, z: 28, yaw: Math.PI },
@@ -202,6 +203,7 @@ export class GasStationSystem {
     const cost = this._getRefuelCost(v);
     if (cost > 0) this.garageSystem.addMoney(-cost);
     v.refuel(Infinity);
+    sound.playRefuel();
     this._renderUI();
   }
 
@@ -211,6 +213,7 @@ export class GasStationSystem {
     const cost = this._getRepairCost(v);
     if (cost > 0) this.garageSystem.addMoney(-cost);
     v.repairAll();
+    sound.playRepair();
     this._renderUI();
   }
 

@@ -6,6 +6,7 @@ import {
   findNearestRoadSpawn,
   resolveCollisions,
 } from './worldData.js';
+import { sound } from './audio.js';
 
 // 5 brand-new vehicles replacing all previous 4 vehicles completely
 export const VEHICLE_PRESETS = [
@@ -324,11 +325,13 @@ export class Vehicle {
 
   toggleDoors() {
     this.doorsOpen = !this.doorsOpen;
+    sound.playDoor(this.doorsOpen);
   }
 
   cycleLights() {
     this.manualLightOverride = true;
     this.setLightMode((this.lightMode + 1) % 3);
+    sound.playLightSwitch();
   }
 
   setLightMode(mode) {
@@ -404,6 +407,7 @@ export class Vehicle {
   applyImpactDamage(impactSpeed, localDirX, localDirZ, particles) {
     if (impactSpeed < 7.5 || this.damageCooldown > 0) return;
     this.damageCooldown = 0.35;
+    sound.playCrash(impactSpeed);
     const severity = Math.min(70, (impactSpeed - 6.5) * 3.4);
 
     // Front impact

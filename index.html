@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spiele Auto 1.2 — Open-World 3D</title>
+  <title>Spiele Auto 1.3 — Open-World 3D</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231e293b'/><rect x='6' y='13' width='20' height='8' rx='2' fill='%23ef4444'/><circle cx='11' cy='22' r='3' fill='%23f8fafc'/><circle cx='21' cy='22' r='3' fill='%23f8fafc'/></svg>" />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
@@ -12,12 +12,13 @@
 
   <!-- HUD -->
   <div id="hud">
-    <!-- Top Left: Biome, Time, Money & Language Toggle -->
+    <!-- Top Left: Biome, Time, Money, Settings & Language -->
     <div id="top-left" class="panel">
       <div class="row">
         <span class="badge" id="biome-badge">Stadt</span>
         <span class="surface-tag" id="surface-tag">Asphalt</span>
-        <button id="lang-btn" class="hud-mini-btn" title="Sprache / Language">DE / EN</button>
+        <button id="lang-btn" class="hud-mini-btn" title="Sprache / Language / Langue">DE</button>
+        <button id="settings-btn" class="hud-mini-btn" title="Einstellungen / Settings / Paramètres">⚙</button>
       </div>
       <div class="row sub-row">
         <span id="time-display">12:00</span>
@@ -222,18 +223,62 @@
     </div>
   </div>
 
+  <!-- Settings / Pause Modal (Language DE/EN/FR & Audio Options) -->
+  <div id="settings-overlay" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 data-i18n="settingsTitle">Einstellungen</h2>
+        <button id="settings-x" class="hud-mini-btn">✕</button>
+      </div>
+
+      <div class="settings-section">
+        <div class="paint-label" data-i18n="languageLabel">Sprache / Language / Langue</div>
+        <div class="lang-btn-row">
+          <button id="lang-opt-de" class="toggle-tile compact" data-lang="de">Deutsch (DE)</button>
+          <button id="lang-opt-en" class="toggle-tile compact" data-lang="en">English (EN)</button>
+          <button id="lang-opt-fr" class="toggle-tile compact" data-lang="fr">Français (FR)</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="paint-label" data-i18n="audioTitle">Audio &amp; Sounds</div>
+        <button id="audio-toggle-btn" class="toggle-tile" style="width:100%;margin-bottom:10px;">
+          <span data-i18n="soundEnabled">Sound aktiviert</span>
+          <strong id="audio-toggle-state">AN</strong>
+        </button>
+        <div class="slider-row">
+          <label for="vol-master"><span data-i18n="masterVol">Gesamtlautstärke</span> <strong id="vol-master-val">75%</strong></label>
+          <input id="vol-master" type="range" min="0" max="100" value="75" />
+        </div>
+        <div class="slider-row">
+          <label for="vol-engine"><span data-i18n="engineVol">Motor &amp; Fahren</span> <strong id="vol-engine-val">65%</strong></label>
+          <input id="vol-engine" type="range" min="0" max="100" value="65" />
+        </div>
+        <div class="slider-row">
+          <label for="vol-sfx"><span data-i18n="sfxVol">Effekte (Türen, Crash, UI)</span> <strong id="vol-sfx-val">85%</strong></label>
+          <input id="vol-sfx" type="range" min="0" max="100" value="85" />
+        </div>
+      </div>
+
+      <button id="settings-close" class="primary-btn" data-i18n="close">Schließen</button>
+    </div>
+  </div>
+
   <!-- Welcome Overlay -->
   <div id="start-overlay">
     <div class="start-card">
       <div class="modal-header">
-        <h1 data-i18n="title">SPIELE AUTO 1.2</h1>
-        <button id="start-lang-btn" class="hud-mini-btn">DE / EN</button>
+        <h1 data-i18n="title">SPIELE AUTO 1.3</h1>
+        <div class="row">
+          <button id="start-lang-btn" class="hud-mini-btn">DE</button>
+          <button id="start-settings-btn" class="hud-mini-btn" data-i18n="settingsBtn">Einstellungen</button>
+        </div>
       </div>
-      <p data-i18n="subtitle">Offene 3D-Inselwelt mit 5 neuen Fahrzeugen, zerstörbaren Einzelteilen, Licht- &amp; Blinkersystem, Tanksystem, Tankstellen, Werkstätten und KI-Rennen.</p>
+      <p data-i18n="subtitle">Offene 3D-Inselwelt mit 5 Fahrzeugen, zerstörbaren Teilen, Licht &amp; Blinkern, Tankstellen, Werkstätten, KI-Rennen, Sounds und DE/EN/FR-Sprachwahl.</p>
       <ul>
-        <li data-i18n="startBullet1">5 neue Fahrzeuge: Sportwagen, G-Klasse, A-Klasse, SUV &amp; M-Klasse — jederzeit über das Auto-Menü (M) auf der nächsten Straße spawnen.</li>
-        <li data-i18n="startBullet2">Achte auf deinen Tank &amp; Zustand: Fahre zu Tankstellen (türkise Symbole), um zu tanken und beschädigte/abgefallene Teile zu reparieren.</li>
-        <li data-i18n="startBullet3">Steuerung: L = Licht (Aus / Abblendlicht / Fernlicht), Q / Y = Blinker, H = Warnblinker, M = Auto-Menü, Klick auf Minimap = GPS-Route.</li>
+        <li data-i18n="startBullet1">5 Fahrzeuge: Sportwagen, G-Klasse, A-Klasse, SUV &amp; M-Klasse — jederzeit über das Auto-Menü (M) auf der nächsten Straße spawnen.</li>
+        <li data-i18n="startBullet2">Tankstellen (türkis) zum Tanken &amp; Reparieren, Werkstätten (orange) zum Tunen und KI-Rennen (grün) zum Geldverdienen.</li>
+        <li data-i18n="startBullet3">Neu in 1.3: Einstellungsmenü (P / Esc) mit Deutsch, Englisch &amp; Französisch sowie Motor-, Tür-, Kollisions-, Blinker- und UI-Sounds.</li>
       </ul>
       <button id="start-btn" data-i18n="startBtn">Losfahren</button>
     </div>

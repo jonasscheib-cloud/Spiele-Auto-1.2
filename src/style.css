@@ -787,3 +787,34 @@ kbd {
 .upgrade-btn.cyan {
   background: #0891b2;
 }
+
+/* Spiele Auto 1.3: Settings Modal (Languages & Audio Sliders) */
+.settings-section {
+  margin-bottom: 16px;
+}
+
+.lang-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.slider-row label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #e2e8f0;
+}
+
+.slider-row input[type="range"] {
+  width: 100%;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
