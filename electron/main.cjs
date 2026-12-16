@@ -9,8 +9,24 @@ function getSaveFilePath() {
   return path.join(app.getPath('userData'), SAVE_FILE_NAME);
 }
 
+function resolveAppIcon() {
+  const candidates =
+    process.platform === 'win32'
+      ? [
+          path.join(__dirname, '..', 'icon.ico'),
+          path.join(__dirname, '..', 'build', 'icon.ico'),
+          path.join(__dirname, '..', 'build', 'icon.png'),
+          path.join(__dirname, '..', 'icon.png'),
+        ]
+      : [
+          path.join(__dirname, '..', 'build', 'icon.png'),
+          path.join(__dirname, '..', 'icon.png'),
+        ];
+  return candidates.find((p) => fs.existsSync(p));
+}
+
 function createWindow() {
-  const iconPath = path.join(__dirname, '..', 'build', 'icon.png');
+  const iconPath = resolveAppIcon();
   mainWindow = new BrowserWindow({
     width: 1360,
     height: 860,
@@ -18,7 +34,7 @@ function createWindow() {
     minHeight: 620,
     title: 'Spiele Auto 1.5 — Open-World 3D',
     backgroundColor: '#0f172a',
-    icon: fs.existsSync(iconPath) ? iconPath : undefined,
+    icon: iconPath,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -128,6 +144,10 @@ ipcMain.handle('import-save-file', async () => {
     return { ok: false, error: err.message };
   }
 });
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.jonasscheib.spieleauto');
+}
 
 app.whenReady().then(() => {
   createWindow();

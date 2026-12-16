@@ -3,21 +3,16 @@
 package main
 
 import (
-	_ "embed"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"syscall"
 	"unsafe"
 )
 
-//go:embed embedded-game.html
-var embeddedGameHTML []byte
-
 var (
-	shell32      = syscall.NewLazyDLL("shell32.dll")
-	user32       = syscall.NewLazyDLL("user32.dll")
-	shellExecute = shell32.NewProc("ShellExecuteW")
-	messageBox   = user32.NewProc("MessageBoxW")
+	user32     = syscall.NewLazyDLL("user32.dll")
+	messageBox = user32.NewProc("MessageBoxW")
 )
 
 func showError(title, text string) {
@@ -31,48 +26,18 @@ func fileExists(p string) bool {
 	return err == nil && !info.IsDir()
 }
 
-func resolveGameTarget(dir string) (string, string, error) {
-	// 1. Prefer standalone/built HTML files in the project folder
-	candidates := []string{
-		filepath.Join(dir, "Spile-Auto.html"),
-		filepath.Join(dir, "Spiele-Auto.html"),
-		filepath.Join(dir, "dist", "index.html"),
-	}
-	for _, c := range candidates {
-		if fileExists(c) {
-			return c, dir, nil
-		}
-	}
+func startDetached(exe string, args []string, workDir string) error {
+	cmd := exec.Command(exe, args...)
+	cmd.Dir = workDir
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	return cmd.Start()
+}
 
-	// 2. If only raw source files (e.g. Vite index.html) or only the EXE exist,
-	//    extract the embedded standalone game into a stable LocalAppData path
-	//    so the game works offline without CORS/Vite issues and keeps localStorage saves.
-	if len(embeddedGameHTML) > 0 {
-		baseDir := os.Getenv("LOCALAPPDATA")
-		if baseDir == "" {
-			baseDir = os.TempDir()
-		}
-		outDir := filepath.Join(baseDir, "Spiele-Auto")
-		if err := os.MkdirAll(outDir, 0o755); err == nil {
-			outFile := filepath.Join(outDir, "Spiele-Auto.html")
-			if err := os.WriteFile(outFile, embeddedGameHTML, 0o644); err == nil {
-				return outFile, outDir, nil
-			}
-		}
-	}
-
-	// 3. Fallback to portable Electron app or index.html if present
-	fallbacks := []string{
-		filepath.Join(dir, "windows-app", "Spiele-Auto-1.5-Windows-Portable.exe"),
-		filepath.Join(dir, "index.html"),
-	}
-	for _, f := range fallbacks {
-		if fileExists(f) {
-			return f, filepath.Dir(f), nil
-		}
-	}
-
-	return "", dir, os.ErrNotExist
+func runHidden(exe string, args []string, workDir string) error {
+	cmd := exec.Command(exe, args...)
+	cmd.Dir = workDir
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	return cmd.Run()
 }
 
 func main() {
@@ -83,29 +48,64 @@ func main() {
 	}
 	dir := filepath.Dir(exePath)
 
-	targetFile, workDir, err := resolveGameTarget(dir)
-	if err != nil {
+	// 1. Prefer packaged standalone Electron Desktop App (runs without Node.js)
+	packagedApps := []string{
+		filepath.Join(dir, "windows-app", "Spiele-Auto-1.5-Windows-Portable.exe"),
+		filepath.Join(dir, "release", "win-unpacked", "Spiele Auto 1.5.exe"),
+	}
+	for _, appExe := range packagedApps {
+		if fileExists(appExe) {
+			if err := startDetached(appExe, nil, dir); err != nil {
+				showError("Spiele Auto — Startfehler", "Die Electron-Desktop-App konnte nicht gestartet werden:\n\n"+appExe+"\n\n"+err.Error())
+				os.Exit(1)
+			}
+			return
+		}
+	}
+
+	// 2. Fallback: Run Electron directly from electron/main.cjs inside the project folder
+	electronMain := filepath.Join(dir, "electron", "main.cjs")
+	if !fileExists(electronMain) {
 		showError(
-			"Spiele Auto — Datei fehlt",
-			"Keine startbare Spieldatei im Ordner gefunden:\n\n"+dir,
+			"Spiele Auto — Desktop-App fehlt",
+			"Weder windows-app\\Spiele-Auto-1.5-Windows-Portable.exe noch electron\\main.cjs wurden im Ordner gefunden:\n\n"+dir,
 		)
 		os.Exit(1)
 	}
 
-	verb, _ := syscall.UTF16PtrFromString("open")
-	filePtr, _ := syscall.UTF16PtrFromString(targetFile)
-	dirPtr, _ := syscall.UTF16PtrFromString(workDir)
-
-	ret, _, _ := shellExecute.Call(
-		0,
-		uintptr(unsafe.Pointer(verb)),
-		uintptr(unsafe.Pointer(filePtr)),
-		0,
-		uintptr(unsafe.Pointer(dirPtr)),
-		1, // SW_SHOWNORMAL
-	)
-	if ret <= 32 {
-		showError("Spiele Auto — Startfehler", "Das Spiel konnte nicht gestartet werden:\n\n"+targetFile)
-		os.Exit(1)
+	// Ensure Vite production build exists in dist/index.html before launching Electron
+	distIndex := filepath.Join(dir, "dist", "index.html")
+	if !fileExists(distIndex) {
+		if npmPath, err := exec.LookPath("npm.cmd"); err == nil {
+			_ = runHidden(npmPath, []string{"run", "build:web"}, dir)
+		}
 	}
+
+	// 2a. Local node_modules Electron binary
+	localElectron := filepath.Join(dir, "node_modules", "electron", "dist", "electron.exe")
+	if fileExists(localElectron) {
+		if err := startDetached(localElectron, []string{dir}, dir); err != nil {
+			showError("Spiele Auto — Startfehler", "Electron konnte nicht gestartet werden:\n\n"+err.Error())
+			os.Exit(1)
+		}
+		return
+	}
+
+	// 2b. Global Electron or npx electron
+	if electronPath, err := exec.LookPath("electron.cmd"); err == nil {
+		if err := startDetached(electronPath, []string{dir}, dir); err == nil {
+			return
+		}
+	}
+	if npxPath, err := exec.LookPath("npx.cmd"); err == nil {
+		if err := startDetached(npxPath, []string{"electron", dir}, dir); err == nil {
+			return
+		}
+	}
+
+	showError(
+		"Spiele Auto — Electron nicht gefunden",
+		"Die eigenständige Desktop-App konnte nicht gestartet werden.\n\nBitte stelle sicher, dass 'windows-app\\Spiele-Auto-1.5-Windows-Portable.exe' vorhanden ist oder führe einmalig 'npm install' im Projektordner aus.",
+	)
+	os.Exit(1)
 }

@@ -13,7 +13,8 @@
     "start:fast": "electron .",
     "build:web": "vite build && node scripts/build-standalone.mjs",
     "build": "vite build && node scripts/build-standalone.mjs && electron-builder --dir",
-    "dist": "vite build && node scripts/build-standalone.mjs && electron-builder",
+    "dist": "vite build && electron-builder",
+    "dist:win": "vite build && electron-builder --win portable",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -33,14 +34,17 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "build/icon.png"
+      "build/icon.png",
+      "build/icon.ico",
+      "icon.png",
+      "icon.ico"
     ],
     "win": {
       "target": [
         "portable",
         "nsis"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.ico"
     },
     "linux": {
       "target": [
