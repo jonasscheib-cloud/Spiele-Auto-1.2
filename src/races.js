@@ -75,9 +75,10 @@ export const RACES = [
 ];
 
 export class RaceSystem {
-  constructor(scene, garageSystem) {
+  constructor(scene, garageSystem, saveManager) {
     this.scene = scene;
     this.garageSystem = garageSystem;
+    this.saveManager = saveManager;
     this.activeRace = null;
     this.state = 'idle';
     this.countdown = 0;
@@ -429,6 +430,9 @@ export class RaceSystem {
 
     const raceName = t(`races.${this.activeRace.id}`);
     const isWin = place === 1;
+    if (isWin && this.saveManager) {
+      this.saveManager.incrementStat('racesWon', 1);
+    }
     this.elResultTitle.textContent = isWin
       ? t('raceWinTitle', { name: raceName })
       : t('raceFinishTitle', { place });

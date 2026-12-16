@@ -1,50 +1,51 @@
 import * as THREE from 'three';
-import { HIGHWAY_EXTENT, RUNWAY } from './worldData.js';
+import { HIGHWAY_EXTENT, CONNECTOR_EXTENT, VILLAGE_ROAD_Z, RUNWAY, getTerrainHeight } from './worldData.js';
 
 export class TrafficAndPlanes {
   constructor(scene) {
     this.traffic = [];
     this.planes = [];
-    this.hlMats = [];
-    this.tlMats = [];
     this._spawnHighwayTraffic(scene);
+    this._spawnConnectorTraffic(scene);
+    this._spawnVillageTraffic(scene);
     this._spawnCityTraffic(scene);
     this._spawnPlanes(scene);
   }
 
-  _buildSimpleCar(colorHex) {
+  _buildSimpleCar(colorHex, isVan = false) {
     const g = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.4, metalness: 0.3 });
     const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.8 });
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 });
 
-    const base = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.72, 4.2), bodyMat);
+    const len = isVan ? 4.6 : 4.2;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.72, len), bodyMat);
     base.position.y = 0.7;
     base.castShadow = true;
     g.add(base);
 
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.62, 2.2), bodyMat);
-    cab.position.set(0, 1.32, -0.15);
+    const cabH = isVan ? 0.92 : 0.62;
+    const cabL = isVan ? 3.1 : 2.2;
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.78, cabH, cabL), bodyMat);
+    cab.position.set(0, 1.06 + cabH * 0.45, isVan ? -0.35 : -0.15);
     cab.castShadow = true;
     g.add(cab);
 
-    const win = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.42, 2.0), glassMat);
-    win.position.set(0, 1.34, -0.15);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.81, cabH * 0.65, cabL - 0.2), glassMat);
+    win.position.set(0, 1.08 + cabH * 0.45, isVan ? -0.35 : -0.15);
     g.add(win);
 
-    // Headlights (+Z) & Taillights (-Z)
+    // Per-car Headlights (+Z) & Taillights/Brakelights (-Z)
     const hlMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 0.2 });
     const tlMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0xef4444, emissiveIntensity: 0.3 });
-    this.hlMats.push(hlMat);
-    this.tlMats.push(tlMat);
 
     const lightGeo = new THREE.BoxGeometry(0.36, 0.18, 0.08);
     for (const sx of [-0.65, 0.65]) {
       const hl = new THREE.Mesh(lightGeo, hlMat);
-      hl.position.set(sx, 0.78, 2.12);
+      hl.position.set(sx, 0.78, len / 2 + 0.02);
       g.add(hl);
       const tl = new THREE.Mesh(lightGeo, tlMat);
-      tl.position.set(sx, 0.78, -2.12);
+      tl.position.set(sx, 0.78, -len / 2 - 0.02);
       g.add(tl);
     }
 
@@ -55,14 +56,11 @@ export class TrafficAndPlanes {
       w.position.set(wx, 0.38, wz);
       g.add(w);
     }
-    return g;
+    return { mesh: g, hlMat, tlMat };
   }
 
   _spawnHighwayTraffic(scene) {
-    const colors = [0xe2e8f0, 0x3b82f6, 0x10b981, 0xf97316, 0x8b5cf6, 0xef4444, 0x64748b, 0xeab308];
-    // 4 lanes on Autobahn:
-    // Eastbound (+X): z = +3.5 (fast), z = +9.2 (normal)
-    // Westbound (-X): z = -3.5 (fast), z = -9.2 (normal)
+    const colors = [0xe2e8f0, 0x3b82f6, 0x10b981, 0xf97316, 0x8b5cf6, 0xef4444, 0x64748b, 0xeab308, 0x06b6d4];
     const lanes = [
       { z: 3.5, dir: 1, speed: 34 },
       { z: 9.2, dir: 1, speed: 24 },
@@ -72,48 +70,138 @@ export class TrafficAndPlanes {
 
     let ci = 0;
     for (const lane of lanes) {
-      for (let i = 0; i < 4; i++) {
-        const mesh = this._buildSimpleCar(colors[ci++ % colors.length]);
-        const x = -340 + i * 190 + (Math.random() - 0.5) * 45;
+      for (let i = 0; i < 5; i++) {
+        const isVan = Math.abs(lane.z) > 6 && i % 2 === 1;
+        const { mesh, hlMat, tlMat } = this._buildSimpleCar(colors[ci++ % colors.length], isVan);
+        const x = -380 + i * 165 + (Math.random() - 0.5) * 35;
         mesh.position.set(x, 0, lane.z);
         mesh.rotation.y = lane.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         scene.add(mesh);
         this.traffic.push({
           type: 'highway',
           mesh,
+          hlMat,
+          tlMat,
           x,
           z: lane.z,
+          yaw: lane.dir > 0 ? Math.PI / 2 : -Math.PI / 2,
           dir: lane.dir,
           baseSpeed: lane.speed + (Math.random() - 0.5) * 4,
           speed: lane.speed,
+          braking: false,
         });
       }
     }
   }
 
-  _spawnCityTraffic(scene) {
-    const colors = [0xf8fafc, 0x38bdf8, 0xfbbf24, 0x94a3b8];
-    // Simple square loop around city streets: x in [-270, -90], z in [-270, -90]
-    const waypoints = [
-      [-95, -95],
-      [-285, -95],
-      [-285, -285],
-      [-95, -285],
+  _spawnConnectorTraffic(scene) {
+    const colors = [0xf8fafc, 0x14b8a6, 0xf59e0b, 0x6366f1, 0xef4444, 0x94a3b8];
+    const lanes = [
+      { x: 3.8, dir: 1, speed: 19 },
+      { x: -3.8, dir: -1, speed: 19 },
     ];
-    for (let i = 0; i < 4; i++) {
-      const mesh = this._buildSimpleCar(colors[i % colors.length]);
-      const wp = waypoints[i];
-      mesh.position.set(wp[0], 0, wp[1]);
+    let ci = 0;
+    for (const lane of lanes) {
+      for (let i = 0; i < 3; i++) {
+        const { mesh, hlMat, tlMat } = this._buildSimpleCar(colors[ci++ % colors.length], i === 1);
+        const z = -340 + i * 240;
+        mesh.position.set(lane.x, 0, z);
+        mesh.rotation.y = lane.dir > 0 ? 0 : Math.PI;
+        scene.add(mesh);
+        this.traffic.push({
+          type: 'connector',
+          mesh,
+          hlMat,
+          tlMat,
+          x: lane.x,
+          z,
+          yaw: lane.dir > 0 ? 0 : Math.PI,
+          dir: lane.dir,
+          baseSpeed: lane.speed + (Math.random() - 0.5) * 3,
+          speed: lane.speed,
+          braking: false,
+        });
+      }
+    }
+  }
+
+  _spawnVillageTraffic(scene) {
+    const colors = [0x84cc16, 0xfbbf24, 0x38bdf8, 0xe2e8f0];
+    const waypoints = [
+      [-18, VILLAGE_ROAD_Z - 3],
+      [-320, VILLAGE_ROAD_Z - 3],
+      [-320, VILLAGE_ROAD_Z + 3],
+      [-18, VILLAGE_ROAD_Z + 3],
+    ];
+    for (let i = 0; i < 3; i++) {
+      const { mesh, hlMat, tlMat } = this._buildSimpleCar(colors[i % colors.length], i === 2);
+      const startX = -60 - i * 95;
+      const startZ = i % 2 === 0 ? VILLAGE_ROAD_Z - 3 : VILLAGE_ROAD_Z + 3;
+      mesh.position.set(startX, 0, startZ);
       scene.add(mesh);
       this.traffic.push({
-        type: 'city',
+        type: 'loop',
         mesh,
-        x: wp[0],
-        z: wp[1],
-        wpIdx: (i + 1) % waypoints.length,
+        hlMat,
+        tlMat,
+        x: startX,
+        z: startZ,
+        yaw: i % 2 === 0 ? -Math.PI / 2 : Math.PI / 2,
+        wpIdx: i % 2 === 0 ? 1 : 3,
         waypoints,
-        baseSpeed: 13 + i * 1.5,
+        baseSpeed: 12.5 + i * 1.2,
+        speed: 12.5,
+        braking: false,
       });
+    }
+  }
+
+  _spawnCityTraffic(scene) {
+    const colors = [0xf8fafc, 0x38bdf8, 0xfbbf24, 0x94a3b8, 0xf43f5e, 0x22c55e, 0xa855f7];
+    const loops = [
+      // Outer city square loop
+      [
+        [-91, -91],
+        [-289, -91],
+        [-289, -289],
+        [-91, -289],
+      ],
+      // Inner city figure loop
+      [
+        [-99, -186],
+        [-194, -186],
+        [-194, -99],
+        [-99, -99],
+      ],
+    ];
+    let ci = 0;
+    for (let li = 0; li < loops.length; li++) {
+      const waypoints = loops[li];
+      const count = li === 0 ? 5 : 3;
+      for (let i = 0; i < count; i++) {
+        const { mesh, hlMat, tlMat } = this._buildSimpleCar(colors[ci++ % colors.length], ci % 4 === 0);
+        const wp = waypoints[i % waypoints.length];
+        const nextWp = waypoints[(i + 1) % waypoints.length];
+        const tFrac = (i * 0.27) % 0.8;
+        const sx = THREE.MathUtils.lerp(wp[0], nextWp[0], tFrac);
+        const sz = THREE.MathUtils.lerp(wp[1], nextWp[1], tFrac);
+        mesh.position.set(sx, 0, sz);
+        scene.add(mesh);
+        this.traffic.push({
+          type: 'loop',
+          mesh,
+          hlMat,
+          tlMat,
+          x: sx,
+          z: sz,
+          yaw: Math.atan2(nextWp[0] - sx, nextWp[1] - sz),
+          wpIdx: (i + 1) % waypoints.length,
+          waypoints,
+          baseSpeed: 12.5 + (i % 3) * 1.8,
+          speed: 12.5,
+          braking: false,
+        });
+      }
     }
   }
 
@@ -123,38 +211,32 @@ export class TrafficAndPlanes {
     const accentMat = new THREE.MeshStandardMaterial({ color: liveryColor, roughness: 0.4, metalness: 0.25 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
 
-    // Fuselage (+X is forward for the airplane)
     const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.5, 22, 12), whiteMat);
     fuselage.rotation.z = Math.PI / 2;
     fuselage.position.y = 2.6;
     fuselage.castShadow = true;
     g.add(fuselage);
 
-    // Nose cone
     const nose = new THREE.Mesh(new THREE.ConeGeometry(1.6, 4.5, 12), whiteMat);
     nose.rotation.z = -Math.PI / 2;
     nose.position.set(13.2, 2.6, 0);
     g.add(nose);
 
-    // Cockpit window
     const cockpit = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 2.1), darkMat);
     cockpit.position.set(10.5, 3.3, 0);
     g.add(cockpit);
 
-    // Main wings
     const wings = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 24), whiteMat);
     wings.position.set(1.0, 2.3, 0);
     wings.castShadow = true;
     g.add(wings);
 
-    // Wingtip accents
     for (const sz of [-12, 12]) {
       const tip = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.8, 0.3), accentMat);
       tip.position.set(0.6, 3.1, sz);
       g.add(tip);
     }
 
-    // Engines under wings
     for (const sz of [-5.2, 5.2]) {
       const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 3.4, 10), darkMat);
       eng.rotation.z = Math.PI / 2;
@@ -162,7 +244,6 @@ export class TrafficAndPlanes {
       g.add(eng);
     }
 
-    // Tail fin & horizontal stabilizer
     const tailFin = new THREE.Mesh(new THREE.BoxGeometry(4.2, 5.2, 0.4), accentMat);
     tailFin.position.set(-9.5, 5.4, 0);
     g.add(tailFin);
@@ -171,7 +252,6 @@ export class TrafficAndPlanes {
     hStab.position.set(-9.8, 3.1, 0);
     g.add(hStab);
 
-    // Beacon light on top
     const beaconMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 6), beaconMat);
     beacon.position.set(0, 4.3, 0);
@@ -181,70 +261,113 @@ export class TrafficAndPlanes {
   }
 
   _spawnPlanes(scene) {
-    // Plane 1: Takes off, flies a wide circuit around the map, lands back on runway
     const p1 = this._buildAirplane(0x0284c7);
     scene.add(p1.group);
-    this.planes.push({
-      ...p1,
-      t: 0, // cycle progress in seconds (0..54s)
-      cycleLen: 54,
-    });
+    this.planes.push({ ...p1, t: 0, cycleLen: 54 });
 
-    // Plane 2: Parked/offset in cycle so there's always airport action!
     const p2 = this._buildAirplane(0xdc2626);
     scene.add(p2.group);
-    this.planes.push({
-      ...p2,
-      t: 27,
-      cycleLen: 54,
-    });
+    this.planes.push({ ...p2, t: 27, cycleLen: 54 });
   }
 
-  update(dt, nightFactor, playerPos) {
-    // Update AI car light intensity at night
-    const hlI = 0.2 + nightFactor * 2.0;
-    const tlI = 0.3 + nightFactor * 1.4;
-    for (const m of this.hlMats) m.emissiveIntensity = hlI;
-    for (const m of this.tlMats) m.emissiveIntensity = tlI;
+  _computeSafeSpeed(car, dirX, dirZ, playerPos, extraObstacles) {
+    let desired = car.baseSpeed;
+    let braking = false;
 
-    // Update AI traffic
-    for (const car of this.traffic) {
-      if (car.type === 'highway') {
-        // Slow down briefly if player is directly in front
-        let speed = car.baseSpeed;
-        if (playerPos) {
-          const dx = (playerPos.x - car.x) * car.dir;
-          const dz = Math.abs(playerPos.z - car.z);
-          if (dx > 0 && dx < 22 && dz < 3.2) {
-            speed *= 0.15;
-          }
+    const checkObstacle = (ox, oz, stopDist, slowDist) => {
+      const dx = ox - car.x;
+      const dz = oz - car.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.05 || dist > slowDist) return;
+      const forwardDot = (dx * dirX + dz * dirZ) / dist;
+      const lateralDist = Math.abs(dx * -dirZ + dz * dirX);
+      if (forwardDot > 0.6 && lateralDist < 3.4) {
+        braking = true;
+        if (dist <= stopDist) {
+          desired = 0;
+        } else {
+          const factor = (dist - stopDist) / (slowDist - stopDist);
+          desired = Math.min(desired, car.baseSpeed * factor * 0.65);
         }
-        car.x += car.dir * speed * dt;
+      }
+    };
+
+    if (playerPos) {
+      checkObstacle(playerPos.x, playerPos.z, 8.5, 22);
+    }
+
+    for (const other of this.traffic) {
+      if (other === car) continue;
+      checkObstacle(other.x, other.z, 8.5, 20);
+    }
+
+    if (extraObstacles) {
+      for (const ob of extraObstacles) {
+        checkObstacle(ob.x, ob.z, 8.5, 18);
+      }
+    }
+
+    car.braking = braking;
+    return desired;
+  }
+
+  update(dt, nightFactor, playerPos, extraObstacles = []) {
+    const hlI = 0.15 + nightFactor * 2.2;
+
+    for (const car of this.traffic) {
+      let dirX = Math.sin(car.yaw);
+      let dirZ = Math.cos(car.yaw);
+
+      if (car.type === 'highway') {
+        dirX = car.dir;
+        dirZ = 0;
+        const targetSpd = this._computeSafeSpeed(car, dirX, dirZ, playerPos, extraObstacles);
+        car.speed = THREE.MathUtils.lerp(car.speed, targetSpd, Math.min(1, dt * (targetSpd < car.speed ? 6.5 : 3.0)));
+        car.x += car.dir * car.speed * dt;
         if (car.x > HIGHWAY_EXTENT - 15) car.x = -HIGHWAY_EXTENT + 18;
         if (car.x < -HIGHWAY_EXTENT + 15) car.x = HIGHWAY_EXTENT - 18;
         car.mesh.position.set(car.x, 0, car.z);
+      } else if (car.type === 'connector') {
+        dirX = 0;
+        dirZ = car.dir;
+        const targetSpd = this._computeSafeSpeed(car, dirX, dirZ, playerPos, extraObstacles);
+        car.speed = THREE.MathUtils.lerp(car.speed, targetSpd, Math.min(1, dt * (targetSpd < car.speed ? 6.5 : 3.0)));
+        car.z += car.dir * car.speed * dt;
+        if (car.z > CONNECTOR_EXTENT - 20) car.z = -CONNECTOR_EXTENT + 22;
+        if (car.z < -CONNECTOR_EXTENT + 20) car.z = CONNECTOR_EXTENT - 22;
+        car.mesh.position.set(car.x, 0, car.z);
       } else {
-        // City loop
         const target = car.waypoints[car.wpIdx];
         const dx = target[0] - car.x;
         const dz = target[1] - car.z;
         const dist = Math.hypot(dx, dz);
-        if (dist < 3) {
+        if (dist < 3.8) {
           car.wpIdx = (car.wpIdx + 1) % car.waypoints.length;
         } else {
-          let speed = car.baseSpeed;
-          if (playerPos && Math.hypot(playerPos.x - car.x, playerPos.z - car.z) < 12) {
-            speed *= 0.2;
-          }
-          car.x += (dx / dist) * speed * dt;
-          car.z += (dz / dist) * speed * dt;
-          car.mesh.position.set(car.x, 0, car.z);
-          car.mesh.rotation.y = Math.atan2(dx, dz);
+          dirX = dx / dist;
+          dirZ = dz / dist;
+          const targetSpd = this._computeSafeSpeed(car, dirX, dirZ, playerPos, extraObstacles);
+          car.speed = THREE.MathUtils.lerp(car.speed, targetSpd, Math.min(1, dt * (targetSpd < car.speed ? 6.5 : 3.2)));
+          car.x += dirX * car.speed * dt;
+          car.z += dirZ * car.speed * dt;
+          const gy = Math.max(0, getTerrainHeight(car.x, car.z));
+          car.mesh.position.set(car.x, gy, car.z);
+
+          const desiredYaw = Math.atan2(dx, dz);
+          let diff = desiredYaw - car.yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          car.yaw += diff * Math.min(1, dt * 6.5);
+          car.mesh.rotation.y = car.yaw;
         }
       }
+
+      // Automatic headlights at dusk/night + brake lights when slowing/stopping
+      car.hlMat.emissiveIntensity = hlI;
+      car.tlMat.emissiveIntensity = (car.braking ? 2.2 : 0.25) + nightFactor * 1.2;
     }
 
-    // Update Airplanes (smooth takeoff -> flight circuit -> landing)
+    // Update Airplanes
     for (const pl of this.planes) {
       pl.t = (pl.t + dt) % pl.cycleLen;
       const t = pl.t;
@@ -253,20 +376,18 @@ export class TrafficAndPlanes {
       let x = RUNWAY.xMin + 15;
       let y = 0;
       let z = rwZ;
-      let yaw = 0; // +X
+      let yaw = 0;
       let pitch = 0;
       let roll = 0;
 
       if (t < 10) {
-        // Takeoff roll along runway (+X)
         const u = t / 10;
         x = THREE.MathUtils.lerp(RUNWAY.xMin + 15, RUNWAY.xMax - 20, u * u);
         y = u > 0.72 ? Math.pow((u - 0.72) / 0.28, 1.5) * 14 : 0;
         pitch = u > 0.68 ? 0.22 : 0;
         yaw = 0;
       } else if (t < 42) {
-        // Wide scenic flight circuit over the map at altitude ~65m
-        const u = (t - 10) / 32; // 0..1
+        const u = (t - 10) / 32;
         const angle = -Math.PI / 2 + u * Math.PI * 2;
         const cx = 60;
         const cz = -40;
@@ -274,20 +395,16 @@ export class TrafficAndPlanes {
         const rz = 250;
         x = cx + Math.cos(angle) * rx;
         z = cz + Math.sin(angle) * rz;
-        // Smooth altitude curve: climb from 14 -> 68 -> descend to 18
         const altCurve = Math.sin(u * Math.PI);
         y = 14 + altCurve * 56;
-        // Tangent direction
         const tx = -Math.sin(angle) * rx;
         const tz = Math.cos(angle) * rz;
         yaw = Math.atan2(-tz, tx);
         roll = 0.28;
         pitch = Math.cos(u * Math.PI) * 0.14;
       } else {
-        // Final approach, touchdown, and smooth taxi back to runway start
-        const u = (t - 42) / 12; // 0..1
+        const u = (t - 42) / 12;
         if (u < 0.45) {
-          // Approach from west and touch down at RUNWAY.xMin + 40
           const d = u / 0.45;
           x = THREE.MathUtils.lerp(RUNWAY.xMin - 110, RUNWAY.xMin + 40, d);
           y = THREE.MathUtils.lerp(18, 0, d);
@@ -295,7 +412,6 @@ export class TrafficAndPlanes {
           z = rwZ;
           yaw = 0;
         } else if (u < 0.72) {
-          // Roll out smoothly forward along runway to deceleration point
           const d = (u - 0.45) / 0.27;
           const eased = 1 - (1 - d) * (1 - d);
           x = THREE.MathUtils.lerp(RUNWAY.xMin + 40, RUNWAY.xMin + 170, eased);
@@ -304,7 +420,6 @@ export class TrafficAndPlanes {
           z = rwZ;
           yaw = 0;
         } else {
-          // U-turn via southern edge back to takeoff position
           const d = (u - 0.72) / 0.28;
           const ang = d * Math.PI;
           const midX = RUNWAY.xMin + 92.5;

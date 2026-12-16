@@ -332,7 +332,72 @@ export class Minimap {
       }
     }
 
-    // Active race checkpoint
+    // Time Trial starts (magenta triangles)
+    if (extras.timeTrials) {
+      ctx.fillStyle = '#e879f9';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1;
+      for (const tr of extras.timeTrials) {
+        const tx = this._toMap(tr.startX);
+        const tz = this._toMap(tr.startZ);
+        ctx.beginPath();
+        ctx.moveTo(tx, tz - 4.4);
+        ctx.lineTo(tx + 4.2, tz + 3.4);
+        ctx.lineTo(tx - 4.2, tz + 3.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Police Station (blue badge with white 'P' / border)
+    if (extras.policeStation) {
+      const px = this._toMap(extras.policeStation.x);
+      const pz = this._toMap(extras.policeStation.z);
+      ctx.fillStyle = '#2563eb';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(px, pz, 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 6px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('P', px, pz + 0.5);
+    }
+
+    // Tow Service broken-down vehicles (amber squares)
+    if (extras.breakdowns) {
+      ctx.fillStyle = '#f59e0b';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1;
+      for (const b of extras.breakdowns) {
+        if (b.attached) continue;
+        const bx = this._toMap(b.pos.x);
+        const bz = this._toMap(b.pos.z);
+        ctx.fillRect(bx - 3, bz - 3, 6, 6);
+        ctx.strokeRect(bx - 3, bz - 3, 6, 6);
+      }
+    }
+
+    // Uncollected biome collectibles (small golden dots)
+    if (extras.collectibles) {
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 0.8;
+      for (const c of extras.collectibles) {
+        const cx = this._toMap(c.x);
+        const cz = this._toMap(c.z);
+        ctx.beginPath();
+        ctx.arc(cx, cz, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Active race / time trial checkpoint
     if (extras.nextCheckpoint) {
       const cx = this._toMap(extras.nextCheckpoint[0]);
       const cz = this._toMap(extras.nextCheckpoint[1]);
@@ -347,6 +412,21 @@ export class Minimap {
     ctx.fillStyle = '#94a3b8';
     for (const c of traffic) {
       ctx.fillRect(this._toMap(c.x) - 1.3, this._toMap(c.z) - 1.3, 2.6, 2.6);
+    }
+
+    // Patrolling Police Cars (blue dots with white ring)
+    if (extras.policeCars) {
+      for (const pc of extras.policeCars) {
+        const cx = this._toMap(pc.x);
+        const cz = this._toMap(pc.z);
+        ctx.fillStyle = '#3b82f6';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.arc(cx, cz, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
     }
 
     // AI race opponents

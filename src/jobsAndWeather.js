@@ -29,20 +29,25 @@ const STUNT_RAMPS = [
 ];
 
 export class JobsAndStuntsSystem {
-  constructor(scene, garageSystem, minimap, onToast) {
+  constructor(scene, garageSystem, minimap, onToast, saveManager) {
     this.scene = scene;
     this.garageSystem = garageSystem;
     this.minimap = minimap;
     this.onToast = onToast;
+    this.saveManager = saveManager;
 
     this.activeJob = null; // { type: 'taxi'|'courier'|'vip', dest, basePay, bonus, timeLeft, startImpactTime }
     this.dropoffRing = null;
     this.cameraFlashes = [];
 
-    // Stunt jump tracking
+    // Stunt jump & drift tracking
     this.jumpActive = false;
     this.jumpStartPos = new THREE.Vector3();
     this.rampCooldown = 0;
+    this.airTime = 0;
+
+    this.driftScore = 0;
+    this.driftGraceTimer = 0;
 
     this._build3DMarkers(scene);
     this._bindUI();
@@ -190,7 +195,7 @@ export class JobsAndStuntsSystem {
       }
     }
 
-    // 1. Speed Cameras (Radarfallen)
+    // 1. Speed Cameras (Radarfallen) & Stunts (Jumps + Drift Combos)
     if (vehicle) {
       const kmh = Math.round(Math.abs(vehicle.speed) * 3.6);
       for (let i = 0; i < SPEED_CAMERAS.length; i++) {
@@ -206,13 +211,14 @@ export class JobsAndStuntsSystem {
         }
       }
 
-      // 2. Desert Stunt Ramps Launch & Jump Distance Bonus!
+      // 2. Desert Stunt Ramps Launch + General Airborne Jump Detection!
       if (this.rampCooldown <= 0 && Math.abs(vehicle.speed) > 16) {
         for (const r of STUNT_RAMPS) {
           if (Math.hypot(vehicle.pos.x - r.x, vehicle.pos.z - r.z) < 8.5) {
             vehicle.velY = Math.min(18, Math.abs(vehicle.speed) * 0.42);
             vehicle.pos.y += 0.6;
             this.jumpActive = true;
+            this.airTime = 0;
             this.jumpStartPos.copy(vehicle.pos);
             this.rampCooldown = 2.5;
             break;
@@ -220,24 +226,61 @@ export class JobsAndStuntsSystem {
         }
       }
 
-      if (this.jumpActive && this.rampCooldown < 2.2) {
+      if (!this.jumpActive && vehicle.isAirborne && Math.abs(vehicle.speed) > 12) {
+        this.jumpActive = true;
+        this.airTime = 0;
+        this.jumpStartPos.copy(vehicle.pos);
+      }
+
+      if (this.jumpActive) {
+        this.airTime += dt;
         const gY = getTerrainHeight(vehicle.pos.x, vehicle.pos.z);
-        if (vehicle.pos.y <= gY + 0.15 && vehicle.velY <= 0.1) {
+        if (this.airTime > 0.25 && vehicle.pos.y <= gY + 0.2 && vehicle.velY <= 0.1) {
           const jumpDist = Math.round(Math.hypot(vehicle.pos.x - this.jumpStartPos.x, vehicle.pos.z - this.jumpStartPos.z));
           this.jumpActive = false;
-          if (jumpDist >= 14) {
+          this.airTime = 0;
+          if (jumpDist >= 12) {
             const bonus = jumpDist * 10;
             this.garageSystem.addMoney(bonus);
+            if (this.saveManager) {
+              this.saveManager.recordMaxStat('bestJumpM', jumpDist);
+              this.saveManager.incrementStat('totalStuntBonus', bonus);
+            }
             sound.playVictory();
             this.onToast(t('toastStunt', { dist: jumpDist, bonus }));
           }
         }
       }
+
+      // 3. Stunt Drift Combo Detection!
+      const isDrifting = !vehicle.isAirborne && Math.abs(vehicle.speed) > 8 && Math.abs(vehicle.lateralSpeed) > 3.6;
+      if (isDrifting) {
+        const ptsPerSec = Math.abs(vehicle.lateralSpeed) * Math.abs(vehicle.speed) * 1.4;
+        this.driftScore += ptsPerSec * dt;
+        this.driftGraceTimer = 0.85;
+      } else if (this.driftScore > 0) {
+        this.driftGraceTimer -= dt;
+        if (this.driftGraceTimer <= 0) {
+          const finalPts = Math.round(this.driftScore);
+          this.driftScore = 0;
+          if (finalPts >= 180) {
+            const bonus = Math.min(450, Math.round(finalPts * 0.22));
+            this.garageSystem.addMoney(bonus);
+            if (this.saveManager) {
+              this.saveManager.recordMaxStat('bestDriftPts', finalPts);
+              this.saveManager.incrementStat('totalStuntBonus', bonus);
+            }
+            sound.playChime();
+            this.onToast(t('toastDrift', { pts: finalPts, bonus }));
+          }
+        }
+      }
+    } else {
+      this.driftScore = 0;
     }
 
-    // 3. Active Taxi / Courier / VIP Job
+    // 4. Active Taxi / Courier / VIP Job
     if (!this.activeJob) {
-      this.elJobHud.classList.add('hidden');
       return;
     }
 
@@ -260,6 +303,9 @@ export class JobsAndStuntsSystem {
     if (vehicle && Math.hypot(vehicle.pos.x - job.dest.x, vehicle.pos.z - job.dest.z) < 12) {
       const total = job.basePay + job.bonus;
       this.garageSystem.addMoney(total);
+      if (this.saveManager) {
+        this.saveManager.incrementStat('jobsCompleted', 1);
+      }
       sound.playVictory();
       this.onToast(t('jobComplete', { prize: total, bonus: job.bonus }));
       this.cancelJob();

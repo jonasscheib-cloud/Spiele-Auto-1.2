@@ -1,10 +1,10 @@
 {
   "de": {
-    "title": "SPIELE AUTO 1.4",
-    "subtitle": "Offene 3D-Inselwelt mit Autohaus, kaufbaren Häusern & Geräten, First-Person- & Cockpit-Ansicht, Taxi-/Kurier-Jobs, Radarfallen, Stunts, Regen-Wetter, Live-Tanken und DE/EN/FR.",
-    "startBullet1": "Du startest mit der A-Klasse! Verdiene Geld durch Rennen (inkl. Flughafen-Drag), Taxi, Kurier & Stunts und kaufe SUV, M-Klasse, Sportwagen & G-Klasse im Autohaus.",
-    "startBullet2": "Kaufe 4 Häuser auf der Insel, betritt sie in First-Person (V) und richte sie mit Bett, Haus-Hebebühne, Auftrags-Computer, TV, Kaffeemaschine, Tresor & Kühlschrank ein.",
-    "startBullet3": "Tankstellen: Halte G zum Live-Tanken! Drücke C für die Cockpit-Kamera mit Lenkrad & Scheibenwischern (bei Regen, Taste N).",
+    "title": "SPIELE AUTO 1.5 — DESKTOP EDITION",
+    "subtitle": "Eigenständige 3D-Open-World-Desktop-App mit Polizeistation & Streifenwagen (ohne Verfolgung), KI-Verkehr & Fußgängern, RWD/FWD/AWD-Physik, sichtbarem Tuning, Tag-Nacht-Laternen, Abschleppdienst, Zeitfahren & Sammelobjekten.",
+    "startBullet1": "Neu in 1.5: Polizeistation mit ruhigen Streifenfahrten, dynamischer KI-Verkehr, Fußgänger auf Gehwegen sowie automatischer Speicherstand inkl. JSON-Export/-Import.",
+    "startBullet2": "Tiefere Physik & Tuning: RWD/FWD/AWD-Antrieb, dynamischer Grip bei Regen/Matsch/Sand, Turbo-Boost mit Cooldown sowie sichtbare Spoiler, Felgen & Scheinwerferfarben.",
+    "startBullet3": "Neue Aktivitäten: Abschleppdienst für Pannenfahrzeuge, 3 Zeitfahren-Strecken mit Bestzeiten, Drift- & Sprung-Stunts sowie 15 versteckte Sammelobjekte in allen Biomen.",
     "startBtn": "Losfahren",
     "settingsBtn": "Einstellungen",
     "settingsTitle": "Einstellungen",
@@ -200,10 +200,22 @@
       "wheels": "Reifen/Räder"
     },
     "upgrades": {
-      "engine": { "name": "Motor-Tuning", "desc": "+12% Höchstgeschwindigkeit pro Stufe" },
-      "turbo": { "name": "Turbo & Boost", "desc": "+16% Beschleunigung & stärkerer Boost" },
-      "handling": { "name": "Sport-Reifen & Lenkung", "desc": "+14% Kurvenkontrolle & Bremskraft" },
-      "offroad": { "name": "Offroad-Fahrwerk", "desc": "Viel schneller durch Matsch & Wüstensand" }
+      "engine": {
+        "name": "Motor-Tuning",
+        "desc": "+12% Höchstgeschwindigkeit pro Stufe"
+      },
+      "turbo": {
+        "name": "Turbo & Boost",
+        "desc": "+16% Beschleunigung & stärkerer Boost"
+      },
+      "handling": {
+        "name": "Sport-Reifen & Lenkung",
+        "desc": "+14% Kurvenkontrolle & Bremskraft"
+      },
+      "offroad": {
+        "name": "Offroad-Fahrwerk",
+        "desc": "Viel schneller durch Matsch & Wüstensand"
+      }
     },
     "garages": {
       "city-garage": "Stadt-Werkstatt",
@@ -220,14 +232,91 @@
       "desert-rally": "Wüsten-Rallye",
       "forest-mud-cup": "Wald- & Matsch-Cup",
       "airport-drag": "Flughafen-Drag-Race"
-    }
+    },
+    "legendPolice": "Polizei",
+    "legendTow": "Abschlepp.",
+    "legendTimeTrial": "Zeitfahren",
+    "turboLabel": "Turbo",
+    "turboReady": "Bereit",
+    "turboActive": "AKTIV!",
+    "turboCooldown": "Abkühlung",
+    "displayTitle": "Anzeige & Wetter",
+    "fullscreenBtn": "Vollbild (F11)",
+    "timeControlTitle": "Tag-Nacht-Zyklus & Tageszeit",
+    "timePaused": "Pause",
+    "timeNormal": "Normal (1x)",
+    "timeFast": "Schnell (3x)",
+    "timeDawn": "Morgen",
+    "timeNoon": "Mittag",
+    "timeSunset": "Abend",
+    "timeNight": "Nacht",
+    "statsTitle": "Statistiken",
+    "statDistance": "Gefahrene km",
+    "statRacesWon": "Gewonnene Rennen",
+    "statJobsDone": "Erledigte Jobs",
+    "statTowDone": "Abschlepp-Aufträge",
+    "statCollectibles": "Sammelobjekte",
+    "statBestJump": "Weitester Sprung",
+    "statBestDrift": "Bester Drift",
+    "saveTitle": "Speicherstand (Auto-Save)",
+    "saveExportBtn": "Exportieren (JSON)",
+    "saveImportBtn": "Importieren (JSON)",
+    "saveResetBtn": "Zurücksetzen",
+    "saveExportSuccess": "Speicherstand erfolgreich als JSON exportiert!",
+    "saveImportSuccess": "Speicherstand erfolgreich importiert!",
+    "saveImportInvalid": "Ungültige Speicherstand-Datei!",
+    "saveResetConfirm": "Wirklich den gesamten Speicherstand zurücksetzen?",
+    "saveResetSuccess": "Speicherstand wurde zurückgesetzt.",
+    "tuningSpoilerLabel": "Heckspoiler (3D)",
+    "tuningRimsLabel": "Felgen-Variante (3D)",
+    "tuningHeadlightLabel": "Scheinwerfer-Lichtfarbe",
+    "spoilers": {
+      "none": "Serie",
+      "lip": "Lip-Spoiler",
+      "gt": "GT-Carbonflügel"
+    },
+    "rims": {
+      "stock": "Serie",
+      "sport": "Sport Schwarz",
+      "gold": "Gold Racing",
+      "offroad": "Offroad Beadlock"
+    },
+    "headlights": {
+      "warm": "Warmweiß",
+      "xenon": "Xenon Weiß",
+      "ice": "Ice Blue",
+      "amber": "Gelb/Amber"
+    },
+    "policeStationName": "Polizeistation",
+    "policePrompt": "Ruhige Polizei-Patrouille starten (650 € + Bonus)",
+    "policeJobStarted": "Polizei-Patrouille gestartet! Fahre ruhig alle Kontrollpunkte ab.",
+    "policeJobActive": "Polizei-Patrouille ({step}/{total}): {dest}",
+    "policeJobComplete": "Patrouille abgeschlossen! +{prize} € (Bonus: +{bonus} €)",
+    "towPrompt": "Pannenfahrzeug anhängen & abschleppen ({reward} €)",
+    "towAttachedToast": "Fahrzeug angehängt! Bringe es nach: {dest}",
+    "towActiveTitle": "Abschleppdienst → {dest}",
+    "towRewardLabel": "Lohn",
+    "towCompleteToast": "Fahrzeug bei {dest} abgeliefert! +{prize} €",
+    "timeTrialPrompt": "Zeitfahren starten: {name} (Ziel: {target}s · Best: {best})",
+    "timeTrialTarget": "Ziel",
+    "timeTrialBest": "Best",
+    "timeTrialFinishToast": "Zeitfahren {name}: {time}s! +{prize} €",
+    "timeTrialRecordToast": "NEUER REKORD! {name}: {time}s! +{prize} €",
+    "timeTrials": {
+      "city-circuit": "Stadt-Rundkurs",
+      "coastal-highway": "Autobahn-Tempo",
+      "desert-dunes": "Wüsten-Sprint"
+    },
+    "toastDrift": "DRIFT-KOMBO! {pts} Pkt. — Bonus: +{bonus} €!",
+    "collectibleFoundToast": "Sammelobjekt gefunden! ({count}/{total}) +{prize} €",
+    "collectibleAllToast": "ALLE {total} SAMMELOBJEKTE GEFUNDEN! Mega-Bonus: +{prize} €!"
   },
   "en": {
-    "title": "SPIELE AUTO 1.4",
-    "subtitle": "Open 3D island world with Car Dealership, buyable Houses & Appliances, First-Person & Cockpit views, Taxi/Courier jobs, Speed Cameras, Stunts, Rain, Hold-to-Refuel, and DE/EN/FR.",
-    "startBullet1": "Start with the A-Class! Earn money via Races (incl. Airport Drag), Taxi, Courier & Stunts and buy SUV, M-Class, Sports Car & G-Class at the Dealership.",
-    "startBullet2": "Buy 4 island houses, enter in First-Person (V) and furnish them with Bed, Home Lift, Contract Computer, TV, Coffee Maker, Safe & Fridge.",
-    "startBullet3": "Gas Stations: Hold G for live refueling! Press C for Cockpit camera with steering wheel & working wipers (during Rain, key N).",
+    "title": "SPIELE AUTO 1.5 — DESKTOP EDITION",
+    "subtitle": "Standalone 3D Open-World Desktop App with Police Station & Patrol Cars (no chases), AI Traffic & Pedestrians, RWD/FWD/AWD Physics, Visual Tuning, Day-Night Streetlamps, Tow Service, Time Trials & Collectibles.",
+    "startBullet1": "New in 1.5: Police Station with calm patrols, smarter AI traffic, sidewalk pedestrians, and automatic savegame with JSON Export/Import.",
+    "startBullet2": "Deeper Physics & Tuning: RWD/FWD/AWD drivetrains, dynamic wet/mud/sand tire grip, Turbo-Boost with cooldown, and visible spoilers, rims & headlight colors.",
+    "startBullet3": "New Activities: Tow service for roadside breakdowns, 3 Time Trial tracks with best times, Drift & Jump stunts, and 15 hidden biome collectibles.",
     "startBtn": "Start Driving",
     "settingsBtn": "Settings",
     "settingsTitle": "Settings",
@@ -423,10 +512,22 @@
       "wheels": "Tires/Wheels"
     },
     "upgrades": {
-      "engine": { "name": "Engine Tuning", "desc": "+12% top speed per level" },
-      "turbo": { "name": "Turbo & Boost", "desc": "+16% acceleration & stronger boost" },
-      "handling": { "name": "Sport Tires & Steering", "desc": "+14% cornering grip & braking" },
-      "offroad": { "name": "Offroad Suspension", "desc": "Much faster through mud & desert sand" }
+      "engine": {
+        "name": "Engine Tuning",
+        "desc": "+12% top speed per level"
+      },
+      "turbo": {
+        "name": "Turbo & Boost",
+        "desc": "+16% acceleration & stronger boost"
+      },
+      "handling": {
+        "name": "Sport Tires & Steering",
+        "desc": "+14% cornering grip & braking"
+      },
+      "offroad": {
+        "name": "Offroad Suspension",
+        "desc": "Much faster through mud & desert sand"
+      }
     },
     "garages": {
       "city-garage": "City Garage",
@@ -443,14 +544,91 @@
       "desert-rally": "Desert Rally",
       "forest-mud-cup": "Forest & Mud Cup",
       "airport-drag": "Airport Drag Race"
-    }
+    },
+    "legendPolice": "Police",
+    "legendTow": "Tow Truck",
+    "legendTimeTrial": "Time Trial",
+    "turboLabel": "Turbo",
+    "turboReady": "Ready",
+    "turboActive": "ACTIVE!",
+    "turboCooldown": "Cooldown",
+    "displayTitle": "Display & Weather",
+    "fullscreenBtn": "Fullscreen (F11)",
+    "timeControlTitle": "Day-Night Cycle & Time",
+    "timePaused": "Pause",
+    "timeNormal": "Normal (1x)",
+    "timeFast": "Fast (3x)",
+    "timeDawn": "Dawn",
+    "timeNoon": "Noon",
+    "timeSunset": "Sunset",
+    "timeNight": "Night",
+    "statsTitle": "Statistics",
+    "statDistance": "Distance driven",
+    "statRacesWon": "Races won",
+    "statJobsDone": "Jobs completed",
+    "statTowDone": "Tow deliveries",
+    "statCollectibles": "Collectibles",
+    "statBestJump": "Longest jump",
+    "statBestDrift": "Best drift",
+    "saveTitle": "Savegame (Auto-Save)",
+    "saveExportBtn": "Export (JSON)",
+    "saveImportBtn": "Import (JSON)",
+    "saveResetBtn": "Reset Save",
+    "saveExportSuccess": "Savegame exported as JSON!",
+    "saveImportSuccess": "Savegame imported successfully!",
+    "saveImportInvalid": "Invalid savegame file!",
+    "saveResetConfirm": "Really reset your entire savegame?",
+    "saveResetSuccess": "Savegame has been reset.",
+    "tuningSpoilerLabel": "Rear Spoiler (3D)",
+    "tuningRimsLabel": "Rim Variant (3D)",
+    "tuningHeadlightLabel": "Headlight Color",
+    "spoilers": {
+      "none": "Stock",
+      "lip": "Lip Spoiler",
+      "gt": "GT Carbon Wing"
+    },
+    "rims": {
+      "stock": "Stock",
+      "sport": "Sport Black",
+      "gold": "Gold Racing",
+      "offroad": "Offroad Beadlock"
+    },
+    "headlights": {
+      "warm": "Warm White",
+      "xenon": "Xenon White",
+      "ice": "Ice Blue",
+      "amber": "Amber Yellow"
+    },
+    "policeStationName": "Police Station",
+    "policePrompt": "Start calm Police Patrol (650 € + Bonus)",
+    "policeJobStarted": "Police patrol started! Cruise calmly through all checkpoints.",
+    "policeJobActive": "Police Patrol ({step}/{total}): {dest}",
+    "policeJobComplete": "Patrol completed! +{prize} € (Bonus: +{bonus} €)",
+    "towPrompt": "Hook & tow broken-down vehicle ({reward} €)",
+    "towAttachedToast": "Vehicle hooked! Deliver it to: {dest}",
+    "towActiveTitle": "Tow Service → {dest}",
+    "towRewardLabel": "Pay",
+    "towCompleteToast": "Vehicle delivered to {dest}! +{prize} €",
+    "timeTrialPrompt": "Start Time Trial: {name} (Target: {target}s · Best: {best})",
+    "timeTrialTarget": "Target",
+    "timeTrialBest": "Best",
+    "timeTrialFinishToast": "Time Trial {name}: {time}s! +{prize} €",
+    "timeTrialRecordToast": "NEW RECORD! {name}: {time}s! +{prize} €",
+    "timeTrials": {
+      "city-circuit": "City Circuit",
+      "coastal-highway": "Highway Run",
+      "desert-dunes": "Desert Sprint"
+    },
+    "toastDrift": "DRIFT COMBO! {pts} pts — Bonus: +{bonus} €!",
+    "collectibleFoundToast": "Collectible found! ({count}/{total}) +{prize} €",
+    "collectibleAllToast": "ALL {total} COLLECTIBLES FOUND! Mega Bonus: +{prize} €!"
   },
   "fr": {
-    "title": "SPIELE AUTO 1.4",
-    "subtitle": "Monde ouvert 3D avec Concessionnaire, Maisons achetables & Appareils, vues 1re personne & Cockpit, Taxi/Livraison, Radars, Cascades, Pluie, Plein actif et FR/EN/DE.",
-    "startBullet1": "Commencez avec la Classe A ! Gagnez de l'argent via Courses (dont Drag Aéroport), Taxi, Livraison & Cascades et achetez SUV, Classe M, Sport & Classe G.",
-    "startBullet2": "Achetez 4 maisons, entrez en 1re personne (V) et équipez-les : Lit, Pont élévateur, Ordinateur VIP, TV, Machine à café, Coffre-fort & Frigo.",
-    "startBullet3": "Stations-service : Maintenez G pour faire le plein en direct ! Appuyez sur C pour la vue Cockpit avec volant et essuie-glaces (Pluie : touche N).",
+    "title": "SPIELE AUTO 1.5 — ÉDITION DESKTOP",
+    "subtitle": "Application Desktop 3D autonome avec Commissariat & patrouilles (sans poursuite), trafic IA & piétons, physique RWD/FWD/AWD, tuning visuel, cycle jour/nuit, dépannage, contre-la-montre & objets à collectionner.",
+    "startBullet1": "Nouveau en 1.5 : Commissariat avec patrouilles calmes, trafic IA amélioré, piétons sur les trottoirs et sauvegarde auto avec Export/Import JSON.",
+    "startBullet2": "Physique & Tuning : Traction RWD/FWD/AWD, adhérence dynamique (pluie/boue/sable), Turbo-Boost avec recharge et ailerons, jantes & phares visibles.",
+    "startBullet3": "Nouvelles activités : Dépannage de véhicules en panne, 3 contre-la-montre avec records, cascades Drift/Saut et 15 objets cachés dans les biomes.",
     "startBtn": "Commencer",
     "settingsBtn": "Paramètres",
     "settingsTitle": "Paramètres",
@@ -646,10 +824,22 @@
       "wheels": "Pneus/Roues"
     },
     "upgrades": {
-      "engine": { "name": "Tuning Moteur", "desc": "+12% vitesse maximale par niveau" },
-      "turbo": { "name": "Turbo et Boost", "desc": "+16% accélération et boost renforcé" },
-      "handling": { "name": "Pneus Sport & Direction", "desc": "+14% adhérence en virage et freinage" },
-      "offroad": { "name": "Suspension Tout-Terrain", "desc": "Beaucoup plus rapide dans la boue et le sable" }
+      "engine": {
+        "name": "Tuning Moteur",
+        "desc": "+12% vitesse maximale par niveau"
+      },
+      "turbo": {
+        "name": "Turbo et Boost",
+        "desc": "+16% accélération et boost renforcé"
+      },
+      "handling": {
+        "name": "Pneus Sport & Direction",
+        "desc": "+14% adhérence en virage et freinage"
+      },
+      "offroad": {
+        "name": "Suspension Tout-Terrain",
+        "desc": "Beaucoup plus rapide dans la boue et le sable"
+      }
     },
     "garages": {
       "city-garage": "Garage de la Ville",
@@ -666,6 +856,83 @@
       "desert-rally": "Rallye du Désert",
       "forest-mud-cup": "Coupe Forêt & Boue",
       "airport-drag": "Course Drag Aéroport"
-    }
+    },
+    "legendPolice": "Police",
+    "legendTow": "Dépannage",
+    "legendTimeTrial": "Chrono",
+    "turboLabel": "Turbo",
+    "turboReady": "Prêt",
+    "turboActive": "ACTIF !",
+    "turboCooldown": "Recharge",
+    "displayTitle": "Affichage & Météo",
+    "fullscreenBtn": "Plein écran (F11)",
+    "timeControlTitle": "Cycle Jour-Nuit & Heure",
+    "timePaused": "Pause",
+    "timeNormal": "Normal (1x)",
+    "timeFast": "Rapide (3x)",
+    "timeDawn": "Aube",
+    "timeNoon": "Midi",
+    "timeSunset": "Soir",
+    "timeNight": "Nuit",
+    "statsTitle": "Statistiques",
+    "statDistance": "Distance parcourue",
+    "statRacesWon": "Courses gagnées",
+    "statJobsDone": "Missions réussies",
+    "statTowDone": "Dépannages",
+    "statCollectibles": "Objets trouvés",
+    "statBestJump": "Meilleur saut",
+    "statBestDrift": "Meilleur drift",
+    "saveTitle": "Sauvegarde (Auto-Save)",
+    "saveExportBtn": "Exporter (JSON)",
+    "saveImportBtn": "Importer (JSON)",
+    "saveResetBtn": "Réinitialiser",
+    "saveExportSuccess": "Sauvegarde exportée en JSON !",
+    "saveImportSuccess": "Sauvegarde importée avec succès !",
+    "saveImportInvalid": "Fichier de sauvegarde invalide !",
+    "saveResetConfirm": "Voulez-vous vraiment réinitialiser toute la sauvegarde ?",
+    "saveResetSuccess": "La sauvegarde a été réinitialisée.",
+    "tuningSpoilerLabel": "Aileron arrière (3D)",
+    "tuningRimsLabel": "Jantes (3D)",
+    "tuningHeadlightLabel": "Couleur des phares",
+    "spoilers": {
+      "none": "Série",
+      "lip": "Becquet Lip",
+      "gt": "Aileron GT Carbone"
+    },
+    "rims": {
+      "stock": "Série",
+      "sport": "Sport Noir",
+      "gold": "Or Racing",
+      "offroad": "Tout-terrain"
+    },
+    "headlights": {
+      "warm": "Blanc chaud",
+      "xenon": "Xénon Blanc",
+      "ice": "Bleu Glace",
+      "amber": "Ambre"
+    },
+    "policeStationName": "Commissariat",
+    "policePrompt": "Lancer une patrouille calme (650 € + Bonus)",
+    "policeJobStarted": "Patrouille lancée ! Passez calmement par tous les points.",
+    "policeJobActive": "Patrouille ({step}/{total}) : {dest}",
+    "policeJobComplete": "Patrouille terminée ! +{prize} € (Bonus : +{bonus} €)",
+    "towPrompt": "Atteler et remorquer le véhicule en panne ({reward} €)",
+    "towAttachedToast": "Véhicule attelé ! Livrez-le à : {dest}",
+    "towActiveTitle": "Dépannage → {dest}",
+    "towRewardLabel": "Gain",
+    "towCompleteToast": "Véhicule livré à {dest} ! +{prize} €",
+    "timeTrialPrompt": "Lancer Contre-la-montre : {name} (Cible : {target}s · Record : {best})",
+    "timeTrialTarget": "Cible",
+    "timeTrialBest": "Record",
+    "timeTrialFinishToast": "Chrono {name} : {time}s ! +{prize} €",
+    "timeTrialRecordToast": "NOUVEAU RECORD ! {name} : {time}s ! +{prize} €",
+    "timeTrials": {
+      "city-circuit": "Circuit Urbain",
+      "coastal-highway": "Sprint Autoroute",
+      "desert-dunes": "Dunes du Désert"
+    },
+    "toastDrift": "COMBO DRIFT ! {pts} pts — Bonus : +{bonus} € !",
+    "collectibleFoundToast": "Objet trouvé ! ({count}/{total}) +{prize} €",
+    "collectibleAllToast": "TOUS LES {total} OBJETS TROUVÉS ! Méga Bonus : +{prize} € !"
   }
 }

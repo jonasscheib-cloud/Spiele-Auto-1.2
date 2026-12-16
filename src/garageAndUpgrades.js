@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { addBoxCollider, getTerrainHeight } from './worldData.js';
 import { t } from './i18n.js';
-
-const STORAGE_KEY = 'spile_auto_save_v2';
+import { SPOILER_OPTIONS, RIM_OPTIONS, HEADLIGHT_OPTIONS } from './tuningParts.js';
 
 // 3 well-distributed Drive-In Garages along main roads (City, Highway/Airport, Village/Lake)
 export const GARAGES = [
@@ -63,8 +62,9 @@ function createCheckeredFloorTex() {
 }
 
 export class GarageSystem {
-  constructor(scene, vehicles) {
+  constructor(scene, vehicles, saveManager) {
     this.vehicles = vehicles;
+    this.saveManager = saveManager;
     this.money = 300;
     this.upgrades = {};
     this.ownedVehicles = ['aklasse'];
@@ -77,67 +77,56 @@ export class GarageSystem {
     this.currentVehicle = null;
     this.onCloseCallback = null;
 
-    this._loadSave();
-    this._applyAllUpgrades();
-    this._syncVehicleOwnership();
+    this.syncFromSave();
     this._build3DGarages(scene);
     this._bindUI();
   }
 
-  _loadSave() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (typeof parsed.money === 'number' && Number.isFinite(parsed.money)) {
-          this.money = parsed.money;
-        }
-        if (parsed.upgrades && typeof parsed.upgrades === 'object') {
-          this.upgrades = parsed.upgrades;
-        }
-        if (Array.isArray(parsed.ownedVehicles) && parsed.ownedVehicles.length > 0) {
-          this.ownedVehicles = parsed.ownedVehicles;
-        }
-        if (Array.isArray(parsed.ownedHouses)) {
-          this.ownedHouses = parsed.ownedHouses;
-        }
-        if (parsed.ownedAppliances && typeof parsed.ownedAppliances === 'object') {
-          this.ownedAppliances = parsed.ownedAppliances;
-        }
-      }
-    } catch {
-      // ignore
+  syncFromSave() {
+    const d = this.saveManager ? this.saveManager.data : null;
+    if (d) {
+      this.money = d.money;
+      this.upgrades = d.upgrades;
+      this.ownedVehicles = d.ownedVehicles;
+      this.ownedHouses = d.ownedHouses;
+      this.ownedAppliances = d.ownedAppliances;
     }
     if (!this.ownedVehicles.includes('aklasse')) {
       this.ownedVehicles.push('aklasse');
     }
     for (const v of this.vehicles) {
-      if (!this.upgrades[v.preset.id]) {
+      const u = this.upgrades[v.preset.id];
+      if (!u) {
         this.upgrades[v.preset.id] = {
           engine: 0,
           turbo: 0,
           handling: 0,
           offroad: 0,
           colorHex: v.preset.color,
+          spoiler: 'none',
+          rimStyle: 'stock',
+          headlightColor: 'warm',
         };
+      } else {
+        if (!u.spoiler) u.spoiler = 'none';
+        if (!u.rimStyle) u.rimStyle = 'stock';
+        if (!u.headlightColor) u.headlightColor = 'warm';
+        if (typeof u.colorHex !== 'number') u.colorHex = v.preset.color;
       }
     }
+    this._applyAllUpgrades();
+    this._syncVehicleOwnership();
+    this.refreshIfOpen();
   }
 
   _save() {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          money: this.money,
-          upgrades: this.upgrades,
-          ownedVehicles: this.ownedVehicles,
-          ownedHouses: this.ownedHouses,
-          ownedAppliances: this.ownedAppliances,
-        })
-      );
-    } catch {
-      // ignore
+    if (this.saveManager) {
+      this.saveManager.data.money = this.money;
+      this.saveManager.data.upgrades = this.upgrades;
+      this.saveManager.data.ownedVehicles = this.ownedVehicles;
+      this.saveManager.data.ownedHouses = this.ownedHouses;
+      this.saveManager.data.ownedAppliances = this.ownedAppliances;
+      this.saveManager.saveNow();
     }
   }
 
@@ -220,6 +209,11 @@ export class GarageSystem {
     if (typeof u.colorHex === 'number') {
       v.setBodyColor(u.colorHex);
     }
+    v.setVisualTuning({
+      spoiler: u.spoiler || 'none',
+      rimStyle: u.rimStyle || 'stock',
+      headlightColor: u.headlightColor || 'warm',
+    });
   }
 
   _build3DGarages(scene) {
@@ -505,6 +499,47 @@ export class GarageSystem {
         this._renderUI();
       });
       this.elPaints.appendChild(sw);
+    }
+
+    // Visible 3D Tuning Parts: Spoiler, Rim Variants, Headlight Color
+    const elVisuals = document.getElementById('garage-visuals');
+    if (elVisuals) {
+      elVisuals.innerHTML = '';
+
+      const addOptionGroup = (labelText, options, currentId, fieldKey, labelPrefix) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'visual-group';
+        const lbl = document.createElement('div');
+        lbl.className = 'paint-label';
+        lbl.textContent = labelText;
+        wrap.appendChild(lbl);
+
+        const row = document.createElement('div');
+        row.className = 'visual-btn-row';
+        for (const opt of options) {
+          const active = currentId === opt.id;
+          const btn = document.createElement('button');
+          btn.className = 'toggle-tile compact' + (active ? ' active' : '');
+          const nameTxt = t(`${labelPrefix}.${opt.id}`);
+          btn.textContent = active ? `✓ ${nameTxt}` : `${nameTxt}${opt.cost > 0 ? ` (${opt.cost} €)` : ''}`;
+          btn.disabled = !active && this.money < opt.cost;
+          btn.addEventListener('click', () => {
+            if (active || this.money < opt.cost) return;
+            this.money -= opt.cost;
+            u[fieldKey] = opt.id;
+            this.applyUpgradesToVehicle(v);
+            this._save();
+            this._renderUI();
+          });
+          row.appendChild(btn);
+        }
+        wrap.appendChild(row);
+        elVisuals.appendChild(wrap);
+      };
+
+      addOptionGroup(t('tuningSpoilerLabel'), SPOILER_OPTIONS, u.spoiler || 'none', 'spoiler', 'spoilers');
+      addOptionGroup(t('tuningRimsLabel'), RIM_OPTIONS, u.rimStyle || 'stock', 'rimStyle', 'rims');
+      addOptionGroup(t('tuningHeadlightLabel'), HEADLIGHT_OPTIONS, u.headlightColor || 'warm', 'headlightColor', 'headlights');
     }
   }
 }

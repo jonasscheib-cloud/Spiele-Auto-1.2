@@ -7,11 +7,17 @@ import {
   resolveCollisions,
 } from './worldData.js';
 import { sound } from './audio.js';
+import {
+  buildSpoilerMesh,
+  applyRimVariantToWheels,
+  applyHeadlightColorOption,
+} from './tuningParts.js';
 
-// 5 brand-new vehicles replacing all previous 4 vehicles completely
+// 5 brand-new vehicles with distinct drivetrains (RWD, FWD, AWD)
 export const VEHICLE_PRESETS = [
   {
     id: 'sportwagen',
+    drivetrain: 'RWD',
     price: 7500,
     color: 0xdc2626,
     accent: 0x111827,
@@ -36,6 +42,7 @@ export const VEHICLE_PRESETS = [
   },
   {
     id: 'gklasse',
+    drivetrain: 'AWD',
     price: 9000,
     color: 0x2f4f38,
     accent: 0x14171c,
@@ -60,6 +67,7 @@ export const VEHICLE_PRESETS = [
   },
   {
     id: 'aklasse',
+    drivetrain: 'FWD',
     price: 0,
     color: 0x3b82f6,
     accent: 0x1e293b,
@@ -84,6 +92,7 @@ export const VEHICLE_PRESETS = [
   },
   {
     id: 'suv',
+    drivetrain: 'AWD',
     price: 2500,
     color: 0x64748b,
     accent: 0x1f2937,
@@ -108,6 +117,7 @@ export const VEHICLE_PRESETS = [
   },
   {
     id: 'mklasse',
+    drivetrain: 'AWD',
     price: 4500,
     color: 0x1e293b,
     accent: 0xcbd5e1,
@@ -250,7 +260,14 @@ export class Vehicle {
     this.yaw = preset.startYaw;
     this.vel = new THREE.Vector3();
     this.speed = 0;
+    this.lateralSpeed = 0;
     this.steerAngle = 0;
+
+    // Turbo-Boost with Cooldown state
+    this.boostCharge = 1.0; // 0..1
+    this.boostCooldown = 0; // seconds remaining before boost can re-engage
+    this.boostCooldownMax = 4.0;
+    this.isBoosting = false;
 
     // Lighting state: lightMode 0 = OFF, 1 = Low Beam, 2 = High Beam
     this.lightMode = 0;
@@ -284,6 +301,12 @@ export class Vehicle {
     this.partMeshes = {};
     this.steeringWheel = null;
     this.wipers = [];
+    this.spoilerGroup = null;
+    this.tuningVisuals = {
+      spoiler: 'none',
+      rimStyle: 'stock',
+      headlightColor: 'warm',
+    };
 
     this.upgradeStats = {
       speedMult: 1,
@@ -298,6 +321,25 @@ export class Vehicle {
     this.group.position.copy(this.pos);
     this.group.rotation.y = this.yaw;
     scene.add(this.group);
+  }
+
+  setVisualTuning({ spoiler, rimStyle, headlightColor } = {}) {
+    if (spoiler !== undefined && spoiler !== this.tuningVisuals.spoiler) {
+      this.tuningVisuals.spoiler = spoiler;
+      if (this.spoilerGroup) {
+        this.bodyGroup.remove(this.spoilerGroup);
+      }
+      this.spoilerGroup = buildSpoilerMesh(this.preset, spoiler);
+      this.bodyGroup.add(this.spoilerGroup);
+    }
+    if (rimStyle !== undefined) {
+      this.tuningVisuals.rimStyle = rimStyle;
+      applyRimVariantToWheels(this.wheelEntries, rimStyle);
+    }
+    if (headlightColor !== undefined) {
+      this.tuningVisuals.headlightColor = headlightColor;
+      applyHeadlightColorOption(this.headlightMat, this.spotLights, headlightColor);
+    }
   }
 
   setOwned(owned) {
@@ -844,10 +886,13 @@ export class Vehicle {
     // 4 Independent Suspension Wheels
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 });
     const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.22 });
+    const rimAccentMat = new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.7, roughness: 0.25 });
     const wGeo = new THREE.CylinderGeometry(p.wheelRadius, p.wheelRadius, 0.4, 16);
     wGeo.rotateZ(Math.PI / 2);
     const rGeo = new THREE.CylinderGeometry(p.wheelRadius * 0.6, p.wheelRadius * 0.6, 0.42, 10);
     rGeo.rotateZ(Math.PI / 2);
+    const accentGeo = new THREE.TorusGeometry(p.wheelRadius * 0.48, 0.04, 6, 12);
+    accentGeo.rotateY(Math.PI / 2);
 
     const xOff = p.width * 0.51;
     const zFront = p.length * 0.32;
@@ -866,12 +911,17 @@ export class Vehicle {
       const tire = new THREE.Mesh(wGeo, tireMat);
       tire.castShadow = true;
       const rim = new THREE.Mesh(rGeo, rimMat);
-      wheel.add(tire, rim);
+      const rimAccent = new THREE.Mesh(accentGeo, rimAccentMat);
+      rimAccent.position.x = Math.sign(wc.x) * 0.21;
+      rimAccent.visible = false;
+      wheel.add(tire, rim, rimAccent);
       pivot.add(wheel);
       this.group.add(pivot);
       this.wheelEntries.push({
         pivot,
         wheel,
+        rimMat,
+        rimAccentMesh: rimAccent,
         x: wc.x,
         z: wc.z,
         front: wc.front,
@@ -963,22 +1013,43 @@ export class Vehicle {
       this.rightDoorPivot.rotation.y = this.doorAnim * 1.15;
     }
 
-    // Surface + Upgrade + Wheel Damage + Rain physics modifiers
+    // Surface + Drivetrain (RWD/FWD/AWD) + Upgrade + Wheel Damage + Rain physics modifiers
     const u = this.upgradeStats;
-    const rainGripMult = isRaining ? 0.84 : 1.0;
+    const drive = p.drivetrain || 'AWD';
+
+    // Dynamic tire grip based on surface + rain weather + drivetrain
+    let rainGripMult = 1.0;
+    let rainAccelMult = 1.0;
+    if (isRaining) {
+      if (drive === 'AWD') {
+        rainGripMult = 0.88;
+        rainAccelMult = 0.94;
+      } else if (drive === 'FWD') {
+        rainGripMult = 0.80;
+        rainAccelMult = 0.88;
+      } else {
+        // RWD is noticeably livelier / more slippery on wet asphalt
+        rainGripMult = 0.72;
+        rainAccelMult = 0.85;
+      }
+    }
+
     const wheelHealthFactor = 0.55 + 0.45 * (this.parts.wheels.hp / 100);
-    const effMudRes = Math.min(0.98, p.mudResistance + u.mudBonus);
-    const effSandBonus = p.sandBonus + u.sandBonus;
+    const effMudRes = Math.min(0.98, p.mudResistance + u.mudBonus + (drive === 'AWD' ? 0.14 : 0));
+    const effSandBonus = p.sandBonus + u.sandBonus + (drive === 'AWD' ? 0.08 : 0);
     let maxSpeedMult = surf.maxSpeedMult * wheelHealthFactor;
     let drag = surf.drag;
     let lateralGrip = surf.lateralGrip * p.gripMult * wheelHealthFactor * rainGripMult * (1 + (u.handlingMult - 1) * 0.5);
+    let longGrip = surf.grip * rainAccelMult;
 
     if (surf.isMud) {
       maxSpeedMult = THREE.MathUtils.lerp(surf.maxSpeedMult, 0.96, effMudRes) * wheelHealthFactor;
       drag = THREE.MathUtils.lerp(surf.drag, 0.1, effMudRes);
-      lateralGrip = THREE.MathUtils.lerp(surf.lateralGrip, 0.85, effMudRes) * wheelHealthFactor;
+      lateralGrip = THREE.MathUtils.lerp(surf.lateralGrip, 0.85, effMudRes) * wheelHealthFactor * (isRaining ? 0.88 : 1.0);
+      longGrip = THREE.MathUtils.lerp(0.45, 0.95, effMudRes);
     } else if (surf.isSand) {
       maxSpeedMult = Math.min(1.12, surf.maxSpeedMult + effSandBonus) * wheelHealthFactor;
+      longGrip *= drive === 'AWD' ? 1.05 : 0.88;
     }
 
     const forward = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
@@ -990,7 +1061,7 @@ export class Vehicle {
     let throttle = 0;
     let steerInput = 0;
     let handbrake = false;
-    let boost = false;
+    let wantBoost = false;
 
     if (isControlled && input) {
       if (input.forward) throttle += 1;
@@ -998,21 +1069,47 @@ export class Vehicle {
       if (input.left) steerInput += 1;
       if (input.right) steerInput -= 1;
       handbrake = input.handbrake;
-      boost = input.boost;
+      wantBoost = input.boost;
     }
 
     // Stall if out of fuel or engine damaged!
     const outOfFuel = this.fuel <= 0;
     if (this.engineDamaged || outOfFuel) {
       throttle = 0;
-      boost = false;
+      wantBoost = false;
     }
+
+    // === TURBO-BOOST WITH COOLDOWN ===
+    const cooldownDuration = Math.max(1.8, 4.0 - u.boostBonus * 8.0);
+    this.boostCooldownMax = cooldownDuration;
+    if (this.boostCooldown > 0) {
+      this.boostCooldown = Math.max(0, this.boostCooldown - dt);
+    }
+
+    let boost = false;
+    if (wantBoost && throttle > 0 && this.boostCooldown <= 0 && this.boostCharge > 0.04) {
+      boost = true;
+      const drainRate = Math.max(0.24, 0.42 - u.boostBonus * 0.55); // ~2.4s to 4.1s full burst
+      this.boostCharge = Math.max(0, this.boostCharge - drainRate * dt);
+      if (this.boostCharge <= 0.01) {
+        this.boostCharge = 0;
+        this.boostCooldown = cooldownDuration;
+      }
+    } else {
+      // Trigger short cooldown if player stopped boosting with low charge
+      if (this.isBoosting && this.boostCharge < 0.35 && this.boostCooldown <= 0) {
+        this.boostCooldown = cooldownDuration * 0.65;
+      }
+      const rechargeRate = this.boostCooldown > 0 ? 0.16 : 0.28 + u.boostBonus * 0.6;
+      this.boostCharge = Math.min(1, this.boostCharge + rechargeRate * dt);
+    }
+    this.isBoosting = boost;
 
     // Fuel consumption when controlled & driving
     if (isControlled && !outOfFuel && !this.engineDamaged) {
       const burn =
         p.fuelBurnRate *
-        (0.06 + Math.abs(throttle) * 0.72 + (boost && throttle !== 0 ? 0.55 : 0)) *
+        (0.06 + Math.abs(throttle) * 0.72 + (boost && throttle !== 0 ? 0.65 : 0)) *
         dt;
       this.fuel = Math.max(0, this.fuel - burn);
     }
@@ -1022,10 +1119,38 @@ export class Vehicle {
       steerInput += 0.12 * (1 - this.parts.wheels.hp / 50);
     }
 
-    const boostSpeedMult = boost ? 1.2 + u.boostBonus : 1.0;
+    // Drivetrain-specific handling & traction dynamics:
+    // - RWD: punchy launch (+10% accel), tail steps out under throttle in corners (fun drifting!)
+    // - FWD: mild understeer under full throttle in sharp turns, stable exit
+    // - AWD: high corner-exit traction & balanced drift stability
+    let driveAccelMult = 1.0;
+    let driveTurnMult = 1.0;
+    if (drive === 'RWD') {
+      driveAccelMult = 1.1;
+      if (throttle > 0 && Math.abs(steerInput) > 0.15 && forwardSpeed > 10) {
+        lateralGrip *= isRaining ? 0.68 : 0.78;
+        driveTurnMult = 1.14;
+      }
+    } else if (drive === 'FWD') {
+      driveAccelMult = 0.98;
+      if (throttle > 0 && Math.abs(steerInput) > 0.15 && forwardSpeed > 14) {
+        // Slight understeer under full throttle on front wheels
+        driveTurnMult = 0.86;
+        lateralGrip *= 1.06;
+      }
+    } else {
+      // AWD: strong corner-exit grip & pull
+      driveAccelMult = 1.06;
+      if (throttle > 0 && Math.abs(steerInput) > 0.15) {
+        lateralGrip *= 1.12;
+        driveTurnMult = 1.03;
+      }
+    }
+
+    const boostSpeedMult = boost ? 1.24 + u.boostBonus : 1.0;
     const topSpeed = p.maxSpeed * u.speedMult * maxSpeedMult * boostSpeedMult;
-    const accelRate = p.accel * u.accelMult * surf.grip * (boost ? 1.35 + u.boostBonus : 1.0);
-    const brakeRate = p.brake * u.handlingMult;
+    const accelRate = p.accel * u.accelMult * driveAccelMult * longGrip * (boost ? 1.45 + u.boostBonus : 1.0);
+    const brakeRate = p.brake * u.handlingMult * (isRaining ? 0.86 : 1.0);
 
     this.isBraking = false;
 
@@ -1054,7 +1179,7 @@ export class Vehicle {
       const hb = 26 * dt;
       if (Math.abs(forwardSpeed) <= hb) forwardSpeed = 0;
       else forwardSpeed -= Math.sign(forwardSpeed) * hb;
-      lateralGrip *= 0.35;
+      lateralGrip *= drive === 'RWD' ? 0.28 : 0.35;
     }
 
     forwardSpeed *= Math.max(0, 1 - drag * 1.4 * dt);
@@ -1072,13 +1197,14 @@ export class Vehicle {
     const speedFactor = Math.min(1, Math.abs(forwardSpeed) / 7);
     const dirSign = forwardSpeed >= -0.1 ? 1 : -1;
     const highSpeedDamp = 1 / (1 + Math.abs(forwardSpeed) * 0.014);
-    this.yaw += steerInput * p.turnSpeed * u.handlingMult * speedFactor * highSpeedDamp * dirSign * dt;
+    this.yaw += steerInput * p.turnSpeed * driveTurnMult * u.handlingMult * speedFactor * highSpeedDamp * dirSign * dt;
 
     forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
-    const latDamp = Math.exp(-lateralGrip * 9.5 * dt);
+    const latDamp = Math.exp(-lateralGrip * 9.2 * dt);
     lateralSpeed *= latDamp;
+    this.lateralSpeed = lateralSpeed;
 
     this.vel.copy(forward).multiplyScalar(forwardSpeed).addScaledVector(right, lateralSpeed);
     this.speed = forwardSpeed;
@@ -1095,7 +1221,6 @@ export class Vehicle {
       const pushX = this.pos.x - (prevX + this.vel.x * dt);
       const pushZ = this.pos.z - (prevZ + this.vel.z * dt);
       const pLen = Math.hypot(pushX, pushZ) || 1;
-      // Impact normal points into the car; invert to get hit side in car local space
       const hitDirX = -pushX / pLen;
       const hitDirZ = -pushZ / pLen;
       const localX = hitDirX * right.x + hitDirZ * right.z;
@@ -1145,16 +1270,19 @@ export class Vehicle {
     const sortedH = [...wheelGroundHeights].sort((a, b) => b - a);
     const supportY = (sortedH[0] + sortedH[1] + sortedH[2]) / 3;
 
-    if (this.pos.y > supportY + 0.04) {
+    if (this.pos.y > supportY + 0.06 || this.velY > 0.5) {
       this.velY -= 22 * dt;
       this.pos.y += this.velY * dt;
+      this.isAirborne = this.pos.y > supportY + 0.45;
       if (this.pos.y < supportY) {
         this.pos.y = supportY;
         this.velY = 0;
+        this.isAirborne = false;
       }
     } else {
       this.pos.y = THREE.MathUtils.lerp(this.pos.y, supportY, Math.min(1, dt * 16));
       this.velY = 0;
+      this.isAirborne = false;
     }
 
     const clampH = (h) => THREE.MathUtils.clamp(h, this.pos.y - 0.65, this.pos.y + 0.45);
@@ -1163,7 +1291,6 @@ export class Vehicle {
     const cRL = clampH(wheelGroundHeights[2]);
     const cRR = clampH(wheelGroundHeights[3]);
 
-    // Add realistic dynamic body roll from cornering (scaled by vehicle CoG!)
     const cornerRoll = THREE.MathUtils.clamp(
       -steerInput * Math.min(1, Math.abs(forwardSpeed) / 28) * 0.075 * p.cogRoll,
       -0.14,
@@ -1192,9 +1319,26 @@ export class Vehicle {
     // Taillights & Brake lights glow
     this.brakeLightMat.emissiveIntensity = this.isBraking ? 2.5 : this.lightMode > 0 ? 0.7 : 0.1;
 
-    // Particles
+    // Particles (including blue turbo boost flame!)
+    if (particles && boost && Math.random() < 0.85) {
+      const bx = this.pos.x - forward.x * (p.length * 0.52);
+      const bz = this.pos.z - forward.z * (p.length * 0.52);
+      particles.emit(
+        bx + (Math.random() - 0.5) * 0.4,
+        this.pos.y + p.rideHeight + 0.15,
+        bz + (Math.random() - 0.5) * 0.4,
+        -forward.x * 6,
+        0.4,
+        -forward.z * 6,
+        Math.random() > 0.4 ? 0x38bdf8 : 0xf97316,
+        0.75,
+        0.25,
+        false
+      );
+    }
+
     if (particles && Math.abs(forwardSpeed) > 4) {
-      const drifting = Math.abs(lateralSpeed) > 3.5 || handbrake;
+      const drifting = Math.abs(lateralSpeed) > 3.2 || handbrake;
       if (surf.waterDepth > 0.15 && Math.random() < 0.7) {
         this._emitRearWheelParticle(particles, forward, right, 0xbae6fd, 1.0, 0.5);
       } else if (surf.isMud && Math.random() < 0.65) {
@@ -1202,7 +1346,7 @@ export class Vehicle {
       } else if (surf.isSand && (Math.random() < 0.45 || drifting)) {
         this._emitRearWheelParticle(particles, forward, right, 0xd9b36c, 1.1, 0.7);
       } else if (drifting && Math.random() < 0.6) {
-        this._emitRearWheelParticle(particles, forward, right, 0xe2e8f0, 0.85, 0.5);
+        this._emitRearWheelParticle(particles, forward, right, isRaining ? 0x94a3b8 : 0xe2e8f0, 0.85, 0.5);
       }
     }
 

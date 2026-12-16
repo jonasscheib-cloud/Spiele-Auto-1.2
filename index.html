@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spiele Auto 1.4 — Open-World 3D</title>
+  <title>Spiele Auto 1.5 — Open-World 3D</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231e293b'/><rect x='6' y='13' width='20' height='8' rx='2' fill='%23ef4444'/><circle cx='11' cy='22' r='3' fill='%23f8fafc'/><circle cx='21' cy='22' r='3' fill='%23f8fafc'/></svg>" />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
@@ -13,12 +13,12 @@
   <!-- First-Person Center Crosshair -->
   <div id="crosshair" class="hidden"></div>
 
-  <!-- Toast Banner (Stunts, Radar, Sleep, Coffee, Safe, Jobs) -->
+  <!-- Toast Banner (Stunts, Radar, Sleep, Coffee, Safe, Jobs, Collectibles) -->
   <div id="toast-banner" class="hidden"></div>
 
   <!-- HUD -->
   <div id="hud">
-    <!-- Top Left: Biome, Time, Money, Settings & Language -->
+    <!-- Top Left: Biome, Time, Money, Collectibles, Settings & Language -->
     <div id="top-left" class="panel">
       <div class="row">
         <span class="badge" id="biome-badge">Stadt</span>
@@ -30,6 +30,7 @@
       <div class="row sub-row">
         <span id="time-display">12:00</span>
         <span id="mode-display">Im Fahrzeug</span>
+        <span id="collectible-display" class="collectible-pill" title="Sammelobjekte">★ 0/15</span>
         <span id="money-display" class="money-pill">300 €</span>
       </div>
     </div>
@@ -45,7 +46,7 @@
       </div>
     </div>
 
-    <!-- Top Center: Active Taxi / Courier / VIP Job HUD -->
+    <!-- Top Center: Active Job / Patrol / Tow / Time Trial HUD -->
     <div id="job-hud" class="panel hidden">
       <div id="job-title">Taxi-Fahrt</div>
       <div id="job-info">Zeit: 60s · Bonus: 220 €</div>
@@ -70,10 +71,13 @@
         <span><i style="background:#8899aa"></i><span data-i18n="legendAirport">Flughafen</span></span>
         <span><i style="background:#f97316"></i><span data-i18n="legendGarage">Werkstatt</span></span>
         <span><i style="background:#06b6d4"></i><span data-i18n="legendGas">Tankstelle</span></span>
+        <span><i style="background:#2563eb"></i><span data-i18n="legendPolice">Polizei</span></span>
         <span><i style="background:#8b5cf6"></i><span data-i18n="legendDealer">Autohaus</span></span>
         <span><i style="background:#facc15"></i><span data-i18n="legendHouse">Haus</span></span>
         <span><i style="background:#fde047"></i><span data-i18n="legendJob">Taxi/Kurier</span></span>
+        <span><i style="background:#f59e0b"></i><span data-i18n="legendTow">Abschlepp.</span></span>
         <span><i style="background:#22c55e"></i><span data-i18n="legendRace">Rennen</span></span>
+        <span><i style="background:#e879f9"></i><span data-i18n="legendTimeTrial">Zeitfahren</span></span>
       </div>
     </div>
 
@@ -91,21 +95,24 @@
       <div id="controls-body">
         <div><kbd>W A S D</kbd> <span data-i18n="ctrlMove">Fahren / Laufen</span></div>
         <div><kbd>Space</kbd> <span data-i18n="ctrlSpace">Handbremse (Drift) / Springen</span></div>
-        <div><kbd>Shift</kbd> <span data-i18n="ctrlShift">Sprinten / Boost</span></div>
-        <div><kbd>E</kbd> <span data-i18n="ctrlE">Interagieren / Einsteigen / Kaufen</span></div>
+        <div><kbd>Shift</kbd> <span data-i18n="ctrlShift">Sprinten / Turbo-Boost</span></div>
+        <div><kbd>E</kbd> <span data-i18n="ctrlE">Interagieren / Abschleppen / Jobs</span></div>
         <div><kbd>F</kbd> <span data-i18n="ctrlF">Ein- / Aussteigen</span> · <kbd>V</kbd> <span data-i18n="ctrlV">First-Person</span></div>
         <div><kbd>G</kbd> <span data-i18n="ctrlG">Gedrückt halten: Live-Tanken</span></div>
         <div><kbd>M</kbd> <span data-i18n="ctrlM">Auto-Menü · C = Cockpit · N = Regen</span></div>
         <div><kbd>L</kbd> <kbd>Q</kbd> <kbd>Y</kbd> <kbd>H</kbd> <span data-i18n="ctrlLights">Licht · Blinker · Warnbl.</span></div>
-        <div><kbd>T</kbd> <kbd>R</kbd> <kbd>P</kbd> <span data-i18n="ctrlMisc">Zeit · Reset · Menü (P/Esc)</span></div>
+        <div><kbd>T</kbd> <kbd>R</kbd> <kbd>P</kbd> <kbd>F11</kbd> <span data-i18n="ctrlMisc">Zeit · Reset · Menü · Vollbild</span></div>
       </div>
     </div>
 
-    <!-- Bottom Right: Tacho (km/h), Fuel Gauge, Blinkers, Integrity & Quick Actions -->
+    <!-- Bottom Right: Tacho (km/h), Drivetrain, Turbo Boost, Fuel Gauge, Blinkers & Quick Actions -->
     <div id="speed-panel" class="panel">
       <div class="veh-header-row">
         <span id="blinker-left-ind" class="blinker-arrow">◀</span>
-        <span id="vehicle-name">A-Klasse</span>
+        <span class="veh-title-wrap">
+          <span id="vehicle-name">A-Klasse</span>
+          <span id="drivetrain-badge" class="drive-pill">FWD</span>
+        </span>
         <span id="blinker-right-ind" class="blinker-arrow">▶</span>
       </div>
 
@@ -126,7 +133,7 @@
         </div>
       </div>
 
-      <!-- Fuel Gauge & Integrity Bar -->
+      <!-- Fuel Gauge, Integrity & Turbo Boost Bar -->
       <div id="vehicle-gauges">
         <div class="gauge-row">
           <span class="gauge-label"><span data-i18n="fuelLabel">Tank</span>: <strong id="fuel-text">100%</strong></span>
@@ -134,6 +141,12 @@
         </div>
         <div class="fuel-bar-bg">
           <div id="fuel-bar"></div>
+        </div>
+        <div class="gauge-row turbo-row">
+          <span class="gauge-label"><span data-i18n="turboLabel">Turbo</span>: <strong id="turbo-text">Bereit</strong></span>
+        </div>
+        <div class="fuel-bar-bg turbo-bar-bg">
+          <div id="turbo-bar"></div>
         </div>
       </div>
 
@@ -244,15 +257,18 @@
 
   <!-- Garage / Werkstatt Tuning Modal -->
   <div id="garage-overlay" class="modal-backdrop hidden">
-    <div class="modal-card">
+    <div class="modal-card wide-modal">
       <div class="modal-header">
         <h2 id="garage-title">Werkstatt</h2>
         <span id="garage-money" class="money-pill big">300 €</span>
       </div>
-      <div id="garage-upgrades" class="upgrades-list"></div>
-      <div class="paint-section">
-        <div class="paint-label" data-i18n="paintLabel">Lackierung wechseln (100 €)</div>
-        <div id="garage-paints" class="paint-row"></div>
+      <div class="modal-scroll-body">
+        <div id="garage-upgrades" class="upgrades-list"></div>
+        <div class="paint-section">
+          <div class="paint-label" data-i18n="paintLabel">Lackierung wechseln (100 €)</div>
+          <div id="garage-paints" class="paint-row"></div>
+        </div>
+        <div id="garage-visuals" class="visual-tuning-section"></div>
       </div>
       <button id="garage-close" class="primary-btn" data-i18n="continueDriving">Weiterfahren</button>
     </div>
@@ -268,48 +284,83 @@
     </div>
   </div>
 
-  <!-- Settings / Pause Modal (Language DE/EN/FR, Weather & Audio Options) -->
+  <!-- Settings / Pause Modal (Language DE/EN/FR, Time, Weather, Fullscreen, Audio, Stats & Savegame) -->
   <div id="settings-overlay" class="modal-backdrop hidden">
-    <div class="modal-card">
+    <div class="modal-card wide-modal">
       <div class="modal-header">
         <h2 data-i18n="settingsTitle">Einstellungen</h2>
         <button id="settings-x" class="hud-mini-btn">✕</button>
       </div>
 
-      <div class="settings-section">
-        <div class="paint-label" data-i18n="languageLabel">Sprache / Language / Langue</div>
-        <div class="lang-btn-row">
-          <button id="lang-opt-de" class="toggle-tile compact" data-lang="de">Deutsch (DE)</button>
-          <button id="lang-opt-en" class="toggle-tile compact" data-lang="en">English (EN)</button>
-          <button id="lang-opt-fr" class="toggle-tile compact" data-lang="fr">Français (FR)</button>
+      <div class="modal-scroll-body">
+        <div class="settings-section">
+          <div class="paint-label" data-i18n="languageLabel">Sprache / Language / Langue</div>
+          <div class="lang-btn-row">
+            <button id="lang-opt-de" class="toggle-tile compact" data-lang="de">Deutsch (DE)</button>
+            <button id="lang-opt-en" class="toggle-tile compact" data-lang="en">English (EN)</button>
+            <button id="lang-opt-fr" class="toggle-tile compact" data-lang="fr">Français (FR)</button>
+          </div>
         </div>
-      </div>
 
-      <div class="settings-section">
-        <div class="paint-label" data-i18n="weatherTitle">Wetter</div>
-        <button id="weather-toggle-btn" class="toggle-tile" style="width:100%;">
-          <span data-i18n="weatherTitle">Wetter</span>
-          <strong id="weather-toggle-state">Sonnig</strong>
-        </button>
-      </div>
+        <div class="settings-section">
+          <div class="paint-label" data-i18n="displayTitle">Anzeige &amp; Wetter</div>
+          <div class="save-btn-row" style="margin-bottom:8px;">
+            <button id="fullscreen-toggle-btn" class="toggle-tile compact">
+              <span data-i18n="fullscreenBtn">Vollbild (F11)</span>
+            </button>
+            <button id="weather-toggle-btn" class="toggle-tile compact">
+              <span data-i18n="weatherTitle">Wetter</span>: <strong id="weather-toggle-state">Sonnig</strong>
+            </button>
+          </div>
+        </div>
 
-      <div class="settings-section">
-        <div class="paint-label" data-i18n="audioTitle">Audio &amp; Sounds</div>
-        <button id="audio-toggle-btn" class="toggle-tile" style="width:100%;margin-bottom:10px;">
-          <span data-i18n="soundEnabled">Sound aktiviert</span>
-          <strong id="audio-toggle-state">AN</strong>
-        </button>
-        <div class="slider-row">
-          <label for="vol-master"><span data-i18n="masterVol">Gesamtlautstärke</span> <strong id="vol-master-val">75%</strong></label>
-          <input id="vol-master" type="range" min="0" max="100" value="75" />
+        <div class="settings-section">
+          <div class="paint-label" data-i18n="timeControlTitle">Tag-Nacht-Zyklus &amp; Tageszeit</div>
+          <div class="lang-btn-row" style="margin-bottom:6px;">
+            <button id="time-speed-0" class="toggle-tile compact" data-speed="0" data-i18n="timePaused">Pause</button>
+            <button id="time-speed-1" class="toggle-tile compact" data-speed="1" data-i18n="timeNormal">Normal (1x)</button>
+            <button id="time-speed-3" class="toggle-tile compact" data-speed="3" data-i18n="timeFast">Schnell (3x)</button>
+          </div>
+          <div class="visual-btn-row">
+            <button id="time-preset-dawn" class="toggle-tile compact" data-hour="6.5" data-i18n="timeDawn">Morgen</button>
+            <button id="time-preset-noon" class="toggle-tile compact" data-hour="12.5" data-i18n="timeNoon">Mittag</button>
+            <button id="time-preset-sunset" class="toggle-tile compact" data-hour="19.2" data-i18n="timeSunset">Abend</button>
+            <button id="time-preset-night" class="toggle-tile compact" data-hour="23.0" data-i18n="timeNight">Nacht</button>
+          </div>
         </div>
-        <div class="slider-row">
-          <label for="vol-engine"><span data-i18n="engineVol">Motor &amp; Fahren</span> <strong id="vol-engine-val">65%</strong></label>
-          <input id="vol-engine" type="range" min="0" max="100" value="65" />
+
+        <div class="settings-section">
+          <div class="paint-label" data-i18n="audioTitle">Audio &amp; Sounds</div>
+          <button id="audio-toggle-btn" class="toggle-tile" style="width:100%;margin-bottom:10px;">
+            <span data-i18n="soundEnabled">Sound aktiviert</span>
+            <strong id="audio-toggle-state">AN</strong>
+          </button>
+          <div class="slider-row">
+            <label for="vol-master"><span data-i18n="masterVol">Gesamtlautstärke</span> <strong id="vol-master-val">75%</strong></label>
+            <input id="vol-master" type="range" min="0" max="100" value="75" />
+          </div>
+          <div class="slider-row">
+            <label for="vol-engine"><span data-i18n="engineVol">Motor &amp; Fahren</span> <strong id="vol-engine-val">65%</strong></label>
+            <input id="vol-engine" type="range" min="0" max="100" value="65" />
+          </div>
+          <div class="slider-row">
+            <label for="vol-sfx"><span data-i18n="sfxVol">Effekte (Türen, Crash, Tank, UI)</span> <strong id="vol-sfx-val">85%</strong></label>
+            <input id="vol-sfx" type="range" min="0" max="100" value="85" />
+          </div>
         </div>
-        <div class="slider-row">
-          <label for="vol-sfx"><span data-i18n="sfxVol">Effekte (Türen, Crash, Tank, UI)</span> <strong id="vol-sfx-val">85%</strong></label>
-          <input id="vol-sfx" type="range" min="0" max="100" value="85" />
+
+        <div class="settings-section">
+          <div class="paint-label" data-i18n="statsTitle">Statistiken</div>
+          <div id="settings-stats-grid" class="stats-grid"></div>
+        </div>
+
+        <div class="settings-section">
+          <div class="paint-label" data-i18n="saveTitle">Speicherstand (Auto-Save)</div>
+          <div class="save-btn-row">
+            <button id="save-export-btn" class="toggle-tile compact" data-i18n="saveExportBtn">Exportieren (JSON)</button>
+            <button id="save-import-btn" class="toggle-tile compact" data-i18n="saveImportBtn">Importieren (JSON)</button>
+            <button id="save-reset-btn" class="toggle-tile compact danger" data-i18n="saveResetBtn">Zurücksetzen</button>
+          </div>
         </div>
       </div>
 
@@ -321,7 +372,7 @@
   <div id="start-overlay">
     <div class="start-card">
       <div class="modal-header">
-        <h1 data-i18n="title">SPIELE AUTO 1.4</h1>
+        <h1 data-i18n="title">SPIELE AUTO 1.5</h1>
         <div class="row">
           <button id="start-lang-btn" class="hud-mini-btn">DE</button>
           <button id="start-settings-btn" class="hud-mini-btn" data-i18n="settingsBtn">Einstellungen</button>

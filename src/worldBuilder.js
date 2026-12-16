@@ -492,8 +492,8 @@ function buildCity(scene, rng, nightEmissives) {
       // Skip blocks too close to ocean coast
       if (getIslandMask(bx, bz).margin < 65) continue;
 
-      // Reserve clean plots for the Car Dealership (-50, -142) and Buyable City House (-238, -142)
-      if ((bx === -50 && bz === -142) || (bx === -238 && bz === -142)) {
+      // Reserve clean plots for the Car Dealership (-50, -142), Buyable City House (-238, -142), and Police Station (-50, -238)
+      if ((bx === -50 && bz === -142) || (bx === -238 && bz === -142) || (bx === -50 && bz === -238)) {
         continue;
       }
 

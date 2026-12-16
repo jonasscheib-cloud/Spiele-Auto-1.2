@@ -1,17 +1,60 @@
 {
-  "name": "spile-auto",
+  "name": "spiele-auto-1.2",
+  "productName": "Spiele Auto 1.5",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.5.0",
+  "description": "Open-World 3D-Autospiel als eigenständige Desktop-App (Three.js + Electron)",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "dev:desktop": "vite build && electron .",
+    "start": "vite build && electron .",
+    "start:fast": "electron .",
+    "build:web": "vite build && node scripts/build-standalone.mjs",
+    "build": "vite build && node scripts/build-standalone.mjs && electron-builder --dir",
+    "dist": "vite build && node scripts/build-standalone.mjs && electron-builder",
     "preview": "vite preview"
   },
   "dependencies": {
     "three": "^0.170.0"
   },
   "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8",
     "vite": "^6.0.0"
+  },
+  "build": {
+    "appId": "com.jonasscheib.spieleauto",
+    "productName": "Spiele Auto 1.5",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        "portable",
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "dir"
+      ],
+      "category": "Game",
+      "icon": "build/icon.png"
+    },
+    "mac": {
+      "target": [
+        "dir"
+      ],
+      "icon": "build/icon.png"
+    }
   }
 }
