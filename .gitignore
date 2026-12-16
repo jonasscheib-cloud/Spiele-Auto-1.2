@@ -4,6 +4,7 @@ release/
 dist-electron/
 *.AppImage
 *.exe
+!windows-app/*.exe
 *.deb
 *.dmg
 *.log
