@@ -155,6 +155,8 @@ export class Minimap {
         } else if (margin > 0) {
           if (h < -1.65) {
             r = 56; g = 104; b = 82; // Swamp / river water
+          } else if (wx >= PORT_AREA.xMin && wx <= PORT_AREA.xMax && wz >= PORT_AREA.zMin && wz <= PORT_AREA.zMax) {
+            r = 124; g = 136; b = 150; // Zone 2 Industrial Port concrete
           } else if (margin < 54) {
             r = 228; g = 204; b = 148; // Sandy beach
           } else if (h > 260) {
@@ -181,7 +183,13 @@ export class Minimap {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(off, 0, 0, size, size);
 
-    // 2. Zone 1: #02 Mountain Switchback Pass Road
+    // 2. Buildings footprint (Zone 1 & Zone 2)
+    ctx.fillStyle = '#94a3b8';
+    for (const b of buildings) {
+      ctx.fillRect(toMap(b.x - b.w / 2), toMap(b.z - b.d / 2), Math.max(1.5, sc(b.w)), Math.max(1.5, sc(b.d)));
+    }
+
+    // 3. Zone 1: #02 Mountain Switchback Pass Road
     if (MOUNTAIN_ROAD_PTS.length >= 2) {
       ctx.save();
       ctx.strokeStyle = '#a89070';
@@ -200,7 +208,7 @@ export class Minimap {
       ctx.restore();
     }
 
-    // 3. 500m Coordinate Debug Grid (0m .. 4200m)
+    // 4. 500m Coordinate Debug Grid (0m .. 4200m)
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
     ctx.lineWidth = Math.max(1, size / 700);
@@ -237,6 +245,7 @@ export class Minimap {
 
       const regions = [
         ['Zone 1: Berg (410m)', MOUNTAIN_PEAK.x, MOUNTAIN_PEAK.z],
+        ['Zone 2: Hafen', 520, 4200 - 2050],
         ['Sumpf / Fluss', 1120, 4200 - 1020],
         ['Insel (SO)', SMALL_ISLAND.cx, SMALL_ISLAND.cz],
       ];
@@ -245,22 +254,26 @@ export class Minimap {
         ctx.fillText(label, toMap(rx), toMap(rz));
       }
 
-      // Zone 1 POI Badges (#01, #02, #03)
+      // Active POI Badges (Zone 1 & Zone 2)
       const badgeFont = Math.max(10, Math.round(11 * (size / 900)));
       ctx.font = `700 ${badgeFont}px system-ui, -apple-system, sans-serif`;
-      const z1Badges = [
-        ['#01', MOUNTAIN_PEAK.x, MOUNTAIN_PEAK.z],
-        ['#02', 780, 4200 - 3050],
-        ['#03', 1120, 4200 - 3740],
+      const badges = [
+        ['#01', MOUNTAIN_PEAK.x, MOUNTAIN_PEAK.z, false],
+        ['#02', 780, 4200 - 3050, false],
+        ['#03', 1120, 4200 - 3740, false],
+        ['#04', 390, 4200 - 2430, false],
+        ['#05', 640, 4200 - 2240, false],
+        ['#06', 540, 4200 - 1740, false],
+        ['#W3', 780, 4200 - 1540, true],
       ];
-      for (const [id, bx, bz] of z1Badges) {
+      for (const [id, bx, bz, isWorkshop] of badges) {
         const px = toMap(bx);
         const pz = toMap(bz);
         const tw = ctx.measureText(id).width + 8;
         const th = badgeFont + 4;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillStyle = isWorkshop ? 'rgba(234, 88, 12, 0.9)' : 'rgba(15, 23, 42, 0.85)';
         ctx.fillRect(px - tw / 2, pz - th / 2, tw, th);
-        ctx.fillStyle = '#fde047';
+        ctx.fillStyle = isWorkshop ? '#ffffff' : '#fde047';
         ctx.fillText(id, px, pz + 0.5);
       }
     }

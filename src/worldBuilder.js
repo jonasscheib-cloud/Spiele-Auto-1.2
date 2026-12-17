@@ -1,17 +1,19 @@
 import * as THREE from 'three';
-import { MAP_METRICS, MOUNTAIN_CONFIG, ZONE1_OBJECTS } from './mapConfig.js';
+import { MAP_METRICS, MOUNTAIN_CONFIG, ZONE1_OBJECTS, HARBOR_CONFIG, ZONE2_OBJECTS } from './mapConfig.js';
 import {
   WORLD_SIZE,
   HALF_WORLD,
   WATER_LEVEL,
   MOUNTAIN_PEAK,
   MOUNTAIN_ROAD_PTS,
+  PORT_AREA,
   SWAMP_LAKES,
   getIslandMask,
   getTerrainHeight,
   getLakeDepthFactor,
   getMudFactor,
   isOnMountainRoad,
+  isOnPortQuay,
   addBoxCollider,
   addCircleCollider,
   boxColliders,
@@ -132,10 +134,13 @@ export function buildWorld(scene) {
   // 2. Surrounding Ocean & Shallow Swamp Basin Water
   const { waterMesh } = buildBaseWater(scene);
 
-  // 3. ZONE 1 ONLY: #01 Mountain Summit, #02 Switchback Pass Road, #03 Viewpoint Lodge/Watchtower + Instanced Pines & Cliffs
+  // 3. ZONE 1: #01 Mountain Summit, #02 Switchback Pass Road, #03 Viewpoint Lodge/Watchtower + Instanced Pines & Cliffs
   const { summitBeacon } = buildZone1Mountain(scene, rng, buildingPositions);
 
-  // 4. Toggleable 500m Debug Coordinate Grid (0m .. 4200m)
+  // 4. ZONE 2: Industrial Port (#04 Terminal, #05 Warehouses, #06 Authority & Cranes, 450x180 Container Yard, Ships, #W3 Port Garage)
+  buildZone2Harbor(scene, rng, buildingPositions);
+
+  // 5. Toggleable 500m Debug Coordinate Grid (0m .. 4200m)
   const debugGridGroup = buildDebugGrid(scene, MAP_METRICS.gridSpacing || 500);
   debugGridGroup.visible = true;
 
@@ -196,6 +201,8 @@ function buildBaseTerrain(scene) {
       } else {
         c.set('#0f4c75');
       }
+    } else if (isOnPortQuay(x, z)) {
+      c.set('#7a8594'); // Zone 2 Industrial Port concrete
     } else if (isOnMountainRoad(x, z)) {
       c.set('#7a6c57'); // Gravel shoulder under switchback road
     } else if (margin < 56) {
@@ -574,6 +581,283 @@ function buildZone1Mountain(scene, rng, buildingPositions) {
   scene.add(trunks, crowns1, crowns2);
 
   return { summitBeacon };
+}
+
+// ============================================================================
+// ZONE 2: HAFEN / INDUSTRIAL PORT (X: 0..850m, Y: 1400..2600m)
+// - Quay & Main Berth (L=420m), Berth 1 (320m) & Berth 2 (240m) Cargo Ships
+// - Container Yard (450m x 180m, instanced stacked containers + colliders)
+// - #04 Port Terminal (110m x 75m)
+// - #05 Port Warehouses (165m x 80m)
+// - #06 Port Authority & 4 Verladekräne / Containerbrücken
+// - #W3 Port Garage / Hafenwerkstatt (55m x 40m at X:780, Y:1540) with lifts
+// ============================================================================
+function buildZone2Harbor(scene, rng, buildingPositions) {
+  const quayY = HARBOR_CONFIG.height ?? 2.6;
+  const quayMat = new THREE.MeshStandardMaterial({ color: 0x8b95a3, roughness: 0.86 });
+  const edgeYellowMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.65 });
+  const craneRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45, metalness: 0.4 });
+  const craneWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 });
+  const hallWallMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.72 });
+  const hallRoofMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65, metalness: 0.3 });
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+  const adminMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.6 });
+
+  // Concrete Quay Block (X: 220..850, Z: 1640..2720)
+  const quayW = PORT_AREA.xMax - PORT_AREA.xMin;
+  const quayD = PORT_AREA.zMax - PORT_AREA.zMin;
+  const quay = new THREE.Mesh(new THREE.BoxGeometry(quayW, 6.2, quayD), quayMat);
+  quay.position.set((PORT_AREA.xMin + PORT_AREA.xMax) / 2, quayY - 3.1, (PORT_AREA.zMin + PORT_AREA.zMax) / 2);
+  quay.receiveShadow = true;
+  scene.add(quay);
+
+  // Yellow safety edge stripe along West Quay Wall (Main Berth L=420m+)
+  const edgeStripe = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, quayD - 10), edgeYellowMat);
+  edgeStripe.position.set(PORT_AREA.xMin + 1.2, quayY + 0.06, (PORT_AREA.zMin + PORT_AREA.zMax) / 2);
+  scene.add(edgeStripe);
+
+  // 4 Container Gantry Cranes (#06) along West Quay Wall
+  for (const cr of HARBOR_CONFIG.cranes) {
+    const crane = new THREE.Group();
+    const legGeo = new THREE.BoxGeometry(3.4, 48, 3.4);
+    for (const [lx, lz] of [[-12, -12], [12, -12], [-12, 12], [12, 12]]) {
+      const leg = new THREE.Mesh(legGeo, craneRedMat);
+      leg.position.set(lx, 24, lz);
+      leg.castShadow = true;
+      crane.add(leg);
+    }
+    const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(28, 3.5, 28), craneRedMat);
+    crossBeam.position.y = 32;
+    const boom = new THREE.Mesh(new THREE.BoxGeometry(96, 4.8, 6.5), craneWhiteMat);
+    boom.position.set(-16, 48, 0);
+    boom.castShadow = true;
+    crane.add(crossBeam, boom);
+    crane.position.set(cr.x, quayY, cr.z);
+    scene.add(crane);
+    addBoxCollider(cr.x, cr.z, 26, 26);
+  }
+
+  // #04 Port Terminal (110m x 75m, Administration & Customs)
+  const pt = ZONE2_OBJECTS.find((o) => o.id === '#04');
+  if (pt) {
+    const grp = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(pt.width, pt.height, pt.length), adminMat);
+    body.position.y = pt.height / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(pt.width - 10, pt.height * 0.45, pt.length + 0.8), glassMat);
+    glass.position.y = pt.height * 0.55;
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(26, 5.5),
+      new THREE.MeshBasicMaterial({ map: createSignTexture('#04 PORT TERMINAL', '#0f172a', '#38bdf8') })
+    );
+    sign.position.set(0, pt.height - 3.5, pt.length / 2 + 0.6);
+    grp.add(body, glass, sign);
+    grp.position.set(pt.worldX, quayY, pt.worldZ);
+    scene.add(grp);
+    addBoxCollider(pt.worldX, pt.worldZ, pt.width + 2, pt.length + 2);
+    buildingPositions.push({ x: pt.worldX, z: pt.worldZ, w: pt.width, d: pt.length });
+  }
+
+  // #05 Port Warehouses / Hafenhallen (165m x 80m)
+  const wh = ZONE2_OBJECTS.find((o) => o.id === '#05');
+  if (wh) {
+    const grp = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(wh.width, wh.height, wh.length), hallWallMat);
+    body.position.y = wh.height / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    const roof = new THREE.Mesh(
+      new THREE.CylinderGeometry(wh.length * 0.51, wh.length * 0.51, wh.width + 2, 12, 1, false, 0, Math.PI),
+      hallRoofMat
+    );
+    roof.rotation.z = Math.PI / 2;
+    roof.rotation.x = Math.PI / 2;
+    roof.position.y = wh.height;
+    roof.scale.set(1, 0.3, 1);
+    grp.add(body, roof);
+    for (let d = -3; d <= 3; d++) {
+      const gate = new THREE.Mesh(new THREE.BoxGeometry(11, 9, 0.8), doorMat);
+      gate.position.set(d * 20, 4.5, wh.length / 2 + 0.3);
+      grp.add(gate);
+    }
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(30, 5.5),
+      new THREE.MeshBasicMaterial({ map: createSignTexture('#05 HAFENHALLEN', '#1e293b', '#f8fafc') })
+    );
+    sign.position.set(0, wh.height - 4, wh.length / 2 + 0.6);
+    grp.add(sign);
+    grp.position.set(wh.worldX, quayY, wh.worldZ);
+    scene.add(grp);
+    addBoxCollider(wh.worldX, wh.worldZ, wh.width + 2, wh.length + 2);
+    buildingPositions.push({ x: wh.worldX, z: wh.worldZ, w: wh.width, d: wh.length });
+  }
+
+  // #06 Port Authority HQ
+  const pa = ZONE2_OBJECTS.find((o) => o.id === '#06');
+  if (pa) {
+    const grp = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(pa.width, pa.height, pa.length), adminMat);
+    body.position.y = pa.height / 2;
+    body.castShadow = true;
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(pa.width * 0.55, 6, pa.length * 0.55), glassMat);
+    cab.position.y = pa.height + 3;
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 5),
+      new THREE.MeshBasicMaterial({ map: createSignTexture('#06 PORT AUTHORITY', '#0f172a', '#fde047') })
+    );
+    sign.position.set(0, pa.height - 3.5, pa.length / 2 + 0.5);
+    grp.add(body, cab, sign);
+    grp.position.set(pa.worldX, quayY, pa.worldZ);
+    scene.add(grp);
+    addBoxCollider(pa.worldX, pa.worldZ, pa.width + 2, pa.length + 2);
+    buildingPositions.push({ x: pa.worldX, z: pa.worldZ, w: pa.width, d: pa.length });
+  }
+
+  // #W3 Port Garage / Hafenwerkstatt (55m x 40m at X:780, Y:1540) — Drive-in Repair & Tuning Spot!
+  const w3 = ZONE2_OBJECTS.find((o) => o.id === '#W3');
+  if (w3) {
+    const grp = new THREE.Group();
+    const gWallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.72 });
+    const gAccentMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 });
+    const liftMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, metalness: 0.5 });
+    const padMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
+    const { width: w, length: d, height: h } = w3;
+    const t = 1.2;
+
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), doorMat);
+    floor.position.y = 0.15;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1.5, 1.2, d + 1.5), gAccentMat);
+    roof.position.y = h + 0.6;
+    roof.castShadow = true;
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), gWallMat);
+    backWall.position.set(0, h / 2, -d / 2 + t / 2);
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), gWallMat);
+    leftWall.position.set(-w / 2 + t / 2, h / 2, 0);
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), gWallMat);
+    rightWall.position.set(w / 2 - t / 2, h / 2, 0);
+    grp.add(floor, roof, backWall, leftWall, rightWall);
+
+    // 2 Hydraulic Car Lifts inside the Port Garage
+    for (const lx of [-12, 12]) {
+      for (const px of [-2.4, 2.4]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), liftMat);
+        post.position.set(lx + px, 3.1, -3);
+        grp.add(post);
+      }
+      const ramp = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.35, 7.5), liftMat);
+      ramp.position.set(lx, 1.4, -3);
+      grp.add(ramp);
+    }
+
+    // Glowing Repair/Tuning Ring in the open bay
+    const ring = new THREE.Mesh(new THREE.RingGeometry(4.5, 6.0, 28), padMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(0, 0.36, 4);
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 5),
+      new THREE.MeshBasicMaterial({ map: createSignTexture('#W3 PORT GARAGE', '#ea580c', '#ffffff') })
+    );
+    sign.position.set(0, h + 3.2, d / 2 + 0.3);
+    grp.add(ring, sign);
+
+    grp.position.set(w3.worldX, quayY, w3.worldZ);
+    scene.add(grp);
+
+    // Register 3 wall colliders so player can drive freely inside #W3 Port Garage!
+    addBoxCollider(w3.worldX, w3.worldZ - d / 2 + t / 2, w, t + 0.6);
+    addBoxCollider(w3.worldX - w / 2 + t / 2, w3.worldZ, t + 0.6, d);
+    addBoxCollider(w3.worldX + w / 2 - t / 2, w3.worldZ, t + 0.6, d);
+    buildingPositions.push({ x: w3.worldX, z: w3.worldZ, w, d });
+  }
+
+  // Container Yard (450m x 180m) — Instanced Stacked Cargo Containers + Colliders
+  const cy = HARBOR_CONFIG.containerYard;
+  const containerColors = [0xdc2626, 0x2563eb, 0x16a34a, 0xea580c, 0x64748b, 0x0284c7];
+  const cGeo = new THREE.BoxGeometry(12, 6, 26);
+  const cMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 });
+  const containers = [];
+  const cols = 4;
+  const rows = 9;
+  const startX = cy.x - cy.width / 2 + 22;
+  const startZ = cy.z - cy.length / 2 + 24;
+  const stepX = (cy.width - 44) / Math.max(1, cols - 1);
+  const stepZ = (cy.length - 48) / Math.max(1, rows - 1);
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const bx = startX + c * stepX;
+      const bz = startZ + r * stepZ;
+      const stacks = 1 + Math.floor(rng() * 3);
+      for (let st = 0; st < stacks; st++) {
+        containers.push({
+          x: bx,
+          y: quayY + 3 + st * 6.05,
+          z: bz,
+          color: containerColors[Math.floor(rng() * containerColors.length)],
+        });
+      }
+      addBoxCollider(bx, bz, 13, 27);
+      buildingPositions.push({ x: bx, z: bz, w: 14, d: 28 });
+    }
+  }
+
+  const cInst = new THREE.InstancedMesh(cGeo, cMat, containers.length);
+  cInst.castShadow = true;
+  cInst.receiveShadow = true;
+  const dummy = new THREE.Object3D();
+  const colObj = new THREE.Color();
+  for (let i = 0; i < containers.length; i++) {
+    const ct = containers[i];
+    dummy.position.set(ct.x, ct.y, ct.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    cInst.setMatrixAt(i, dummy.matrix);
+    colObj.setHex(ct.color);
+    cInst.setColorAt(i, colObj);
+  }
+  cInst.instanceMatrix.needsUpdate = true;
+  if (cInst.instanceColor) cInst.instanceColor.needsUpdate = true;
+  scene.add(cInst);
+
+  // Berth 1 (320m) & Berth 2 (240m) Moored Cargo / Container Ships in Water
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+  const redHull = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.75 });
+  const cargoMats = containerColors.map((hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.65 }));
+
+  for (let si = 0; si < HARBOR_CONFIG.berths.ships.length; si++) {
+    const sp = HARBOR_CONFIG.berths.ships[si];
+    const ship = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(sp.width, 13, sp.length), hullMat);
+    hull.position.y = 4.5;
+    hull.castShadow = true;
+    const keel = new THREE.Mesh(new THREE.BoxGeometry(sp.width - 2, 4, sp.length - 8), redHull);
+    keel.position.y = -2;
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(sp.width * 0.82, 24, 24), craneWhiteMat);
+    bridge.position.set(0, 19, sp.length * 0.36);
+    ship.add(hull, keel, bridge);
+    const numStacks = Math.floor(sp.length / 40);
+    for (let k = 0; k < numStacks; k++) {
+      const cargo = new THREE.Mesh(
+        new THREE.BoxGeometry(sp.width * 0.68, 11, 28),
+        cargoMats[(k + si * 2) % cargoMats.length]
+      );
+      cargo.position.set(0, 15.5, -sp.length * 0.36 + k * 34);
+      ship.add(cargo);
+    }
+    ship.position.set(sp.x, WATER_LEVEL + 1.5, sp.z);
+    scene.add(ship);
+    addBoxCollider(sp.x, sp.z, sp.width + 2, sp.length + 2);
+  }
+
+  // Small Harbor Craft in South Basin
+  for (let b = 0; b < 5; b++) {
+    const boat = new THREE.Mesh(new THREE.BoxGeometry(6, 2.8, 16), craneWhiteMat);
+    boat.position.set(PORT_AREA.xMin + 50 + b * 48, WATER_LEVEL + 1.2, PORT_AREA.zMax + 34);
+    scene.add(boat);
+  }
 }
 
 // ============================================================================

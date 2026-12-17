@@ -126,10 +126,16 @@ export function getIslandMask(x, z) {
     Math.exp(-Math.pow((px - 2780) / 520, 2) - Math.pow((py - 1460) / 480, 2)) * 740;
   mainMargin -= seBayCarve;
 
-  // Carve out Western Harbor Cove (X: 350..820, Y: 1500..1850)
+  // Carve out Western Harbor Cove south of quay
   const westCoveCarve =
-    Math.exp(-Math.pow((px - 520) / 240, 2) - Math.pow((py - 1650) / 190, 2)) * 320;
+    Math.exp(-Math.pow((px - 520) / 240, 2) - Math.pow((py - 1400) / 160, 2)) * 280;
   mainMargin -= westCoveCarve;
+
+  // Zone 2: Flat Industrial Port Quay Peninsula (X: 220..850, Y: 1480..2560)
+  const portDistX = Math.max(PORT_AREA.xMin - x, x - PORT_AREA.xMax, 0);
+  const portDistZ = Math.max(PORT_AREA.zMin - z, z - PORT_AREA.zMax, 0);
+  const portMargin = 24 - Math.hypot(portDistX, portDistZ);
+  mainMargin = Math.max(mainMargin, portMargin);
 
   // 2. Zone 6: Detached SE Island (X: 2500..3600+, Y: 200..1100)
   const sdx = x - SMALL_ISLAND.cx;
@@ -206,7 +212,9 @@ export function isOnVillageRoad(x, z) {
   return isOnMountainRoad(x, z);
 }
 export function isOnCityStreet() { return false; }
-export function isOnPortQuay() { return false; }
+export function isOnPortQuay(x, z) {
+  return x >= PORT_AREA.xMin && x <= PORT_AREA.xMax && z >= PORT_AREA.zMin && z <= PORT_AREA.zMax;
+}
 export function isOnForestTrail() { return false; }
 export function isOnAirportTarmac() { return false; }
 export function isInCityBounds() { return false; }
@@ -218,9 +226,11 @@ export function getMudFactor(x, z) {
 }
 
 // ============================================================================
-// Deterministic Base Terrain Heightmap (0..4200 m) + Zone 1 Graded Switchbacks
+// Deterministic Base Terrain Heightmap (0..4200 m) + Zone 1 & Zone 2
 // ============================================================================
 export function getTerrainHeight(x, z) {
+  if (isOnPortQuay(x, z)) return 2.6;
+
   const { margin, islandId } = getIslandMask(x, z);
   if (margin <= -95) return -10.0;
 
@@ -258,7 +268,6 @@ export function getTerrainHeight(x, z) {
       Math.cos(x * 0.021 - z * 0.018) * 11 +
       Math.sin(Math.atan2(mdz, mdx) * 5) * 14;
     const rawMtn = Math.pow(t, 1.5) * (MOUNTAIN_PEAK.height - baseH) + ridge * t * t;
-    // Smoothly grade #02 Switchback Pass Road so cars climb cleanly to 410m summit!
     const roadSeg = MOUNTAIN_ROAD_PTS.length >= 2 ? distToPolyline(x, z, MOUNTAIN_ROAD_PTS) : { dist: Infinity };
     if (roadSeg.dist < 22) {
       const smoothCone = Math.pow(t, 1.42) * (MOUNTAIN_PEAK.height - baseH);
@@ -284,6 +293,20 @@ export function getWaterDepth(x, z) {
 }
 
 export function getSurfaceInfo(x, z) {
+  if (isOnPortQuay(x, z)) {
+    return {
+      biomeKey: 'city',
+      badgeColor: '#475569',
+      surfaceKey: 'concrete',
+      grip: 0.96,
+      lateralGrip: 0.88,
+      drag: 0.02,
+      maxSpeedMult: 1.0,
+      isMud: false,
+      isSand: false,
+      waterDepth: 0,
+    };
+  }
   if (isOnMountainRoad(x, z)) {
     return {
       biomeKey: 'city',

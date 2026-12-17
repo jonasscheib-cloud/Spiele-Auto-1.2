@@ -99,23 +99,65 @@ export const ISLETS_CONFIG = rawConfig.islets.map((isl) => {
   };
 });
 
-// Empty object registries (ready to populate via map_config.json "objects" array)
+// Zone 2: Industrial Port loader from map_config.json
+const portZone = rawConfig.zones.find((z) => z.id === 'zone_2_industrial_port');
+const qb = portZone.quayBounds;
+export const ZONE2_OBJECTS = (rawConfig.objects || [])
+  .filter((o) => o.zone === 'zone_2_industrial_port')
+  .map((o) => {
+    const w = xyToWorld(o.x, o.y);
+    return { ...o, worldX: w.x, worldZ: w.z };
+  });
+
+export const HARBOR_CONFIG = {
+  area: {
+    xMin: qb.xMin,
+    xMax: qb.xMax,
+    zMin: rawConfig.meta.length - qb.yMax,
+    zMax: rawConfig.meta.length - qb.yMin,
+  },
+  height: portZone.height ?? 2.6,
+  berths: {
+    mainPierLength: portZone.berths.mainPierLength,
+    ships: [portZone.berths.berth1, portZone.berths.berth2].map((b) => {
+      const w = xyToWorld(b.x, b.y);
+      return { x: w.x, z: w.z, length: b.length, width: b.width };
+    }),
+  },
+  containerYard: {
+    ...xyToWorld(portZone.containerYard.x, portZone.containerYard.y),
+    width: portZone.containerYard.width,
+    length: portZone.containerYard.length,
+  },
+  cranes: portZone.cranes.map((c) => {
+    const w = xyToWorld(c.x, c.y);
+    return { id: c.id, x: w.x, z: w.z };
+  }),
+};
+
+// Active Workshops (currently #W3 Port Garage from Zone 2)
+export const WORKSHOPS = (rawConfig.objects || [])
+  .filter((o) => o.type === 'workshop')
+  .map((o) => {
+    const w = xyToWorld(o.x, o.y);
+    return { id: o.id, garageId: o.garageId || o.id, name: o.name, x: w.x, z: w.z, yaw: 0 };
+  });
+
+// Empty object registries for untouched zones
 export const MAP_OBJECTS = rawConfig.objects || [];
 export const CITY_GRID = { streetsX: [], streetsZ: [], streetHalfW: 0, bounds: { xMin: 0, xMax: 0, zMin: 0, zMax: 0 } };
 export const ROAD_NETWORK = [];
-export const WORKSHOPS = [];
 export const ENTERABLE_BUILDINGS = [];
 export const BUILDING_TYPES = [];
 export const MAP_POIS = [];
 
-// Compatibility stubs for untouched modules (inactive while EMPTY_BASE_TERRAIN = true)
+// Compatibility stubs for untouched modules
 export const SPECIAL_BUILDINGS = {
   hospital: { id: '#10', x: 2100, z: 2100, w: 0, d: 0, h: 0 },
   police: { id: '#11', x: 2100, z: 2100, padX: 2100, padZ: 2100, towDropX: 2100, towDropZ: 2100 },
   fireStation: { id: '#12', x: 2100, z: 2100, w: 0, d: 0, h: 0 },
   dealership: { id: '#13', x: 2100, z: 2100, padX: 2100, padZ: 2100, spawnX: 2100, spawnZ: 2100 },
 };
-export const HARBOR_CONFIG = { area: { xMin: -1, xMax: -1, zMin: -1, zMax: -1 } };
 export const RUNWAY_CONFIG = { x1: 2100, z1: 2100, x2: 2100, z2: 2100, halfW: 0, elevation: 3.0, xMin: 2100, xMax: 2100, zCenter: 2100 };
 export const MAIN_BRIDGE_CONFIG = { x1: 2100, z1: 2100, x2: 2100, z2: 2100, halfW: 0, baseY: 2.6, archH: 0 };
 export const AIRPORT_LANDMARKS = {
