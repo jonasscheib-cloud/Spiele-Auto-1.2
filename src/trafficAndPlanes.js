@@ -1,5 +1,16 @@
 import * as THREE from 'three';
-import { HIGHWAY_EXTENT, CONNECTOR_EXTENT, VILLAGE_ROAD_Z, RUNWAY, getTerrainHeight } from './worldData.js';
+import {
+  HIGHWAY_EXTENT,
+  CONNECTOR_EXTENT,
+  VILLAGE_ROAD_Z,
+  RUNWAY,
+  RUNWAY_LENGTH,
+  RUNWAY_DIR_X,
+  RUNWAY_DIR_Z,
+  RUNWAY_PERP_X,
+  RUNWAY_PERP_Z,
+  getTerrainHeight,
+} from './worldData.js';
 
 export class TrafficAndPlanes {
   constructor(scene) {
@@ -62,10 +73,10 @@ export class TrafficAndPlanes {
   _spawnHighwayTraffic(scene) {
     const colors = [0xe2e8f0, 0x3b82f6, 0x10b981, 0xf97316, 0x8b5cf6, 0xef4444, 0x64748b, 0xeab308, 0x06b6d4];
     const lanes = [
-      { z: 125.5, dir: 1, speed: 32 },
-      { z: 130.5, dir: 1, speed: 23 },
-      { z: 114.5, dir: -1, speed: 32 },
-      { z: 109.5, dir: -1, speed: 23 },
+      { z: 265.5, dir: 1, speed: 30 },
+      { z: 270.0, dir: 1, speed: 22 },
+      { z: 254.5, dir: -1, speed: 30 },
+      { z: 250.0, dir: -1, speed: 22 },
     ];
 
     let ci = 0;
@@ -73,7 +84,7 @@ export class TrafficAndPlanes {
       for (let i = 0; i < 5; i++) {
         const isVan = i % 2 === 1;
         const { mesh, hlMat, tlMat } = this._buildSimpleCar(colors[ci++ % colors.length], isVan);
-        const x = -1180 + i * 280 + (Math.random() - 0.5) * 35;
+        const x = -1140 + i * 260 + (Math.random() - 0.5) * 30;
         mesh.position.set(x, getTerrainHeight(x, lane.z), lane.z);
         mesh.rotation.y = lane.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         scene.add(mesh);
@@ -97,8 +108,8 @@ export class TrafficAndPlanes {
   _spawnConnectorTraffic(scene) {
     const colors = [0xf8fafc, 0x14b8a6, 0xf59e0b, 0x6366f1, 0xef4444, 0x94a3b8];
     const lanes = [
-      { x: 4.5, dir: 1, speed: 22 },
-      { x: -4.5, dir: -1, speed: 22 },
+      { x: 84.5, dir: 1, speed: 22 },
+      { x: 75.5, dir: -1, speed: 22 },
     ];
     let ci = 0;
     for (const lane of lanes) {
@@ -371,36 +382,39 @@ export class TrafficAndPlanes {
       car.tlMat.emissiveIntensity = (car.braking ? 2.2 : 0.25) + nightFactor * 1.2;
     }
 
-    // Update Airplanes
+    // Update Airplanes along Diagonal 1400m Runway (#20)
+    const rwYaw = Math.atan2(-RUNWAY_DIR_Z, RUNWAY_DIR_X);
+    const rwBaseY = RUNWAY.elevation ?? 3.1;
     for (const pl of this.planes) {
       pl.t = (pl.t + dt) % pl.cycleLen;
       const t = pl.t;
-      const rwZ = RUNWAY.zCenter;
 
-      let x = RUNWAY.xMin + 15;
-      let y = 0;
-      let z = rwZ;
-      let yaw = 0;
+      let x = RUNWAY.x1;
+      let y = rwBaseY;
+      let z = RUNWAY.z1;
+      let yaw = rwYaw;
       let pitch = 0;
       let roll = 0;
 
       if (t < 10) {
         const u = t / 10;
-        x = THREE.MathUtils.lerp(RUNWAY.xMin + 15, RUNWAY.xMax - 20, u * u);
-        y = u > 0.72 ? Math.pow((u - 0.72) / 0.28, 1.5) * 14 : 0;
-        pitch = u > 0.68 ? 0.22 : 0;
-        yaw = 0;
+        const along = THREE.MathUtils.lerp(40, RUNWAY_LENGTH - 30, u * u);
+        x = RUNWAY.x1 + RUNWAY_DIR_X * along;
+        z = RUNWAY.z1 + RUNWAY_DIR_Z * along;
+        y = rwBaseY + (u > 0.7 ? Math.pow((u - 0.7) / 0.3, 1.5) * 18 : 0);
+        pitch = u > 0.66 ? 0.22 : 0;
+        yaw = rwYaw;
       } else if (t < 42) {
         const u = (t - 10) / 32;
         const angle = -Math.PI / 2 + u * Math.PI * 2;
-        const cx = 60;
-        const cz = -40;
-        const rx = 310;
-        const rz = 250;
+        const cx = 420;
+        const cz = -580;
+        const rx = 520;
+        const rz = 420;
         x = cx + Math.cos(angle) * rx;
         z = cz + Math.sin(angle) * rz;
         const altCurve = Math.sin(u * Math.PI);
-        y = 14 + altCurve * 56;
+        y = rwBaseY + 18 + altCurve * 64;
         const tx = -Math.sin(angle) * rx;
         const tz = Math.cos(angle) * rz;
         yaw = Math.atan2(-tz, tx);
@@ -408,31 +422,23 @@ export class TrafficAndPlanes {
         pitch = Math.cos(u * Math.PI) * 0.14;
       } else {
         const u = (t - 42) / 12;
-        if (u < 0.45) {
-          const d = u / 0.45;
-          x = THREE.MathUtils.lerp(RUNWAY.xMin - 110, RUNWAY.xMin + 40, d);
-          y = THREE.MathUtils.lerp(18, 0, d);
+        if (u < 0.5) {
+          const d = u / 0.5;
+          const along = THREE.MathUtils.lerp(-180, 120, d);
+          x = RUNWAY.x1 + RUNWAY_DIR_X * along;
+          z = RUNWAY.z1 + RUNWAY_DIR_Z * along;
+          y = rwBaseY + THREE.MathUtils.lerp(22, 0, d);
           pitch = -0.09 * (1 - d);
-          z = rwZ;
-          yaw = 0;
-        } else if (u < 0.72) {
-          const d = (u - 0.45) / 0.27;
-          const eased = 1 - (1 - d) * (1 - d);
-          x = THREE.MathUtils.lerp(RUNWAY.xMin + 40, RUNWAY.xMin + 170, eased);
-          y = 0;
-          pitch = 0;
-          z = rwZ;
-          yaw = 0;
+          yaw = rwYaw;
         } else {
-          const d = (u - 0.72) / 0.28;
-          const ang = d * Math.PI;
-          const midX = RUNWAY.xMin + 92.5;
-          const rx = 77.5;
-          x = midX + Math.cos(ang) * rx;
-          z = rwZ + Math.sin(ang) * 18;
-          y = 0;
+          const d = (u - 0.5) / 0.5;
+          const eased = 1 - (1 - d) * (1 - d);
+          const along = THREE.MathUtils.lerp(120, 420, eased);
+          x = RUNWAY.x1 + RUNWAY_DIR_X * along;
+          z = RUNWAY.z1 + RUNWAY_DIR_Z * along;
+          y = rwBaseY;
           pitch = 0;
-          yaw = Math.atan2(-Math.cos(ang) * 18, -Math.sin(ang) * rx);
+          yaw = rwYaw;
         }
       }
 

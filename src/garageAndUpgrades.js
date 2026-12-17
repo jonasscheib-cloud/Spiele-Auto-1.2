@@ -1,29 +1,18 @@
 import * as THREE from 'three';
 import { addBoxCollider, getTerrainHeight } from './worldData.js';
 import { t } from './i18n.js';
+import { WORKSHOPS } from './mapConfig.js';
 import { SPOILER_OPTIONS, RIM_OPTIONS, HEADLIGHT_OPTIONS } from './tuningParts.js';
 
-// 3 well-distributed Drive-In Garages along main roads (City, Highway/Airport, Village/Lake)
-export const GARAGES = [
-  {
-    id: 'city-garage',
-    x: -1180,
-    z: -240,
-    yaw: Math.PI / 2,
-  },
-  {
-    id: 'highway-garage',
-    x: 340,
-    z: -1040,
-    yaw: 0,
-  },
-  {
-    id: 'village-garage',
-    x: 1280,
-    z: 820,
-    yaw: -Math.PI * 0.72,
-  },
-];
+// 4 well-distributed Drive-In Repair/Tuning Workshops (#W1-#W4: City, Harbor, Swamp, Airport)
+export const GARAGES = WORKSHOPS.map((w) => ({
+  id: w.garageId,
+  poiId: w.id,
+  name: w.name,
+  x: w.x,
+  z: w.z,
+  yaw: w.yaw,
+}));
 
 export const UPGRADE_CATALOG = [
   { key: 'engine', maxLevel: 3, costs: [300, 650, 1200] },

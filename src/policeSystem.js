@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import { addBoxCollider, getTerrainHeight } from './worldData.js';
 import { t } from './i18n.js';
+import { SPECIAL_BUILDINGS } from './mapConfig.js';
 import { sound } from './audio.js';
 
 export const POLICE_STATION = {
   id: 'city-police',
-  x: -280,
-  z: -480,
-  padX: -250,
-  padZ: -480,
-  towDropX: -260,
-  towDropZ: -450,
+  poiId: SPECIAL_BUILDINGS.police.id,
+  x: SPECIAL_BUILDINGS.police.x,
+  z: SPECIAL_BUILDINGS.police.z,
+  padX: SPECIAL_BUILDINGS.police.padX,
+  padZ: SPECIAL_BUILDINGS.police.padZ,
+  towDropX: SPECIAL_BUILDINGS.police.towDropX,
+  towDropZ: SPECIAL_BUILDINGS.police.towDropZ,
 };
 
 function createPolizeiSignTexture() {

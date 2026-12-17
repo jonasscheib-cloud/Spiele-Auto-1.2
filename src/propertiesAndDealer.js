@@ -5,20 +5,20 @@ import { t } from './i18n.js';
 import { sound } from './audio.js';
 
 export const DEALER_LOC = {
-  x: -560,
-  z: -240,
-  padX: -560,
-  padZ: -215,
-  spawnX: -560,
-  spawnZ: -190,
+  x: -310,
+  z: -130,
+  padX: -310,
+  padZ: -105,
+  spawnX: -310,
+  spawnZ: -80,
 };
 
 export const HOUSES = [
   {
     id: 'lake-cabin',
     price: 1800,
-    x: -920,
-    z: 520,
+    x: -760,
+    z: 660,
     yaw: Math.PI,
     wallColor: 0x925e33,
     roofColor: 0x5c2c16,
@@ -26,8 +26,8 @@ export const HOUSES = [
   {
     id: 'forest-chalet',
     price: 3200,
-    x: -420,
-    z: -940,
+    x: -380,
+    z: -860,
     yaw: Math.PI / 2,
     wallColor: 0xd6bfa2,
     roofColor: 0x7c2d12,
@@ -35,8 +35,8 @@ export const HOUSES = [
   {
     id: 'city-townhouse',
     price: 4200,
-    x: -140,
-    z: -260,
+    x: -50,
+    z: -130,
     yaw: 0,
     wallColor: 0xe2e8f0,
     roofColor: 0x334155,
@@ -44,8 +44,8 @@ export const HOUSES = [
   {
     id: 'beach-villa',
     price: 8500,
-    x: 1040,
-    z: 1080,
+    x: 1080,
+    z: 1180,
     yaw: -Math.PI * 0.25,
     wallColor: 0xf8fafc,
     roofColor: 0x0284c7,

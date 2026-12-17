@@ -876,7 +876,7 @@ function animate(now) {
   const focusVel = activeVehicle ? activeVehicle.vel : null;
   if (!currentSurf) currentSurf = getSurfaceInfo(focusPos.x, focusPos.z);
 
-  world.update(dt, nightFactor, nowSec);
+  world.update(dt, nightFactor, nowSec, focusPos);
   trafficAndPlanes.update(dt, nightFactor, focusPos, policeSystem.patrolCars);
   policeSystem.update(dt, nightFactor, nowSec, focusPos, activeVehicle, trafficAndPlanes.traffic);
   pedestrians.update(dt, focusPos, focusVel);
