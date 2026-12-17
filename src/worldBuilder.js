@@ -11,6 +11,9 @@ import {
   ENTERABLE_BUILDINGS,
   BUILDING_TYPES,
   WORKSHOPS,
+  RUNWAY_CONFIG,
+  AIRPORT_LANDMARKS,
+  AIRPORT_MAIN_ROAD,
   generateCityBuildingLots,
 } from './mapConfig.js';
 import {
@@ -23,6 +26,14 @@ import {
   CITY_STREETS_X,
   CITY_STREETS_Z,
   CITY_STREET_HALF_W,
+  RUNWAY,
+  RUNWAY_LENGTH,
+  RUNWAY_DIR_X,
+  RUNWAY_DIR_Z,
+  RUNWAY_PERP_X,
+  RUNWAY_PERP_Z,
+  RUNWAY_ANGLE,
+  LIGHTHOUSE_LOC,
   SWAMP_LAKES,
   getIslandMask,
   getTerrainHeight,
@@ -31,8 +42,11 @@ import {
   isOnMountainRoad,
   isOnPortQuay,
   isOnCityStreet,
+  isOnConnectorRoad,
+  isOnAirportTarmac,
   isInCityBounds,
   addBoxCollider,
+  addOrientedBoxCollider,
   addCircleCollider,
   boxColliders,
   orientedBoxColliders,
@@ -162,7 +176,10 @@ export function buildWorld(scene) {
   // 5. ZONE 3: Urban Center (#10-#13 Special, #14-#17 Enterable, #W1-#W2 Workshops, Street Grid + Traffic Lights, B1-B10 Instanced)
   const { enterableDoors } = buildZone3City(scene, buildingPositions, nightWindowMats);
 
-  // 6. Toggleable 500m Debug Coordinate Grid (0m .. 4200m)
+  // 6. ZONE 4: Airport (1400x45m Runway 09/27, Apron 620x280m, #20-#24, 1480m Main Road to City)
+  const { radarDish, lighthouseBeam } = buildZone4Airport(scene, buildingPositions, nightWindowMats);
+
+  // 7. Toggleable 500m Debug Coordinate Grid (0m .. 4200m)
   const debugGridGroup = buildDebugGrid(scene, MAP_METRICS.gridSpacing || 500);
   debugGridGroup.visible = true;
 
@@ -184,6 +201,11 @@ export function buildWorld(scene) {
     update(dt, nightFactor = 0, nowSec = 0, focusPos = null) {
       if (summitBeacon) {
         summitBeacon.material.emissiveIntensity = Math.sin(nowSec * 3.6) > 0 ? 1.85 : 0.25;
+      }
+      if (radarDish) radarDish.rotation.y += dt * 1.1;
+      if (lighthouseBeam) {
+        lighthouseBeam.rotation.y += dt * 0.95;
+        lighthouseBeam.visible = nightFactor > 0.15;
       }
       if (waterMesh) {
         waterMesh.position.y = WATER_LEVEL + Math.sin(nowSec * 1.1) * 0.08;
@@ -238,7 +260,9 @@ function buildBaseTerrain(scene) {
       } else {
         c.set('#0f4c75');
       }
-    } else if (isOnCityStreet(x, z)) {
+    } else if (isOnAirportTarmac(x, z)) {
+      c.set('#4b5563'); // Zone 4 Airport tarmac & apron
+    } else if (isOnCityStreet(x, z) || isOnConnectorRoad(x, z)) {
       c.set('#374151');
     } else if (isInCityBounds(x, z)) {
       c.set('#64748b'); // Zone 3 urban concrete ground
@@ -1366,6 +1390,288 @@ function buildZone3City(scene, buildingPositions, nightWindowMats) {
   }
 
   return { enterableDoors };
+}
+
+// ============================================================================
+// ZONE 4: FLUGHAFEN / AIRPORT (X: 1800..3600m, Y: 2600..3600m)
+// - Runway 09/27: L = 1400m, W = 45m with Markings & Edge Lighting
+// - Parallel Taxiway (W = 22m), 3 Connectors & Apron (620m x 280m)
+// - #20 Main Terminal (180x65x24), #21 Control Tower (35x35x45 + Radar)
+// - #22 Main Hangar (130x75), #23 Secondary Hangar (90x63)
+// - #24 Lighthouse (25x25x22 + Rotating Beam on East Cliff)
+// - Main Road to Zone 3 City (L ~ 1480m, W = 16m)
+// ============================================================================
+function buildZone4Airport(scene, buildingPositions, nightWindowMats) {
+  const tarmacMat = new THREE.MeshStandardMaterial({ color: 0x262d37, roughness: 0.86 });
+  const apronMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.88 });
+  const whiteMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+  const yellowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+  const edgeLightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+  const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+  const wingMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.45, metalness: 0.3 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 });
+  const hangarMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.72 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 0.14,
+    roughness: 0.2,
+    metalness: 0.6,
+  });
+  nightWindowMats.push(glassMat);
+
+  const y = RUNWAY_CONFIG.elevation;
+  const rCx = (RUNWAY.x1 + RUNWAY.x2) / 2;
+  const rCz = (RUNWAY.z1 + RUNWAY.z2) / 2;
+
+  // --- 1. RUNWAY 09/27 (1400m x 45m), TAXIWAYS (W=22m) & APRON (620m x 280m) ---
+  const rwGrp = new THREE.Group();
+  rwGrp.position.set(rCx, y + 0.08, rCz);
+  rwGrp.rotation.y = RUNWAY_ANGLE;
+
+  const runway = new THREE.Mesh(new THREE.PlaneGeometry(RUNWAY.halfW * 2, RUNWAY_LENGTH), tarmacMat);
+  runway.rotation.x = -Math.PI / 2;
+  runway.receiveShadow = true;
+  rwGrp.add(runway);
+
+  // Centerline dashes & Runway Edge Lights (Befeuerung)
+  for (let along = -RUNWAY_LENGTH / 2 + 55; along < RUNWAY_LENGTH / 2 - 55; along += 44) {
+    const dash = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 22), whiteMat);
+    dash.rotation.x = -Math.PI / 2;
+    dash.position.set(0, 0.05, along);
+    rwGrp.add(dash);
+    for (const side of [-1, 1]) {
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), edgeLightMat);
+      lamp.position.set(side * (RUNWAY.halfW + 1.4), 0.35, along);
+      rwGrp.add(lamp);
+    }
+  }
+  // Threshold Piano Keys at Runway 09 & 27 ends
+  for (const endZ of [-RUNWAY_LENGTH / 2 + 26, RUNWAY_LENGTH / 2 - 26]) {
+    for (let k = -4; k <= 4; k++) {
+      if (k === 0) continue;
+      const bar = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 24), whiteMat);
+      bar.rotation.x = -Math.PI / 2;
+      bar.position.set(k * 4.2, 0.06, endZ);
+      rwGrp.add(bar);
+    }
+  }
+
+  // Parallel Taxiway (W=22m) & Apron (620m x 280m) on SW side (Local -X)
+  const taxiway = new THREE.Mesh(new THREE.PlaneGeometry(RUNWAY.taxiwayWidth, RUNWAY_LENGTH - 80), tarmacMat);
+  taxiway.rotation.x = -Math.PI / 2;
+  taxiway.position.set(-70, -0.01, 0);
+  rwGrp.add(taxiway);
+
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(RUNWAY.apronWidth, RUNWAY.apronLength), apronMat);
+  apron.rotation.x = -Math.PI / 2;
+  apron.position.set(-205, -0.02, 0);
+  apron.receiveShadow = true;
+  rwGrp.add(apron);
+
+  // 3 Connecting Taxiways (W=22m) with yellow guide lines
+  for (const tz of [-RUNWAY_LENGTH / 2 + 240, 0, RUNWAY_LENGTH / 2 - 260]) {
+    const conn = new THREE.Mesh(new THREE.PlaneGeometry(88, RUNWAY.taxiwayWidth), tarmacMat);
+    conn.rotation.x = -Math.PI / 2;
+    conn.position.set(-45, -0.01, tz);
+    rwGrp.add(conn);
+    const guide = new THREE.Mesh(new THREE.PlaneGeometry(80, 1.0), yellowMat);
+    guide.rotation.x = -Math.PI / 2;
+    guide.position.set(-45, 0.05, tz);
+    rwGrp.add(guide);
+  }
+  scene.add(rwGrp);
+
+  // Building rotation aligned parallel to Runway 09/27
+  const alignRotY = RUNWAY_ANGLE + Math.PI / 2;
+
+  // --- 2. #20 MAIN TERMINAL (180m x 65m, h = 24m) ---
+  const term = AIRPORT_LANDMARKS.terminal;
+  if (term) {
+    const grp = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(term.width, term.height, term.length), wallMat);
+    body.position.y = term.height / 2;
+    body.castShadow = true;
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(term.width - 8, term.height * 0.55, term.length + 1), glassMat);
+    glass.position.y = term.height * 0.52;
+    // 4 Jetway Gates facing the Apron
+    for (const gx of [-60, -20, 20, 60]) {
+      const gate = new THREE.Mesh(new THREE.BoxGeometry(6, 5, 22), wallMat);
+      gate.position.set(gx, 6.5, -term.length / 2 - 11);
+      grp.add(gate);
+    }
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(34, 6),
+      new THREE.MeshBasicMaterial({ map: createSignTexture('#20 TERMINAL', '#0f172a', '#38bdf8') })
+    );
+    sign.position.set(0, term.height - 4, term.length / 2 + 0.8);
+    grp.add(body, glass, sign);
+    grp.position.set(term.worldX, y, term.worldZ);
+    grp.rotation.y = alignRotY;
+    scene.add(grp);
+    addOrientedBoxCollider(term.worldX, term.worldZ, term.width + 2, term.length + 2, alignRotY);
+    buildingPositions.push({ x: term.worldX, z: term.worldZ, w: 120, d: 90 });
+  }
+
+  // --- 3. #21 CONTROL TOWER (35m x 35m, h = 45m + Rotating Radar) ---
+  const ctl = AIRPORT_LANDMARKS.controlTower;
+  let radarDish = null;
+  if (ctl) {
+    const ctlBase = new THREE.Mesh(new THREE.BoxGeometry(ctl.width, 8, ctl.length), wallMat);
+    ctlBase.position.set(ctl.worldX, y + 4, ctl.worldZ);
+    ctlBase.castShadow = true;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 9.5, 29, 12), wallMat);
+    shaft.position.set(ctl.worldX, y + 22.5, ctl.worldZ);
+    shaft.castShadow = true;
+    const cab = new THREE.Mesh(new THREE.CylinderGeometry(13.5, 10.5, 8, 12), glassMat);
+    cab.position.set(ctl.worldX, y + 40, ctl.worldZ);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(14.5, 14.5, 2.0, 12), wallMat);
+    roof.position.set(ctl.worldX, y + 45, ctl.worldZ);
+    radarDish = new THREE.Group();
+    radarDish.add(new THREE.Mesh(new THREE.BoxGeometry(11, 2.5, 1.5), wallMat));
+    radarDish.position.set(ctl.worldX, y + 48.5, ctl.worldZ);
+    scene.add(ctlBase, shaft, cab, roof, radarDish);
+    addBoxCollider(ctl.worldX, ctl.worldZ, ctl.width + 2, ctl.length + 2);
+    buildingPositions.push({ x: ctl.worldX, z: ctl.worldZ, w: ctl.width, d: ctl.length });
+  }
+
+  // --- 4. #22 MAIN HANGAR (130x75) & #23 SECONDARY HANGAR (90x63) ---
+  for (const hg of [AIRPORT_LANDMARKS.mainHangar, AIRPORT_LANDMARKS.secondaryHangar]) {
+    if (!hg) continue;
+    const grp = new THREE.Group();
+    const box = new THREE.Mesh(new THREE.BoxGeometry(hg.width, hg.height, hg.length), hangarMat);
+    box.position.y = hg.height / 2;
+    box.castShadow = true;
+    const roof = new THREE.Mesh(
+      new THREE.CylinderGeometry(hg.length * 0.51, hg.length * 0.51, hg.width, 12, 1, false, 0, Math.PI),
+      wallMat
+    );
+    roof.rotation.z = Math.PI / 2;
+    roof.rotation.x = Math.PI / 2;
+    roof.position.y = hg.height;
+    roof.scale.set(1, 0.35, 1);
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(26, 5),
+      new THREE.MeshBasicMaterial({ map: createSignTexture(`${hg.id} HANGAR`, '#1e293b', '#fde047') })
+    );
+    sign.position.set(0, hg.height - 4, hg.length / 2 + 0.5);
+    grp.add(box, roof, sign);
+    grp.position.set(hg.worldX, y, hg.worldZ);
+    grp.rotation.y = alignRotY;
+    scene.add(grp);
+    addOrientedBoxCollider(hg.worldX, hg.worldZ, hg.width + 2, hg.length + 2, alignRotY);
+    buildingPositions.push({ x: hg.worldX, z: hg.worldZ, w: hg.width * 0.85, d: hg.length * 0.85 });
+  }
+
+  // Parked Airliners & Prop Planes on Apron
+  const buildParkedPlane = (along, side, yawOffset, scale = 1) => {
+    const px = RUNWAY.x1 + RUNWAY_DIR_X * along + RUNWAY_PERP_X * side;
+    const pz = RUNWAY.z1 + RUNWAY_DIR_Z * along + RUNWAY_PERP_Z * side;
+    const p = new THREE.Group();
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 28, 12), wallMat);
+    fuse.rotation.x = Math.PI / 2;
+    fuse.position.y = 3.5;
+    const wings = new THREE.Mesh(new THREE.BoxGeometry(28, 0.5, 5.5), wingMat);
+    wings.position.set(0, 3.2, -1);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6.5, 4.5), tailMat);
+    tail.position.set(0, 7, -12);
+    p.add(fuse, wings, tail);
+    p.scale.setScalar(scale);
+    p.position.set(px, y, pz);
+    p.rotation.y = RUNWAY_ANGLE + yawOffset;
+    scene.add(p);
+    addCircleCollider(px, pz, 11 * scale);
+  };
+  buildParkedPlane(380, 145, Math.PI * 0.4, 1.05);
+  buildParkedPlane(520, 145, Math.PI * 0.45, 1.05);
+  buildParkedPlane(880, 150, Math.PI * 0.35, 1.15);
+  buildParkedPlane(1000, 150, Math.PI * 0.4, 1.15);
+
+  // --- 5. #24 LIGHTHOUSE (25m x 25m, h = 22m on East Cliff + Rotating Beam) ---
+  const lh = LIGHTHOUSE_LOC;
+  const lhBaseY = getTerrainHeight(lh.x, lh.z);
+  const lhGrp = new THREE.Group();
+  const lampMat = new THREE.MeshStandardMaterial({
+    color: 0xfef08a,
+    emissive: 0xfacc15,
+    emissiveIntensity: 1.4,
+  });
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(lh.w, 3, lh.d), darkMat);
+  plinth.position.y = 1.5;
+  lhGrp.add(plinth);
+  for (let i = 0; i < 4; i++) {
+    const tier = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.2 - i * 0.45, 5.8 - i * 0.45, 4.5, 14),
+      i % 2 === 0 ? wallMat : redMat
+    );
+    tier.position.y = 3 + i * 4.5 + 2.25;
+    tier.castShadow = true;
+    lhGrp.add(tier);
+  }
+  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 4.0, 12), lampMat);
+  lantern.position.y = 22.5;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(4.2, 4.0, 12), darkMat);
+  cap.position.y = 26.5;
+  const lighthouseBeam = new THREE.Group();
+  const beamGeo = new THREE.ConeGeometry(16, 175, 14, 1, true);
+  beamGeo.rotateZ(Math.PI / 2);
+  beamGeo.translate(87, 0, 0);
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0xfef08a,
+    transparent: true,
+    opacity: 0.22,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  lighthouseBeam.add(new THREE.Mesh(beamGeo, beamMat));
+  lighthouseBeam.position.y = 22.5;
+  lhGrp.add(lantern, cap, lighthouseBeam);
+  lhGrp.position.set(lh.x, lhBaseY - 0.5, lh.z);
+  scene.add(lhGrp);
+  addBoxCollider(lh.x, lh.z, lh.w, lh.d);
+
+  // --- 6. MAIN ROAD CONNECTING ZONE 3 CITY TO ZONE 4 AIRPORT (L ~ 1480m, W = 16m) ---
+  if (AIRPORT_MAIN_ROAD.pointsWorld.length >= 2) {
+    const pts = AIRPORT_MAIN_ROAD.pointsWorld.map(([wx, wz]) => new THREE.Vector3(wx, 0, wz));
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.45);
+    const sampled = curve.getPoints(90);
+    const rwW = AIRPORT_MAIN_ROAD.width; // 16 m
+    for (let i = 0; i < sampled.length - 1; i++) {
+      const p1 = sampled[i];
+      const p2 = sampled[i + 1];
+      const y1 = getTerrainHeight(p1.x, p1.z);
+      const y2 = getTerrainHeight(p2.x, p2.z);
+      const dx = p2.x - p1.x;
+      const dz = p2.z - p1.z;
+      const segLen = Math.hypot(dx, dz) + 1.0;
+      const ang = Math.atan2(dx, dz);
+      const pitch = Math.atan2(y2 - y1, Math.max(0.1, Math.hypot(dx, dz)));
+      const mx = (p1.x + p2.x) * 0.5;
+      const mz = (p1.z + p2.z) * 0.5;
+      const my = (y1 + y2) * 0.5;
+
+      const rd = new THREE.Mesh(new THREE.BoxGeometry(rwW, 0.3, segLen), tarmacMat);
+      rd.position.set(mx, my + 0.14, mz);
+      rd.rotation.order = 'YXZ';
+      rd.rotation.y = ang;
+      rd.rotation.x = -pitch;
+      rd.receiveShadow = true;
+      scene.add(rd);
+
+      if (i % 2 === 0) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, segLen * 0.45), whiteMat);
+        dash.position.set(mx, my + 0.31, mz);
+        dash.rotation.order = 'YXZ';
+        dash.rotation.y = ang;
+        dash.rotation.x = -pitch;
+        scene.add(dash);
+      }
+    }
+  }
+
+  return { radarDish, lighthouseBeam };
 }
 
 // ============================================================================

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CITY_GRID, ROAD_NETWORK, MAP_POIS } from './mapConfig.js';
+import { CITY_GRID, ROAD_NETWORK, MAP_POIS, AIRPORT_MAIN_ROAD } from './mapConfig.js';
 import {
   WORLD_SIZE,
   HALF_WORLD,
@@ -185,7 +185,35 @@ export class Minimap {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(off, 0, 0, size, size);
 
-    // 2. Zone 3 City Street Grid
+    // 2. Zone 4 Diagonal Runway 09/27 (1400m x 45m), Apron & 1480m Main Road to City
+    const rCx = (RUNWAY.x1 + RUNWAY.x2) / 2;
+    const rCz = (RUNWAY.z1 + RUNWAY.z2) / 2;
+    const rwCanvasAng = Math.atan2(RUNWAY.z2 - RUNWAY.z1, RUNWAY.x2 - RUNWAY.x1);
+    ctx.save();
+    ctx.translate(toMap(rCx), toMap(rCz));
+    ctx.rotate(rwCanvasAng);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(-sc(RUNWAY.apronLength / 2), sc(65), sc(RUNWAY.apronLength), sc(RUNWAY.apronWidth));
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-sc(RUNWAY_LENGTH / 2), -sc(RUNWAY.halfW), sc(RUNWAY_LENGTH), sc(RUNWAY.halfW * 2));
+    ctx.restore();
+
+    if (AIRPORT_MAIN_ROAD.pointsWorld.length >= 2) {
+      ctx.save();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = Math.max(2.2, sc(AIRPORT_MAIN_ROAD.width));
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      AIRPORT_MAIN_ROAD.pointsWorld.forEach(([px, pz], idx) => {
+        if (idx === 0) ctx.moveTo(toMap(px), toMap(pz));
+        else ctx.lineTo(toMap(px), toMap(pz));
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Zone 3 City Street Grid
     if (CITY_STREETS_X.length > 0 && CITY_STREETS_Z.length > 0) {
       const cb = CITY_GRID.bounds;
       ctx.fillStyle = '#334155';
@@ -198,13 +226,13 @@ export class Minimap {
       }
     }
 
-    // 3. Buildings footprint (Zones 1, 2 & 3)
+    // 4. Buildings footprint (Zones 1-4)
     ctx.fillStyle = '#94a3b8';
     for (const b of buildings) {
       ctx.fillRect(toMap(b.x - b.w / 2), toMap(b.z - b.d / 2), Math.max(1.5, sc(b.w)), Math.max(1.5, sc(b.d)));
     }
 
-    // 4. Zone 1: #02 Mountain Switchback Pass Road
+    // 5. Zone 1: #02 Mountain Switchback Pass Road
     if (MOUNTAIN_ROAD_PTS.length >= 2) {
       ctx.save();
       ctx.strokeStyle = '#a89070';
@@ -223,7 +251,7 @@ export class Minimap {
       ctx.restore();
     }
 
-    // 5. 500m Coordinate Debug Grid (0m .. 4200m)
+    // 6. 500m Coordinate Debug Grid (0m .. 4200m)
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
     ctx.lineWidth = Math.max(1, size / 700);
@@ -262,6 +290,7 @@ export class Minimap {
         ['Zone 1: Berg (410m)', MOUNTAIN_PEAK.x, MOUNTAIN_PEAK.z],
         ['Zone 2: Hafen', 520, 4200 - 2050],
         ['Zone 3: Stadt', 1350, 4200 - 2000],
+        ['Zone 4: Flughafen', rCx, rCz],
         ['Sumpf / Fluss', 1120, 4200 - 1020],
         ['Insel (SO)', SMALL_ISLAND.cx, SMALL_ISLAND.cz],
       ];
@@ -270,7 +299,7 @@ export class Minimap {
         ctx.fillText(label, toMap(rx), toMap(rz));
       }
 
-      // Active POI Badges (Zones 1, 2 & 3)
+      // Active POI Badges (Zones 1-4)
       const badgeFont = Math.max(9, Math.round(10.5 * (size / 900)));
       ctx.font = `700 ${badgeFont}px system-ui, -apple-system, sans-serif`;
       const badges = [
@@ -291,6 +320,11 @@ export class Minimap {
         ['#17', 1420, 4200 - 1620, 'enterable'],
         ['#W1', 880, 4200 - 2020, 'workshop'],
         ['#W2', 1520, 4200 - 2120, 'workshop'],
+        ['#20', 2440, 4200 - 2920, 'poi'],
+        ['#21', 2320, 4200 - 3000, 'poi'],
+        ['#22', 2150, 4200 - 3130, 'poi'],
+        ['#23', 2000, 4200 - 3240, 'poi'],
+        ['#24', 3540, 4200 - 2740, 'poi'],
       ];
       for (const [id, bx, bz, kind] of badges) {
         const px = toMap(bx);

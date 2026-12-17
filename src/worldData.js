@@ -13,6 +13,7 @@ import {
   RESORT_ISLAND_CONFIG,
   ISLETS_CONFIG,
   RUNWAY_CONFIG,
+  AIRPORT_MAIN_ROAD,
   MAIN_BRIDGE_CONFIG,
   AIRPORT_LANDMARKS,
   HARBOR_CONFIG,
@@ -33,12 +34,14 @@ export const HIGHWAY_EXTENT = 1010;
 export const CONNECTOR_HALF_W = CITY_GRID.streetHalfW;
 export const CONNECTOR_EXTENT = 920;
 export const RUNWAY = RUNWAY_CONFIG;
-export const RUNWAY_LENGTH = 1;
-export const RUNWAY_DIR_X = 1;
-export const RUNWAY_DIR_Z = 0;
-export const RUNWAY_PERP_X = 0;
-export const RUNWAY_PERP_Z = 1;
-export const RUNWAY_ANGLE = 0;
+const RW_DX = RUNWAY.x2 - RUNWAY.x1;
+const RW_DZ = RUNWAY.z2 - RUNWAY.z1;
+export const RUNWAY_LENGTH = Math.hypot(RW_DX, RW_DZ);
+export const RUNWAY_DIR_X = RW_DX / Math.max(1, RUNWAY_LENGTH);
+export const RUNWAY_DIR_Z = RW_DZ / Math.max(1, RUNWAY_LENGTH);
+export const RUNWAY_PERP_X = -RUNWAY_DIR_Z; // Points SW toward Apron, Terminal & Hangars
+export const RUNWAY_PERP_Z = RUNWAY_DIR_X;
+export const RUNWAY_ANGLE = Math.atan2(RW_DX, RW_DZ);
 export const SWAMP_LAKES = SWAMP_CONFIG.basins;
 export const LAKE = SWAMP_LAKES[0];
 export const MUD_PITS = [];
@@ -138,6 +141,13 @@ export function getIslandMask(x, z) {
   const portMargin = 24 - Math.hypot(portDistX, portDistZ);
   mainMargin = Math.max(mainMargin, portMargin);
 
+  // Zone 4: Airport Runway plateau & East Lighthouse Cliff (#24) land support
+  const rwSeg = distToSegment(x, z, RUNWAY.x1, RUNWAY.z1, RUNWAY.x2, RUNWAY.z2);
+  const rwMargin = 260 - rwSeg.dist;
+  mainMargin = Math.max(mainMargin, rwMargin);
+  const lhMargin = 210 - Math.hypot(x - LIGHTHOUSE_LOC.x, z - LIGHTHOUSE_LOC.z);
+  mainMargin = Math.max(mainMargin, lhMargin);
+
   // 2. Zone 6: Detached SE Island (X: 2500..3600+, Y: 200..1100)
   const sdx = x - SMALL_ISLAND.cx;
   const sdz = z - SMALL_ISLAND.cz;
@@ -204,7 +214,10 @@ export function getWoodenBridgeInfo() {
   return { onBridge: false, deckY: 0, dist: Infinity };
 }
 export function isOnHighway() { return false; }
-export function isOnConnectorRoad() { return false; }
+export function isOnConnectorRoad(x, z) {
+  if (AIRPORT_MAIN_ROAD.pointsWorld.length < 2) return false;
+  return distToPolyline(x, z, AIRPORT_MAIN_ROAD.pointsWorld).dist <= AIRPORT_MAIN_ROAD.width * 0.55;
+}
 export function isOnMountainRoad(x, z) {
   if (MOUNTAIN_ROAD_PTS.length < 2) return false;
   return distToPolyline(x, z, MOUNTAIN_ROAD_PTS).dist <= MOUNTAIN_CONFIG.roadWidth / 2 + MOUNTAIN_CONFIG.shoulderWidth;
@@ -228,7 +241,17 @@ export function isOnPortQuay(x, z) {
   return x >= PORT_AREA.xMin && x <= PORT_AREA.xMax && z >= PORT_AREA.zMin && z <= PORT_AREA.zMax;
 }
 export function isOnForestTrail() { return false; }
-export function isOnAirportTarmac() { return false; }
+export function isOnAirportTarmac(x, z) {
+  const rx = x - RUNWAY.x1;
+  const rz = z - RUNWAY.z1;
+  const along = rx * RUNWAY_DIR_X + rz * RUNWAY_DIR_Z;
+  const side = rx * RUNWAY_PERP_X + rz * RUNWAY_PERP_Z;
+  if (along >= -30 && along <= RUNWAY_LENGTH + 30 && Math.abs(side) <= RUNWAY.halfW + 8) return true;
+  // Parallel Taxiway (W=22m) & Apron (620m x 280m) on SW side
+  if (along >= 120 && along <= RUNWAY_LENGTH - 120 && side >= 55 && side <= 340) return true;
+  if (side >= 0 && side <= 80 && (Math.abs(along - 240) <= 18 || Math.abs(along - 700) <= 18 || Math.abs(along - 1140) <= 18)) return true;
+  return false;
+}
 export function isInCityBounds(x, z) {
   const b = CITY_GRID.bounds;
   return x >= b.xMin && x <= b.xMax && z >= b.zMin && z <= b.zMax;
@@ -241,11 +264,12 @@ export function getMudFactor(x, z) {
 }
 
 // ============================================================================
-// Deterministic Base Terrain Heightmap (0..4200 m) + Zones 1, 2 & 3
+// Deterministic Base Terrain Heightmap (0..4200 m) + Zones 1, 2, 3 & 4
 // ============================================================================
 export function getTerrainHeight(x, z) {
   if (isOnPortQuay(x, z)) return 2.6;
   if (isInCityBounds(x, z)) return CITY_GRID.height;
+  if (isOnAirportTarmac(x, z)) return RUNWAY.elevation;
 
   const { margin, islandId } = getIslandMask(x, z);
   if (margin <= -95) return -10.0;
@@ -294,13 +318,21 @@ export function getTerrainHeight(x, z) {
     }
   }
 
-  // Gentle natural terrain undulation on flat grasslands
+  // Zone 4: #24 East Lighthouse Cliff elevation (~14m headland)
+  let lhH = 0;
+  const lDist = Math.hypot(x - LIGHTHOUSE_LOC.x, z - LIGHTHOUSE_LOC.z);
+  if (lDist < 170 && margin > 20) {
+    const lt = 1 - lDist / 170;
+    lhH = lt * lt * 13.5;
+  }
+
+  // Gentle natural terrain undulation on flat grasslands (flat under connector road)
   let rollH = 0;
-  if (margin > 60 && lakeF < 0.05 && mountainH < 2) {
+  if (margin > 60 && lakeF < 0.05 && mountainH < 2 && lhH < 0.5 && !isOnConnectorRoad(x, z)) {
     rollH = Math.sin(x * 0.0035) * Math.cos(z * 0.0035) * 1.8;
   }
 
-  return baseH + mountainH + rollH + lakeDrop;
+  return baseH + mountainH + lhH + rollH + lakeDrop;
 }
 
 export function getWaterDepth(x, z) {
@@ -309,7 +341,21 @@ export function getWaterDepth(x, z) {
 }
 
 export function getSurfaceInfo(x, z) {
-  if (isOnCityStreet(x, z)) {
+  if (isOnAirportTarmac(x, z)) {
+    return {
+      biomeKey: 'airport',
+      badgeColor: '#0284c7',
+      surfaceKey: 'runway',
+      grip: 1.0,
+      lateralGrip: 0.92,
+      drag: 0.0,
+      maxSpeedMult: 1.15,
+      isMud: false,
+      isSand: false,
+      waterDepth: 0,
+    };
+  }
+  if (isOnCityStreet(x, z) || isOnConnectorRoad(x, z)) {
     return {
       biomeKey: 'city',
       badgeColor: '#6366f1',

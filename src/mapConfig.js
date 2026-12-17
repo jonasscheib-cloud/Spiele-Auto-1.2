@@ -227,17 +227,60 @@ export const WORKSHOPS = (rawConfig.objects || [])
     return { id: o.id, garageId: o.garageId || o.id, name: o.name, x: w.x, z: w.z, w: o.width, d: o.length, h: o.height, yaw: 0 };
   });
 
+// Zone 4: Flughafen / Airport loader from map_config.json
+const airZone = rawConfig.zones.find((z) => z.id === 'zone_4_airport');
+const rw = airZone.runway;
+const rwStart = xyToWorld(rw.x1, rw.y1);
+const rwEnd = xyToWorld(rw.x2, rw.y2);
+
+export const ZONE4_OBJECTS = (rawConfig.objects || [])
+  .filter((o) => o.zone === 'zone_4_airport')
+  .map((o) => {
+    const w = xyToWorld(o.x, o.y);
+    return { ...o, worldX: w.x, worldZ: w.z };
+  });
+
+export const RUNWAY_CONFIG = {
+  name: rw.name,
+  x1: rwStart.x,
+  z1: rwStart.z,
+  x2: rwEnd.x,
+  z2: rwEnd.z,
+  halfW: rw.width / 2,
+  taxiwayWidth: rw.taxiwayWidth || 22,
+  apronWidth: rw.apronWidth || 280,
+  apronLength: rw.apronLength || 620,
+  elevation: airZone.height ?? 3.1,
+  xMin: Math.min(rwStart.x, rwEnd.x),
+  xMax: Math.max(rwStart.x, rwEnd.x),
+  zCenter: (rwStart.z + rwEnd.z) / 2,
+};
+
+export const AIRPORT_MAIN_ROAD = {
+  width: airZone.mainRoadToCity.width || 16,
+  pointsWorld: (airZone.mainRoadToCity.pointsXY || []).map(([px, py]) => {
+    const w = xyToWorld(px, py);
+    return [w.x, w.z];
+  }),
+};
+
+const airById = (id) => ZONE4_OBJECTS.find((o) => o.id === id);
+const lhObj = airById('#24');
+export const AIRPORT_LANDMARKS = {
+  terminal: airById('#20'),
+  controlTower: airById('#21'),
+  mainHangar: airById('#22'),
+  secondaryHangar: airById('#23'),
+  radioTower: { x: 2470, z: 4200 - 3520 },
+  lighthouse: { x: lhObj.worldX, z: lhObj.worldZ, w: lhObj.width, d: lhObj.length, h: lhObj.height },
+};
+
 export const MAP_OBJECTS = rawConfig.objects || [];
 export const ROAD_NETWORK = [];
 export const MAP_POIS = [];
 
-// Compatibility stubs for untouched zones (4-6)
-export const RUNWAY_CONFIG = { x1: 2100, z1: 2100, x2: 2100, z2: 2100, halfW: 0, elevation: 3.0, xMin: 2100, xMax: 2100, zCenter: 2100 };
+// Compatibility stubs for untouched zones (5-6)
 export const MAIN_BRIDGE_CONFIG = { x1: 2100, z1: 2100, x2: 2100, z2: 2100, halfW: 0, baseY: 2.6, archH: 0 };
-export const AIRPORT_LANDMARKS = {
-  radioTower: { x: 2100, z: 2100 },
-  lighthouse: { x: 2100, z: 2100 },
-};
 
 // Deterministic City Building Lot Generator filling all free Zone 3 blocks with B1-B10
 export function generateCityBuildingLots(reservedRects = []) {

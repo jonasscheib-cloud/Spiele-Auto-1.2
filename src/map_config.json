@@ -113,6 +113,39 @@
       ]
     },
     {
+      "id": "zone_4_airport",
+      "name": "Zone 4: Flughafen / Airport",
+      "type": "airport",
+      "x": 1800,
+      "y": 2600,
+      "width": 1800,
+      "length": 1000,
+      "height": 3.1,
+      "runway": {
+        "name": "Runway 09/27",
+        "x1": 2140,
+        "y1": 3420,
+        "x2": 3340,
+        "y2": 2700,
+        "width": 45,
+        "taxiwayWidth": 22,
+        "apronWidth": 280,
+        "apronLength": 620
+      },
+      "mainRoadToCity": {
+        "name": "Stadt-Flughafen Hauptstraße",
+        "width": 16,
+        "targetLength": 1480,
+        "pointsXY": [
+          [1860, 1940],
+          [2240, 2240],
+          [2520, 2560],
+          [2420, 2860],
+          [2160, 2940]
+        ]
+      }
+    },
+    {
       "id": "zone_5_swamp_sw",
       "name": "Sumpf- & Flussbecken (Südwesten)",
       "type": "swamp",
@@ -357,6 +390,61 @@
       "width": 44,
       "length": 34,
       "height": 13
+    },
+    {
+      "id": "#20",
+      "zone": "zone_4_airport",
+      "type": "airport_terminal",
+      "name": "Main Terminal",
+      "x": 2440,
+      "y": 2920,
+      "width": 180,
+      "length": 65,
+      "height": 24
+    },
+    {
+      "id": "#21",
+      "zone": "zone_4_airport",
+      "type": "control_tower",
+      "name": "Control Tower",
+      "x": 2320,
+      "y": 3000,
+      "width": 35,
+      "length": 35,
+      "height": 45
+    },
+    {
+      "id": "#22",
+      "zone": "zone_4_airport",
+      "type": "main_hangar",
+      "name": "Main Hangar",
+      "x": 2150,
+      "y": 3130,
+      "width": 130,
+      "length": 75,
+      "height": 24
+    },
+    {
+      "id": "#23",
+      "zone": "zone_4_airport",
+      "type": "secondary_hangar",
+      "name": "Secondary Hangar",
+      "x": 2000,
+      "y": 3240,
+      "width": 90,
+      "length": 63,
+      "height": 20
+    },
+    {
+      "id": "#24",
+      "zone": "zone_4_airport",
+      "type": "lighthouse",
+      "name": "Lighthouse (Ostklippe)",
+      "x": 3540,
+      "y": 2740,
+      "width": 25,
+      "length": 25,
+      "height": 22
     }
   ]
 }
