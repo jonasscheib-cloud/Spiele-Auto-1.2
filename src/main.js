@@ -772,8 +772,20 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-const camPosSmooth = new THREE.Vector3(-40, 8, -32);
-const camLookSmooth = new THREE.Vector3(-32, 2, -32);
+const camPosSmooth = new THREE.Vector3(
+  activeVehicle.pos.x + Math.sin(camYaw) * 9.8,
+  activeVehicle.pos.y + 4.2,
+  activeVehicle.pos.z + Math.cos(camYaw) * 9.8
+);
+const camLookSmooth = new THREE.Vector3(activeVehicle.pos.x, activeVehicle.pos.y + 1.4, activeVehicle.pos.z);
+
+// Reusable camera temporaries (zero per-frame heap allocations)
+const _camFwd = new THREE.Vector3();
+const _camRight = new THREE.Vector3();
+const _camEye = new THREE.Vector3();
+const _camLook = new THREE.Vector3();
+const _camDesiredPos = new THREE.Vector3();
+const _camDesiredLook = new THREE.Vector3();
 
 function updateCamera(dt, nowSec) {
   if (activeVehicle) {
@@ -795,56 +807,83 @@ function updateCamera(dt, nowSec) {
     }
 
     if (cameraMode === 2) {
-      const fwd = new THREE.Vector3(Math.sin(v.yaw), 0, Math.cos(v.yaw));
-      const right = new THREE.Vector3(Math.cos(v.yaw), 0, -Math.sin(v.yaw));
+      _camFwd.set(Math.sin(v.yaw), 0, Math.cos(v.yaw));
+      _camRight.set(Math.cos(v.yaw), 0, -Math.sin(v.yaw));
       const eyeY = v.preset.rideHeight + v.preset.height * 0.48 + 0.36;
-      const eyePos = v.pos
-        .clone()
-        .add(new THREE.Vector3(0, eyeY, 0))
-        .addScaledVector(right, 0.42)
-        .addScaledVector(fwd, -0.14);
-      const look = eyePos.clone().addScaledVector(fwd, 28).add(new THREE.Vector3(0, -0.6, 0));
-      camera.position.copy(eyePos);
-      camera.lookAt(look);
+      _camEye.copy(v.pos);
+      _camEye.y += eyeY;
+      _camEye.addScaledVector(_camRight, 0.42).addScaledVector(_camFwd, -0.14);
+      _camLook.copy(_camEye).addScaledVector(_camFwd, 28);
+      _camLook.y -= 0.6;
+      camera.position.copy(_camEye);
+      camera.lookAt(_camLook);
       return;
     }
 
     const baseDist = (cameraMode === 1 ? 14.5 : 9.8) * camDistZoom;
-    const desiredPos = new THREE.Vector3(
+    _camDesiredPos.set(
       v.pos.x + Math.sin(camYaw) * Math.cos(camPitch) * baseDist,
       v.pos.y + Math.sin(camPitch) * baseDist + 1.8,
       v.pos.z + Math.cos(camYaw) * Math.cos(camPitch) * baseDist
     );
-    const desiredLook = new THREE.Vector3(v.pos.x, v.pos.y + 1.4, v.pos.z);
+    _camDesiredLook.set(v.pos.x, v.pos.y + 1.4, v.pos.z);
 
-    camPosSmooth.lerp(desiredPos, Math.min(1, dt * 10));
-    camLookSmooth.lerp(desiredLook, Math.min(1, dt * 14));
+    camPosSmooth.lerp(_camDesiredPos, Math.min(1, dt * 10));
+    camLookSmooth.lerp(_camDesiredLook, Math.min(1, dt * 14));
     camera.position.copy(camPosSmooth);
     camera.lookAt(camLookSmooth);
   } else if (firstPersonOnFoot) {
-    const eyePos = new THREE.Vector3(player.pos.x, player.pos.y + 1.72, player.pos.z);
-    const lookDir = new THREE.Vector3(
-      -Math.sin(camYaw) * Math.cos(camPitch),
-      -Math.sin(camPitch),
-      -Math.cos(camYaw) * Math.cos(camPitch)
+    _camEye.set(player.pos.x, player.pos.y + 1.72, player.pos.z);
+    _camLook.set(
+      _camEye.x - Math.sin(camYaw) * Math.cos(camPitch),
+      _camEye.y - Math.sin(camPitch),
+      _camEye.z - Math.cos(camYaw) * Math.cos(camPitch)
     );
-    camera.position.copy(eyePos);
-    camera.lookAt(eyePos.clone().add(lookDir));
+    camera.position.copy(_camEye);
+    camera.lookAt(_camLook);
   } else {
     const baseDist = 5.6 * camDistZoom;
-    const desiredPos = new THREE.Vector3(
+    _camDesiredPos.set(
       player.pos.x + Math.sin(camYaw) * Math.cos(camPitch) * baseDist,
       player.pos.y + Math.sin(camPitch) * baseDist + 1.6,
       player.pos.z + Math.cos(camYaw) * Math.cos(camPitch) * baseDist
     );
-    const desiredLook = new THREE.Vector3(player.pos.x, player.pos.y + 1.45, player.pos.z);
+    _camDesiredLook.set(player.pos.x, player.pos.y + 1.45, player.pos.z);
 
-    camPosSmooth.lerp(desiredPos, Math.min(1, dt * 12));
-    camLookSmooth.lerp(desiredLook, Math.min(1, dt * 16));
+    camPosSmooth.lerp(_camDesiredPos, Math.min(1, dt * 12));
+    camLookSmooth.lerp(_camDesiredLook, Math.min(1, dt * 16));
     camera.position.copy(camPosSmooth);
     camera.lookAt(camLookSmooth);
   }
 }
+
+// Reusable minimap options & HUD dirty-check cache
+const _isHouseOwnedFn = (id) => garageSystem.isHouseOwned(id);
+const _minimapOpts = {
+  garages: GARAGES,
+  gasStations: GAS_STATIONS,
+  dealer: DEALER_LOC,
+  houses: HOUSES,
+  isHouseOwned: _isHouseOwnedFn,
+  taxiStops: TAXI_STOPS,
+  courierHubs: COURIER_HUBS,
+  races: RACES,
+  timeTrials: TIME_TRIALS,
+  policeStation: POLICE_STATION,
+  policeCars: policeSystem.patrolCars,
+  breakdowns: towSystem.breakdowns,
+  collectibles: null,
+  nextCheckpoint: null,
+  opponents: raceSystem.opponents,
+};
+const _ownedVehiclesBuf = [];
+let _hudLastMoney = -1;
+let _hudLastKmh = -1;
+let _hudLastPrompt = null;
+let _hudLastFuelText = '';
+let _hudLastTurboText = '';
+let _hudLastIntegrity = -1;
+let _hudLastRouteText = '';
 
 let lastTime = performance.now();
 
@@ -916,8 +955,11 @@ function animate(now) {
     elJobHud.classList.add('hidden');
   }
 
-  // HUD updates (Money Pill, Crosshair, Combined Analog/Digital Speedometer)
-  elMoney.textContent = garageSystem.money.toLocaleString('de-DE');
+  // HUD updates (dirty-checked to avoid redundant DOM/style recalculations)
+  if (garageSystem.money !== _hudLastMoney) {
+    _hudLastMoney = garageSystem.money;
+    elMoney.textContent = garageSystem.money.toLocaleString('de-DE');
+  }
 
   const showCrosshair = started && !activeVehicle && firstPersonOnFoot && !isAnyModalOpen();
   elCrosshair.classList.toggle('hidden', !showCrosshair);
@@ -925,10 +967,12 @@ function animate(now) {
   const kmh = activeVehicle
     ? Math.round(Math.abs(activeVehicle.speed) * 3.6)
     : Math.round(playerSpeed * 3.6);
-  elSpeedVal.textContent = kmh;
-
-  const tachoRatio = Math.min(1, kmh / 300);
-  elTachoNeedle.setAttribute('transform', `rotate(${(-135 + tachoRatio * 270).toFixed(1)} 100 100)`);
+  if (kmh !== _hudLastKmh) {
+    _hudLastKmh = kmh;
+    elSpeedVal.textContent = kmh;
+    const tachoRatio = Math.min(1, kmh / 300);
+    elTachoNeedle.setAttribute('transform', `rotate(${(-135 + tachoRatio * 270).toFixed(1)} 100 100)`);
+  }
 
   // Contextual Interaction Prompts & Crosshair Highlight
   let promptLabel = null;
@@ -981,42 +1025,54 @@ function animate(now) {
     }
   }
 
-  if (promptLabel) {
-    elPromptText.textContent = promptLabel;
-    elPrompt.classList.remove('hidden');
-    elCrosshair.classList.add('active');
-  } else {
-    elPrompt.classList.add('hidden');
-    elCrosshair.classList.remove('active');
+  if (promptLabel !== _hudLastPrompt) {
+    _hudLastPrompt = promptLabel;
+    if (promptLabel) {
+      elPromptText.textContent = promptLabel;
+      elPrompt.classList.remove('hidden');
+      elCrosshair.classList.add('active');
+    } else {
+      elPrompt.classList.add('hidden');
+      elCrosshair.classList.remove('active');
+    }
   }
 
   if (activeVehicle) {
     elVehicleGauges.classList.remove('hidden');
 
     const fuelPct = Math.round((activeVehicle.fuel / activeVehicle.fuelCapacity) * 100);
-    elFuelText.textContent = `${fuelPct}% / ${Math.round(activeVehicle.fuel)}L`;
-    elFuelBar.style.width = `${fuelPct}%`;
-    elFuelBar.classList.toggle('low', fuelPct <= 25 && fuelPct > 12);
-    elFuelBar.classList.toggle('critical', fuelPct <= 12);
+    const fuelText = `${fuelPct}% / ${Math.round(activeVehicle.fuel)}L`;
+    if (fuelText !== _hudLastFuelText) {
+      _hudLastFuelText = fuelText;
+      elFuelText.textContent = fuelText;
+      elFuelBar.style.width = `${fuelPct}%`;
+      elFuelBar.classList.toggle('low', fuelPct <= 25 && fuelPct > 12);
+      elFuelBar.classList.toggle('critical', fuelPct <= 12);
+    }
 
     // Turbo-Boost HUD bar & label
     const boostPct = Math.round(activeVehicle.boostCharge * 100);
-    elTurboBar.style.width = `${boostPct}%`;
-    elTurboBar.classList.toggle('active', activeVehicle.isBoosting);
-    elTurboBar.classList.toggle('cooldown', activeVehicle.boostCooldown > 0);
-    if (activeVehicle.isBoosting) {
-      elTurboText.textContent = `${t('turboActive')} ${boostPct}%`;
-    } else if (activeVehicle.boostCooldown > 0) {
-      elTurboText.textContent = `${t('turboCooldown')} ${activeVehicle.boostCooldown.toFixed(1)}s`;
-    } else {
-      elTurboText.textContent = `${t('turboReady')} ${boostPct}%`;
+    const turboText = activeVehicle.isBoosting
+      ? `${t('turboActive')} ${boostPct}%`
+      : activeVehicle.boostCooldown > 0
+        ? `${t('turboCooldown')} ${activeVehicle.boostCooldown.toFixed(1)}s`
+        : `${t('turboReady')} ${boostPct}%`;
+    if (turboText !== _hudLastTurboText) {
+      _hudLastTurboText = turboText;
+      elTurboText.textContent = turboText;
+      elTurboBar.style.width = `${boostPct}%`;
+      elTurboBar.classList.toggle('active', activeVehicle.isBoosting);
+      elTurboBar.classList.toggle('cooldown', activeVehicle.boostCooldown > 0);
     }
 
     const integrity = activeVehicle.getOverallIntegrity();
-    elIntegrityText.textContent = `${integrity}%`;
-    elIntegrityBar.style.width = `${integrity}%`;
-    elIntegrityBar.classList.toggle('low', integrity <= 55 && integrity > 25);
-    elIntegrityBar.classList.toggle('critical', integrity <= 25);
+    if (integrity !== _hudLastIntegrity) {
+      _hudLastIntegrity = integrity;
+      elIntegrityText.textContent = `${integrity}%`;
+      elIntegrityBar.style.width = `${integrity}%`;
+      elIntegrityBar.classList.toggle('low', integrity <= 55 && integrity > 25);
+      elIntegrityBar.classList.toggle('critical', integrity <= 25);
+    }
 
     const blinkOn = Math.floor(nowSec * 3.8) % 2 === 0;
     const blinkerActive = activeVehicle.blinkerMode !== 'off';
@@ -1029,44 +1085,38 @@ function animate(now) {
   }
 
   // Round Minimap & optional Big World Map (Key M)
+  _ownedVehiclesBuf.length = 0;
+  for (let i = 0; i < vehicles.length; i++) {
+    if (vehicles[i].owned) _ownedVehiclesBuf.push(vehicles[i]);
+  }
+  _minimapOpts.collectibles = collectibleSystem.getUncollectedPositions();
+  _minimapOpts.nextCheckpoint = raceSystem.getNextCheckpoint() || timeTrialSystem.getNextCheckpoint();
+  _minimapOpts.opponents = raceSystem.opponents;
   const routeDist = minimap.draw(
     focusPos,
     focusYaw,
-    vehicles.filter((v) => v.owned),
+    _ownedVehiclesBuf,
     activeVehicle,
     trafficAndPlanes.traffic,
     trafficAndPlanes.planes,
-    {
-      garages: GARAGES,
-      gasStations: GAS_STATIONS,
-      dealer: DEALER_LOC,
-      houses: HOUSES,
-      isHouseOwned: (id) => garageSystem.isHouseOwned(id),
-      taxiStops: TAXI_STOPS,
-      courierHubs: COURIER_HUBS,
-      races: RACES,
-      timeTrials: TIME_TRIALS,
-      policeStation: POLICE_STATION,
-      policeCars: policeSystem.patrolCars,
-      breakdowns: towSystem.breakdowns,
-      collectibles: collectibleSystem.getUncollectedPositions(),
-      nextCheckpoint: raceSystem.getNextCheckpoint() || timeTrialSystem.getNextCheckpoint(),
-      opponents: raceSystem.opponents,
-    },
+    _minimapOpts,
     bigMapOpen
   );
 
-  if (routeDist !== null) {
-    const label = `${t('routeTarget')}: ${routeDist} m`;
-    elRouteStatus.textContent = label;
-    elRoutePill.classList.remove('hidden');
-    elBigMapRouteBadge.textContent = label;
-    elBigMapRouteBadge.classList.remove('hidden');
-    elRouteClear.classList.remove('hidden');
-  } else {
-    elRoutePill.classList.add('hidden');
-    elBigMapRouteBadge.classList.add('hidden');
-    elRouteClear.classList.add('hidden');
+  const routeLabel = routeDist !== null ? `${t('routeTarget')}: ${routeDist} m` : '';
+  if (routeLabel !== _hudLastRouteText) {
+    _hudLastRouteText = routeLabel;
+    if (routeLabel) {
+      elRouteStatus.textContent = routeLabel;
+      elRoutePill.classList.remove('hidden');
+      elBigMapRouteBadge.textContent = routeLabel;
+      elBigMapRouteBadge.classList.remove('hidden');
+      elRouteClear.classList.remove('hidden');
+    } else {
+      elRoutePill.classList.add('hidden');
+      elBigMapRouteBadge.classList.add('hidden');
+      elRouteClear.classList.add('hidden');
+    }
   }
 
   renderer.render(scene, camera);

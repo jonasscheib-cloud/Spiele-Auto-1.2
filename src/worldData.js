@@ -79,13 +79,61 @@ export function distToSegment(x, z, x1, z1, x2, z2) {
   return { dist: Math.hypot(x - px, z - pz), t, px, pz };
 }
 
-export function distToPolyline(x, z, pts) {
-  let best = { dist: Infinity, t: 0, segIdx: 0, px: 0, pz: 0 };
-  for (let i = 0; i < pts.length - 1; i++) {
-    const res = distToSegment(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
-    if (res.dist < best.dist) best = { ...res, segIdx: i };
+function getPolylineBBox(pts) {
+  let bb = pts._bbox;
+  if (bb) return bb;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const px = pts[i][0];
+    const pz = pts[i][1];
+    if (px < minX) minX = px;
+    if (px > maxX) maxX = px;
+    if (pz < minZ) minZ = pz;
+    if (pz > maxZ) maxZ = pz;
   }
-  return best;
+  bb = { minX, maxX, minZ, maxZ };
+  pts._bbox = bb;
+  return bb;
+}
+
+export function distToPolyline(x, z, pts, maxDist = Infinity) {
+  if (maxDist < Infinity && pts.length >= 2) {
+    const bb = getPolylineBBox(pts);
+    if (x < bb.minX - maxDist || x > bb.maxX + maxDist || z < bb.minZ - maxDist || z > bb.maxZ + maxDist) {
+      return { dist: Infinity, t: 0, segIdx: 0, px: 0, pz: 0 };
+    }
+  }
+  let bestDistSq = Infinity;
+  let bestT = 0;
+  let bestSegIdx = 0;
+  let bestPx = 0;
+  let bestPz = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const x1 = pts[i][0];
+    const z1 = pts[i][1];
+    const dx = pts[i + 1][0] - x1;
+    const dz = pts[i + 1][1] - z1;
+    const lenSq = dx * dx + dz * dz;
+    let t = 0;
+    if (lenSq >= 0.0001) {
+      t = ((x - x1) * dx + (z - z1) * dz) / lenSq;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+    }
+    const px = x1 + t * dx;
+    const pz = z1 + t * dz;
+    const ddx = x - px;
+    const ddz = z - pz;
+    const dSq = ddx * ddx + ddz * ddz;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestT = t;
+      bestSegIdx = i;
+      bestPx = px;
+      bestPz = pz;
+    }
+  }
+  return { dist: bestDistSq < Infinity ? Math.sqrt(bestDistSq) : Infinity, t: bestT, segIdx: bestSegIdx, px: bestPx, pz: bestPz };
 }
 
 // Smooth union helper for organic coastal lobes
@@ -208,8 +256,8 @@ export function getLakeDepthFactor(x, z) {
     }
   }
   // Winding river channel from NW plain down into SW swamp estuary
-  const rSeg = distToPolyline(x, z, SWAMP_CONFIG.riverPath);
   const rw = SWAMP_CONFIG.riverWidth;
+  const rSeg = distToPolyline(x, z, SWAMP_CONFIG.riverPath, rw * 1.35);
   if (rSeg.dist < rw * 1.35) {
     const rf = Math.max(0, Math.min(1, (rw * 1.25 - rSeg.dist) / (rw * 0.65)));
     if (rf > maxF) maxF = rf;
@@ -217,8 +265,8 @@ export function getLakeDepthFactor(x, z) {
   // #32 River Estuary & Tidal Marsh (W = 110 m)
   const est = SWAMP_CONFIG.estuary;
   if (est && est.pointsWorld.length >= 2) {
-    const eSeg = distToPolyline(x, z, est.pointsWorld);
     const halfW = est.width * 0.5;
+    const eSeg = distToPolyline(x, z, est.pointsWorld, halfW * 1.35);
     if (eSeg.dist < halfW * 1.35) {
       const ef = Math.max(0, Math.min(1, (halfW * 1.25 - eSeg.dist) / (halfW * 0.65)));
       if (ef > maxF) maxF = ef;
@@ -231,6 +279,13 @@ export function getLakeDepthFactor(x, z) {
 export function getMainBridgeInfo(x, z) {
   const mb = MAIN_BRIDGE;
   if (!mb || mb.halfW <= 0) return { onBridge: false, deckY: 0, t: 0, dist: Infinity };
+  const pad = mb.halfW + 1;
+  if (
+    x < Math.min(mb.x1, mb.x2) - pad || x > Math.max(mb.x1, mb.x2) + pad ||
+    z < Math.min(mb.z1, mb.z2) - pad || z > Math.max(mb.z1, mb.z2) + pad
+  ) {
+    return { onBridge: false, deckY: 0, t: 0, dist: Infinity };
+  }
   const seg = distToSegment(x, z, mb.x1, mb.z1, mb.x2, mb.z2);
   if (seg.dist <= mb.halfW + 0.6) {
     const arch = Math.sin(seg.t * Math.PI) * mb.archH;
@@ -241,6 +296,10 @@ export function getMainBridgeInfo(x, z) {
 
 // Zone 5: #31 Swampland Bridge (180m x 12m) & #30 Marsh Boardwalks (L=740m)
 export function getWoodenBridgeInfo(x, z) {
+  // Fast Zone 5 bounding box early-out
+  if (x < 850 || x > 1420 || z < 2850 || z > 3950) {
+    return { onBridge: false, kind: null, deckY: 0, t: 0, dist: Infinity };
+  }
   // #31 Swampland Bridge
   const sb = SWAMP_BRIDGE;
   const sbSeg = distToSegment(x, z, sb.x1, sb.z1, sb.x2, sb.z2);
@@ -252,8 +311,9 @@ export function getWoodenBridgeInfo(x, z) {
   for (let i = 0; i < SWAMP_BOARDWALKS.length; i++) {
     const bw = SWAMP_BOARDWALKS[i];
     if (bw.pointsWorld.length < 2) continue;
-    const seg = distToPolyline(x, z, bw.pointsWorld);
-    if (seg.dist <= bw.halfW + 0.5) {
+    const lim = bw.halfW + 0.5;
+    const seg = distToPolyline(x, z, bw.pointsWorld, lim);
+    if (seg.dist <= lim) {
       return { onBridge: true, kind: 'boardwalk', deckY: bw.deckY, t: seg.t, dist: seg.dist };
     }
   }
@@ -264,23 +324,27 @@ export function isOnHighway() { return false; }
 
 export function isOnSwampAccessRoad(x, z) {
   if (SWAMP_ACCESS_ROAD.pointsWorld.length < 2) return false;
-  return distToPolyline(x, z, SWAMP_ACCESS_ROAD.pointsWorld).dist <= SWAMP_ACCESS_ROAD.width * 0.55;
+  const lim = SWAMP_ACCESS_ROAD.width * 0.55;
+  return distToPolyline(x, z, SWAMP_ACCESS_ROAD.pointsWorld, lim).dist <= lim;
 }
 
 export function isOnIslandApproachRoad(x, z) {
   if (ISLAND_APPROACH_ROAD.pointsWorld.length < 2) return false;
-  return distToPolyline(x, z, ISLAND_APPROACH_ROAD.pointsWorld).dist <= ISLAND_APPROACH_ROAD.width * 0.55;
+  const lim = ISLAND_APPROACH_ROAD.width * 0.55;
+  return distToPolyline(x, z, ISLAND_APPROACH_ROAD.pointsWorld, lim).dist <= lim;
 }
 
 export function isOnIslandLoopRoad(x, z) {
   if (ISLAND_LOOP_ROAD.pointsWorld.length < 2) return false;
-  return distToPolyline(x, z, ISLAND_LOOP_ROAD.pointsWorld).dist <= ISLAND_LOOP_ROAD.width * 0.55;
+  const lim = ISLAND_LOOP_ROAD.width * 0.55;
+  return distToPolyline(x, z, ISLAND_LOOP_ROAD.pointsWorld, lim).dist <= lim;
 }
 
 export function isOnSwampMudTrack(x, z) {
   for (let i = 0; i < SWAMP_MUD_TRACKS.length; i++) {
     const mt = SWAMP_MUD_TRACKS[i];
-    if (mt.pointsWorld.length >= 2 && distToPolyline(x, z, mt.pointsWorld).dist <= mt.halfW + 0.8) {
+    const lim = mt.halfW + 0.8;
+    if (mt.pointsWorld.length >= 2 && distToPolyline(x, z, mt.pointsWorld, lim).dist <= lim) {
       return true;
     }
   }
@@ -289,7 +353,8 @@ export function isOnSwampMudTrack(x, z) {
 
 export function isOnConnectorRoad(x, z) {
   if (AIRPORT_MAIN_ROAD.pointsWorld.length >= 2) {
-    if (distToPolyline(x, z, AIRPORT_MAIN_ROAD.pointsWorld).dist <= AIRPORT_MAIN_ROAD.width * 0.55) return true;
+    const lim = AIRPORT_MAIN_ROAD.width * 0.55;
+    if (distToPolyline(x, z, AIRPORT_MAIN_ROAD.pointsWorld, lim).dist <= lim) return true;
   }
   if (isOnSwampAccessRoad(x, z)) return true;
   if (isOnIslandApproachRoad(x, z)) return true;
@@ -298,7 +363,8 @@ export function isOnConnectorRoad(x, z) {
 }
 export function isOnMountainRoad(x, z) {
   if (MOUNTAIN_ROAD_PTS.length < 2) return false;
-  return distToPolyline(x, z, MOUNTAIN_ROAD_PTS).dist <= MOUNTAIN_CONFIG.roadWidth / 2 + MOUNTAIN_CONFIG.shoulderWidth;
+  const lim = MOUNTAIN_CONFIG.roadWidth / 2 + MOUNTAIN_CONFIG.shoulderWidth;
+  return distToPolyline(x, z, MOUNTAIN_ROAD_PTS, lim).dist <= lim;
 }
 export function isOnVillageRoad(x, z) {
   return isOnMountainRoad(x, z);
@@ -626,6 +692,56 @@ export function addCircleCollider(x, z, r) {
   circleColliders.push({ x, z, r });
 }
 
+const COL_CELL = 64;
+const COL_GRID_DIM = Math.ceil(WORLD_SIZE / COL_CELL) + 2;
+let _colGridBoxes = null;
+let _colGridOBoxes = null;
+let _colGridCircles = null;
+let _colGridSig = '';
+let _colStamp = 0;
+
+function ensureCollisionGrid() {
+  const sig = `${boxColliders.length}:${orientedBoxColliders.length}:${circleColliders.length}`;
+  if (_colGridSig === sig && _colGridBoxes) return;
+  _colGridSig = sig;
+  _colGridBoxes = new Map();
+  _colGridOBoxes = new Map();
+  _colGridCircles = new Map();
+
+  const insert = (map, minX, maxX, minZ, maxZ, obj) => {
+    const cx0 = Math.max(0, Math.floor(minX / COL_CELL));
+    const cx1 = Math.min(COL_GRID_DIM - 1, Math.floor(maxX / COL_CELL));
+    const cz0 = Math.max(0, Math.floor(minZ / COL_CELL));
+    const cz1 = Math.min(COL_GRID_DIM - 1, Math.floor(maxZ / COL_CELL));
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cz = cz0; cz <= cz1; cz++) {
+        const key = cx * COL_GRID_DIM + cz;
+        let bucket = map.get(key);
+        if (!bucket) {
+          bucket = [];
+          map.set(key, bucket);
+        }
+        bucket.push(obj);
+      }
+    }
+  };
+
+  for (let i = 0; i < boxColliders.length; i++) {
+    const b = boxColliders[i];
+    insert(_colGridBoxes, b.minX, b.maxX, b.minZ, b.maxZ, b);
+  }
+  for (let i = 0; i < orientedBoxColliders.length; i++) {
+    const ob = orientedBoxColliders[i];
+    const ex = Math.abs(ob.halfW * ob.cosInv) + Math.abs(ob.halfD * ob.sinInv);
+    const ez = Math.abs(ob.halfW * ob.sinInv) + Math.abs(ob.halfD * ob.cosInv);
+    insert(_colGridOBoxes, ob.cx - ex, ob.cx + ex, ob.cz - ez, ob.cz + ez, ob);
+  }
+  for (let i = 0; i < circleColliders.length; i++) {
+    const c = circleColliders[i];
+    insert(_colGridCircles, c.x - c.r, c.x + c.r, c.z - c.r, c.z + c.r, c);
+  }
+}
+
 export function resolveCollisions(pos, radius) {
   let hit = false;
   // Exact 0m .. 4200m world collision boundaries
@@ -636,77 +752,106 @@ export function resolveCollisions(pos, radius) {
   if (pos.z < minBound) { pos.z = minBound; hit = true; }
   if (pos.z > maxBound) { pos.z = maxBound; hit = true; }
 
-  for (let i = 0; i < boxColliders.length; i++) {
-    const b = boxColliders[i];
-    const closestX = Math.max(b.minX, Math.min(pos.x, b.maxX));
-    const closestZ = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
-    const dx = pos.x - closestX;
-    const dz = pos.z - closestZ;
-    const distSq = dx * dx + dz * dz;
-    if (distSq < radius * radius) {
-      hit = true;
-      if (distSq > 0.0001) {
-        const dist = Math.sqrt(distSq);
-        const push = radius - dist;
-        pos.x += (dx / dist) * push;
-        pos.z += (dz / dist) * push;
-      } else {
-        const dLeft = Math.abs(pos.x - b.minX);
-        const dRight = Math.abs(b.maxX - pos.x);
-        const dTop = Math.abs(pos.z - b.minZ);
-        const dBottom = Math.abs(b.maxZ - pos.z);
-        const m = Math.min(dLeft, dRight, dTop, dBottom);
-        if (m === dLeft) pos.x = b.minX - radius;
-        else if (m === dRight) pos.x = b.maxX + radius;
-        else if (m === dTop) pos.z = b.minZ - radius;
-        else pos.z = b.maxZ + radius;
-      }
-    }
-  }
+  ensureCollisionGrid();
+  const stamp = ++_colStamp;
+  const rSq = radius * radius;
+  const cx0 = Math.max(0, Math.floor((pos.x - radius) / COL_CELL));
+  const cx1 = Math.min(COL_GRID_DIM - 1, Math.floor((pos.x + radius) / COL_CELL));
+  const cz0 = Math.max(0, Math.floor((pos.z - radius) / COL_CELL));
+  const cz1 = Math.min(COL_GRID_DIM - 1, Math.floor((pos.z + radius) / COL_CELL));
 
-  for (let i = 0; i < orientedBoxColliders.length; i++) {
-    const ob = orientedBoxColliders[i];
-    const relX = pos.x - ob.cx;
-    const relZ = pos.z - ob.cz;
-    const lx = relX * ob.cos - relZ * ob.sin;
-    const lz = relX * ob.sin + relZ * ob.cos;
-    const closestX = Math.max(-ob.halfW, Math.min(lx, ob.halfW));
-    const closestZ = Math.max(-ob.halfD, Math.min(lz, ob.halfD));
-    const dx = lx - closestX;
-    const dz = lz - closestZ;
-    const distSq = dx * dx + dz * dz;
-    if (distSq < radius * radius) {
-      hit = true;
-      let pushX = 0;
-      let pushZ = 0;
-      if (distSq > 0.0001) {
-        const dist = Math.sqrt(distSq);
-        const push = radius - dist;
-        pushX = (dx / dist) * push;
-        pushZ = (dz / dist) * push;
-      } else {
-        const dX = ob.halfW - Math.abs(lx);
-        const dZ = ob.halfD - Math.abs(lz);
-        if (dX < dZ) pushX = lx < 0 ? -(dX + radius) : dX + radius;
-        else pushZ = lz < 0 ? -(dZ + radius) : dZ + radius;
-      }
-      pos.x += pushX * ob.cosInv - pushZ * ob.sinInv;
-      pos.z += pushX * ob.sinInv + pushZ * ob.cosInv;
-    }
-  }
+  for (let cx = cx0; cx <= cx1; cx++) {
+    for (let cz = cz0; cz <= cz1; cz++) {
+      const key = cx * COL_GRID_DIM + cz;
 
-  for (let i = 0; i < circleColliders.length; i++) {
-    const c = circleColliders[i];
-    const dx = pos.x - c.x;
-    const dz = pos.z - c.z;
-    const minDist = radius + c.r;
-    const distSq = dx * dx + dz * dz;
-    if (distSq < minDist * minDist && distSq > 0.00001) {
-      hit = true;
-      const dist = Math.sqrt(distSq);
-      const push = minDist - dist;
-      pos.x += (dx / dist) * push;
-      pos.z += (dz / dist) * push;
+      const bList = _colGridBoxes.get(key);
+      if (bList) {
+        for (let i = 0; i < bList.length; i++) {
+          const b = bList[i];
+          if (b._s === stamp) continue;
+          b._s = stamp;
+          const closestX = Math.max(b.minX, Math.min(pos.x, b.maxX));
+          const closestZ = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
+          const dx = pos.x - closestX;
+          const dz = pos.z - closestZ;
+          const distSq = dx * dx + dz * dz;
+          if (distSq < rSq) {
+            hit = true;
+            if (distSq > 0.0001) {
+              const dist = Math.sqrt(distSq);
+              const push = radius - dist;
+              pos.x += (dx / dist) * push;
+              pos.z += (dz / dist) * push;
+            } else {
+              const dLeft = Math.abs(pos.x - b.minX);
+              const dRight = Math.abs(b.maxX - pos.x);
+              const dTop = Math.abs(pos.z - b.minZ);
+              const dBottom = Math.abs(b.maxZ - pos.z);
+              const m = Math.min(dLeft, dRight, dTop, dBottom);
+              if (m === dLeft) pos.x = b.minX - radius;
+              else if (m === dRight) pos.x = b.maxX + radius;
+              else if (m === dTop) pos.z = b.minZ - radius;
+              else pos.z = b.maxZ + radius;
+            }
+          }
+        }
+      }
+
+      const obList = _colGridOBoxes.get(key);
+      if (obList) {
+        for (let i = 0; i < obList.length; i++) {
+          const ob = obList[i];
+          if (ob._s === stamp) continue;
+          ob._s = stamp;
+          const relX = pos.x - ob.cx;
+          const relZ = pos.z - ob.cz;
+          const lx = relX * ob.cos - relZ * ob.sin;
+          const lz = relX * ob.sin + relZ * ob.cos;
+          const closestX = Math.max(-ob.halfW, Math.min(lx, ob.halfW));
+          const closestZ = Math.max(-ob.halfD, Math.min(lz, ob.halfD));
+          const dx = lx - closestX;
+          const dz = lz - closestZ;
+          const distSq = dx * dx + dz * dz;
+          if (distSq < rSq) {
+            hit = true;
+            let pushX = 0;
+            let pushZ = 0;
+            if (distSq > 0.0001) {
+              const dist = Math.sqrt(distSq);
+              const push = radius - dist;
+              pushX = (dx / dist) * push;
+              pushZ = (dz / dist) * push;
+            } else {
+              const dX = ob.halfW - Math.abs(lx);
+              const dZ = ob.halfD - Math.abs(lz);
+              if (dX < dZ) pushX = lx < 0 ? -(dX + radius) : dX + radius;
+              else pushZ = lz < 0 ? -(dZ + radius) : dZ + radius;
+            }
+            pos.x += pushX * ob.cosInv - pushZ * ob.sinInv;
+            pos.z += pushX * ob.sinInv + pushZ * ob.cosInv;
+          }
+        }
+      }
+
+      const cList = _colGridCircles.get(key);
+      if (cList) {
+        for (let i = 0; i < cList.length; i++) {
+          const c = cList[i];
+          if (c._s === stamp) continue;
+          c._s = stamp;
+          const dx = pos.x - c.x;
+          const dz = pos.z - c.z;
+          const minDist = radius + c.r;
+          const distSq = dx * dx + dz * dz;
+          if (distSq < minDist * minDist && distSq > 0.00001) {
+            hit = true;
+            const dist = Math.sqrt(distSq);
+            const push = minDist - dist;
+            pos.x += (dx / dist) * push;
+            pos.z += (dz / dist) * push;
+          }
+        }
+      }
     }
   }
 

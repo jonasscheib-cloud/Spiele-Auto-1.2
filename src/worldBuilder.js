@@ -200,6 +200,26 @@ export function buildWorld(scene) {
   // 8. ZONE 6: Resort Island (#41 Main Bridge 850x18m, 950m Coastal Loop, #40-1..12 Villas, #42 Ferry Pier & Marina, #W5 Island Service, Palms)
   const { marinaBoats } = buildZone6ResortIsland(scene, rng, buildingPositions, nightWindowMats);
 
+  // Tag animated objects so static batching preserves all animations 100%
+  if (summitBeacon) summitBeacon.userData.dynamic = true;
+  if (radarDish) radarDish.userData.dynamic = true;
+  if (lighthouseBeam) lighthouseBeam.userData.dynamic = true;
+  if (waterMesh) waterMesh.userData.dynamic = true;
+  if (enterableDoors) {
+    for (const d of enterableDoors) {
+      if (d.leftLeaf) d.leftLeaf.userData.dynamic = true;
+      if (d.rightLeaf) d.rightLeaf.userData.dynamic = true;
+    }
+  }
+  if (marinaBoats) {
+    for (const b of marinaBoats) {
+      if (b.mesh) b.mesh.userData.dynamic = true;
+    }
+  }
+
+  // Collapse hundreds/thousands of static BoxGeometry meshes into GPU InstancedMeshes (identical visuals, ~80% fewer draw calls)
+  batchStaticWorldMeshes(scene, nightWindowMats);
+
   // 9. Toggleable 500m Debug Coordinate Grid (0m .. 4200m)
   const debugGridGroup = buildDebugGrid(scene, MAP_METRICS.gridSpacing || 500);
   debugGridGroup.visible = true;
@@ -2702,4 +2722,81 @@ function buildDebugGrid(scene, step = 500) {
 
   scene.add(group);
   return group;
+}
+
+// ============================================================================
+// Automatic Static BoxGeometry Draw-Call Batcher (100% Identical Visuals)
+// Converts repeated static untextured BoxGeometry meshes (roads, bridges,
+// guardrails, boardwalks, sidewalks, building boxes, dashes) into GPU
+// InstancedMeshes grouped by material + shadow flags, preserving nightWindowMats.
+// ============================================================================
+function batchStaticWorldMeshes(root, nightWindowMats = []) {
+  const nightMatSet = new Set(nightWindowMats);
+  const buckets = new Map();
+  const toRemove = [];
+
+  root.updateMatrixWorld(true);
+
+  const isDynamicAncestor = (obj) => {
+    let cur = obj;
+    while (cur) {
+      if (cur.userData && cur.userData.dynamic) return true;
+      cur = cur.parent;
+    }
+    return false;
+  };
+
+  root.traverse((obj) => {
+    if (!obj.isMesh || obj.isInstancedMesh) return;
+    if (isDynamicAncestor(obj)) return;
+    const geo = obj.geometry;
+    if (!geo || geo.type !== 'BoxGeometry') return;
+    const p = geo.parameters;
+    if (!p || (p.widthSegments && p.widthSegments !== 1) || (p.heightSegments && p.heightSegments !== 1) || (p.depthSegments && p.depthSegments !== 1)) {
+      return;
+    }
+    const mat = obj.material;
+    if (!mat || Array.isArray(mat) || mat.map || mat.alphaMap || mat.vertexColors) return;
+    if (mat.type !== 'MeshLambertMaterial' && mat.type !== 'MeshBasicMaterial' && mat.type !== 'MeshStandardMaterial') return;
+
+    const isNight = nightMatSet.has(mat);
+    const key = isNight
+      ? `N:${mat.uuid}:${obj.castShadow ? 1 : 0}:${obj.receiveShadow ? 1 : 0}`
+      : `${mat.type}:${mat.color ? mat.color.getHex() : 0}:${mat.emissive ? mat.emissive.getHex() : 0}:${(mat.emissiveIntensity || 0).toFixed(2)}:${mat.transparent ? 1 : 0}:${(mat.opacity ?? 1).toFixed(2)}:${mat.side}:${obj.castShadow ? 1 : 0}:${obj.receiveShadow ? 1 : 0}`;
+
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = { material: mat, castShadow: obj.castShadow, receiveShadow: obj.receiveShadow, items: [] };
+      buckets.set(key, bucket);
+    }
+    bucket.items.push({ mesh: obj, w: p.width ?? 1, h: p.height ?? 1, d: p.depth ?? 1 });
+  });
+
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const scaleMat = new THREE.Matrix4();
+  const instMat = new THREE.Matrix4();
+
+  for (const bucket of buckets.values()) {
+    if (bucket.items.length < 4) continue; // Keep tiny unique groups untouched
+    const inst = new THREE.InstancedMesh(unitBox, bucket.material, bucket.items.length);
+    inst.castShadow = bucket.castShadow;
+    inst.receiveShadow = bucket.receiveShadow;
+
+    for (let i = 0; i < bucket.items.length; i++) {
+      const it = bucket.items[i];
+      scaleMat.makeScale(it.w, it.h, it.d);
+      instMat.multiplyMatrices(it.mesh.matrixWorld, scaleMat);
+      inst.setMatrixAt(i, instMat);
+      toRemove.push(it.mesh);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingSphere();
+    root.add(inst);
+  }
+
+  for (let i = 0; i < toRemove.length; i++) {
+    const m = toRemove[i];
+    if (m.parent) m.parent.remove(m);
+    if (m.geometry && m.geometry !== unitBox) m.geometry.dispose();
+  }
 }

@@ -938,7 +938,7 @@ export class Vehicle {
   }
 
   update(dt, input, isControlled, particles, otherVehicles, nightFactor = 0, nowSec = 0, isRaining = false) {
-    if (!this.owned) return getSurfaceInfo(this.pos.x, this.pos.z);
+    if (!this.owned) return null;
     const p = this.preset;
     const surf = getSurfaceInfo(this.pos.x, this.pos.z);
     if (this.damageCooldown > 0) this.damageCooldown -= dt;
@@ -967,8 +967,8 @@ export class Vehicle {
     for (const m of this.leftBlinkerMats) m.emissiveIntensity = lOn ? 3.2 : 0;
     for (const m of this.rightBlinkerMats) m.emissiveIntensity = rOn ? 3.2 : 0;
 
-    // Water engine damage
-    const waterDepth = getWaterDepth(this.pos.x, this.pos.z);
+    // Water engine damage (reuse already-computed surf.waterDepth)
+    const waterDepth = surf.waterDepth;
     if (waterDepth > 0.6) {
       this.engineHealth = Math.max(0, this.engineHealth - dt * 36);
       if (this.engineHealth <= 0) this.engineDamaged = true;
@@ -1259,16 +1259,25 @@ export class Vehicle {
     }
 
     // === INDEPENDENT 4-WHEEL SUSPENSION PHYSICS ===
-    const wheelGroundHeights = [];
-    for (let i = 0; i < this.wheelEntries.length; i++) {
-      const we = this.wheelEntries[i];
-      const wx = this.pos.x + right.x * we.x + forward.x * we.z;
-      const wz = this.pos.z + right.z * we.x + forward.z * we.z;
-      wheelGroundHeights.push(getTerrainHeight(wx, wz));
-    }
-
-    const sortedH = [...wheelGroundHeights].sort((a, b) => b - a);
-    const supportY = (sortedH[0] + sortedH[1] + sortedH[2]) / 3;
+    const h0 = getTerrainHeight(
+      this.pos.x + right.x * this.wheelEntries[0].x + forward.x * this.wheelEntries[0].z,
+      this.pos.z + right.z * this.wheelEntries[0].x + forward.z * this.wheelEntries[0].z
+    );
+    const h1 = getTerrainHeight(
+      this.pos.x + right.x * this.wheelEntries[1].x + forward.x * this.wheelEntries[1].z,
+      this.pos.z + right.z * this.wheelEntries[1].x + forward.z * this.wheelEntries[1].z
+    );
+    const h2 = getTerrainHeight(
+      this.pos.x + right.x * this.wheelEntries[2].x + forward.x * this.wheelEntries[2].z,
+      this.pos.z + right.z * this.wheelEntries[2].x + forward.z * this.wheelEntries[2].z
+    );
+    const h3 = getTerrainHeight(
+      this.pos.x + right.x * this.wheelEntries[3].x + forward.x * this.wheelEntries[3].z,
+      this.pos.z + right.z * this.wheelEntries[3].x + forward.z * this.wheelEntries[3].z
+    );
+    const wheelGroundHeights = [h0, h1, h2, h3];
+    const minWheelH = Math.min(h0, h1, h2, h3);
+    const supportY = (h0 + h1 + h2 + h3 - minWheelH) / 3;
 
     if (this.pos.y > supportY + 0.06 || this.velY > 0.5) {
       this.velY -= 22 * dt;
