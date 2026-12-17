@@ -1,5 +1,18 @@
 import * as THREE from 'three';
-import { MAP_METRICS, MOUNTAIN_CONFIG, ZONE1_OBJECTS, HARBOR_CONFIG, ZONE2_OBJECTS } from './mapConfig.js';
+import {
+  MAP_METRICS,
+  MOUNTAIN_CONFIG,
+  ZONE1_OBJECTS,
+  HARBOR_CONFIG,
+  ZONE2_OBJECTS,
+  CITY_GRID,
+  ZONE3_OBJECTS,
+  SPECIAL_BUILDINGS,
+  ENTERABLE_BUILDINGS,
+  BUILDING_TYPES,
+  WORKSHOPS,
+  generateCityBuildingLots,
+} from './mapConfig.js';
 import {
   WORLD_SIZE,
   HALF_WORLD,
@@ -7,6 +20,9 @@ import {
   MOUNTAIN_PEAK,
   MOUNTAIN_ROAD_PTS,
   PORT_AREA,
+  CITY_STREETS_X,
+  CITY_STREETS_Z,
+  CITY_STREET_HALF_W,
   SWAMP_LAKES,
   getIslandMask,
   getTerrainHeight,
@@ -14,6 +30,8 @@ import {
   getMudFactor,
   isOnMountainRoad,
   isOnPortQuay,
+  isOnCityStreet,
+  isInCityBounds,
   addBoxCollider,
   addCircleCollider,
   boxColliders,
@@ -127,6 +145,7 @@ export function buildWorld(scene) {
 
   const rng = createRng(2026);
   const buildingPositions = [];
+  const nightWindowMats = [];
 
   // 1. Base Terrain Mesh (X: 0..4200m, Z: 0..4200m)
   buildBaseTerrain(scene);
@@ -140,12 +159,16 @@ export function buildWorld(scene) {
   // 4. ZONE 2: Industrial Port (#04 Terminal, #05 Warehouses, #06 Authority & Cranes, 450x180 Container Yard, Ships, #W3 Port Garage)
   buildZone2Harbor(scene, rng, buildingPositions);
 
-  // 5. Toggleable 500m Debug Coordinate Grid (0m .. 4200m)
+  // 5. ZONE 3: Urban Center (#10-#13 Special, #14-#17 Enterable, #W1-#W2 Workshops, Street Grid + Traffic Lights, B1-B10 Instanced)
+  const { enterableDoors } = buildZone3City(scene, buildingPositions, nightWindowMats);
+
+  // 6. Toggleable 500m Debug Coordinate Grid (0m .. 4200m)
   const debugGridGroup = buildDebugGrid(scene, MAP_METRICS.gridSpacing || 500);
   debugGridGroup.visible = true;
 
   return {
     buildingPositions,
+    enterableDoors,
     debugGridGroup,
     isDebugGridVisible() {
       return debugGridGroup.visible;
@@ -158,7 +181,7 @@ export function buildWorld(scene) {
       debugGridGroup.visible = !debugGridGroup.visible;
       return debugGridGroup.visible;
     },
-    update(dt, nightFactor = 0, nowSec = 0) {
+    update(dt, nightFactor = 0, nowSec = 0, focusPos = null) {
       if (summitBeacon) {
         summitBeacon.material.emissiveIntensity = Math.sin(nowSec * 3.6) > 0 ? 1.85 : 0.25;
       }
@@ -167,6 +190,20 @@ export function buildWorld(scene) {
         if (waterMesh.material.map) {
           waterMesh.material.map.offset.x = (nowSec * 0.008) % 1;
           waterMesh.material.map.offset.y = (nowSec * 0.005) % 1;
+        }
+      }
+      const winEmissive = Math.max(0.05, nightFactor * 0.95);
+      for (let i = 0; i < nightWindowMats.length; i++) {
+        nightWindowMats[i].emissiveIntensity = winEmissive;
+      }
+      if (focusPos && enterableDoors.length > 0) {
+        for (let i = 0; i < enterableDoors.length; i++) {
+          const d = enterableDoors[i];
+          const dist = Math.hypot(focusPos.x - d.doorWorldX, focusPos.z - d.doorWorldZ);
+          const targetOpen = dist < 10.5 ? 1 : 0;
+          d.openAmount += (targetOpen - d.openAmount) * Math.min(1, dt * 6.5);
+          d.leftLeaf.position.x = -1.45 - d.openAmount * 2.2;
+          d.rightLeaf.position.x = 1.45 + d.openAmount * 2.2;
         }
       }
     },
@@ -201,6 +238,10 @@ function buildBaseTerrain(scene) {
       } else {
         c.set('#0f4c75');
       }
+    } else if (isOnCityStreet(x, z)) {
+      c.set('#374151');
+    } else if (isInCityBounds(x, z)) {
+      c.set('#64748b'); // Zone 3 urban concrete ground
     } else if (isOnPortQuay(x, z)) {
       c.set('#7a8594'); // Zone 2 Industrial Port concrete
     } else if (isOnMountainRoad(x, z)) {
@@ -858,6 +899,473 @@ function buildZone2Harbor(scene, rng, buildingPositions) {
     boat.position.set(PORT_AREA.xMin + 50 + b * 48, WATER_LEVEL + 1.2, PORT_AREA.zMax + 34);
     scene.add(boat);
   }
+}
+
+// ============================================================================
+// ZONE 3: URBAN CENTER / STADT (X: 600..1900m, Y: 1500..2500m)
+// - Street Grid with Sidewalks, Markings & Traffic Lights (W = 18m..24m)
+// - #10 Hospital (120x95x35 + Helipad), #11 Police (75x60x18), #12 Fire (60x45), #13 Dealership (80x55)
+// - #14 Rathaus (90x65), #15 Mall (140x110), #16 Bank/Vault (50x40), #17 Grand Hotel (85x70) — ALL ENTERABLE
+// - #W1 Main Workshop & #W2 NE Workshop (Drive-in Repair/Tuning Bays)
+// - 10 Architectural Building Variants (B1-B10) via THREE.InstancedMesh
+// ============================================================================
+function buildZone3City(scene, buildingPositions, nightWindowMats) {
+  const y = CITY_GRID.height;
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x2b333e, roughness: 0.86 });
+  const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88 });
+  const dashMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.5 });
+  const redLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const yellowLightMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+  const greenLightMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 0.12,
+    roughness: 0.2,
+    metalness: 0.55,
+  });
+  nightWindowMats.push(glassMat);
+
+  // --- 1. CITY STREET GRID (Asphalt + Sidewalks + Dashed Markings + Traffic Lights) ---
+  const b = CITY_GRID.bounds;
+  const nsLen = b.zMax - b.zMin;
+  const nsMidZ = (b.zMin + b.zMax) / 2;
+  const ewLen = b.xMax - b.xMin;
+  const ewMidX = (b.xMin + b.xMax) / 2;
+
+  for (const sx of CITY_STREETS_X) {
+    const w = CITY_STREET_HALF_W * 2;
+    const sw = new THREE.Mesh(new THREE.PlaneGeometry(w + 6, nsLen), sidewalkMat);
+    sw.rotation.x = -Math.PI / 2;
+    sw.position.set(sx, y + 0.05, nsMidZ);
+    sw.receiveShadow = true;
+    const rd = new THREE.Mesh(new THREE.PlaneGeometry(w, nsLen), roadMat);
+    rd.rotation.x = -Math.PI / 2;
+    rd.position.set(sx, y + 0.1, nsMidZ);
+    rd.receiveShadow = true;
+    scene.add(sw, rd);
+    for (let z = b.zMin + 18; z < b.zMax - 18; z += 24) {
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 8), dashMat);
+      dash.rotation.x = -Math.PI / 2;
+      dash.position.set(sx, y + 0.14, z);
+      scene.add(dash);
+    }
+  }
+
+  for (const sz of CITY_STREETS_Z) {
+    const isBlvd = Math.abs(sz - CITY_GRID.boulevardZ) < 1;
+    const w = (isBlvd ? CITY_GRID.boulevardHalfW : CITY_STREET_HALF_W) * 2;
+    const sw = new THREE.Mesh(new THREE.PlaneGeometry(ewLen, w + 6), sidewalkMat);
+    sw.rotation.x = -Math.PI / 2;
+    sw.position.set(ewMidX, y + 0.06, sz);
+    sw.receiveShadow = true;
+    const rd = new THREE.Mesh(new THREE.PlaneGeometry(ewLen, w), roadMat);
+    rd.rotation.x = -Math.PI / 2;
+    rd.position.set(ewMidX, y + 0.11, sz);
+    rd.receiveShadow = true;
+    scene.add(sw, rd);
+    for (let x = b.xMin + 18; x < b.xMax - 18; x += 24) {
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(8, 0.42), dashMat);
+      dash.rotation.x = -Math.PI / 2;
+      dash.position.set(x, y + 0.15, sz);
+      scene.add(dash);
+    }
+  }
+
+  // Traffic Lights at major intersections
+  for (let ix = 0; ix < CITY_STREETS_X.length; ix++) {
+    for (let iz = 0; iz < CITY_STREETS_Z.length; iz++) {
+      if ((ix + iz) % 2 !== 0) continue;
+      const cx = CITY_STREETS_X[ix] + CITY_STREET_HALF_W + 2.2;
+      const cz = CITY_STREETS_Z[iz] + CITY_STREET_HALF_W + 2.2;
+      const tl = new THREE.Group();
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 7.2, 6), poleMat);
+      post.position.y = 3.6;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.22, 0.22), poleMat);
+      arm.position.set(-1.8, 6.9, 0);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.8, 0.6), poleMat);
+      box.position.set(-3.2, 6.2, 0);
+      const rL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), redLightMat);
+      rL.position.set(-3.2, 6.7, 0.3);
+      const yL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), yellowLightMat);
+      yL.position.set(-3.2, 6.2, 0.3);
+      const gL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), greenLightMat);
+      gL.position.set(-3.2, 5.7, 0.3);
+      tl.add(post, arm, box, rL, yL, gL);
+      tl.position.set(cx, y, cz);
+      scene.add(tl);
+    }
+  }
+
+  // --- 2. SPECIAL CITY BUILDINGS (#10 Hospital, #11 Police, #12 Fire, #13 Dealership) ---
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
+  const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+  const blueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 });
+
+  // #10 Krankenhaus (120m x 95m, h=35m, Rooftop H-Helipad & Emergency Bay)
+  const h = SPECIAL_BUILDINGS.hospital;
+  const hGrp = new THREE.Group();
+  const hBody = new THREE.Mesh(new THREE.BoxGeometry(h.w, h.h, h.d), whiteMat);
+  hBody.position.y = h.h / 2;
+  hBody.castShadow = true;
+  const hGlass = new THREE.Mesh(new THREE.BoxGeometry(h.w + 0.5, h.h * 0.52, h.d + 0.5), glassMat);
+  hGlass.position.y = h.h * 0.56;
+  const crossV = new THREE.Mesh(new THREE.BoxGeometry(5, 16, 1.2), redMat);
+  crossV.position.set(0, 24, h.d / 2 + 0.6);
+  const crossH = new THREE.Mesh(new THREE.BoxGeometry(16, 5, 1.2), redMat);
+  crossH.position.set(0, 24, h.d / 2 + 0.6);
+  // Rooftop Helipad ('H')
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 0.5, 24), darkMat);
+  pad.position.set(22, h.h + 0.3, 0);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(13.5, 16.2, 24), redMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(22, h.h + 0.6, 0);
+  const hSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(28, 5.5),
+    new THREE.MeshBasicMaterial({ map: createSignTexture('#10 KRANKENHAUS', '#dc2626', '#ffffff') })
+  );
+  hSign.position.set(0, h.h - 4, h.d / 2 + 0.7);
+  hGrp.add(hBody, hGlass, crossV, crossH, pad, ring, hSign);
+  hGrp.position.set(h.x, y, h.z);
+  scene.add(hGrp);
+  addBoxCollider(h.x, h.z, h.w + 2, h.d + 2);
+  buildingPositions.push({ x: h.x, z: h.z, w: h.w, d: h.d });
+
+  // #11 Polizeistation (75m x 60m, h=18m)
+  const pol = SPECIAL_BUILDINGS.police;
+  const pGrp = new THREE.Group();
+  const pBody = new THREE.Mesh(new THREE.BoxGeometry(pol.w, pol.h, pol.d), whiteMat);
+  pBody.position.y = pol.h / 2;
+  pBody.castShadow = true;
+  const pStripe = new THREE.Mesh(new THREE.BoxGeometry(pol.w + 0.6, 3.2, pol.d + 0.6), blueMat);
+  pStripe.position.y = pol.h - 1.6;
+  const pGlass = new THREE.Mesh(new THREE.BoxGeometry(pol.w * 0.75, 7, pol.d + 0.6), glassMat);
+  pGlass.position.y = 8;
+  const pSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(24, 5),
+    new THREE.MeshBasicMaterial({ map: createSignTexture('#11 POLIZEI', '#1d4ed8', '#ffffff') })
+  );
+  pSign.position.set(0, pol.h + 2.8, pol.d / 2 + 0.4);
+  pGrp.add(pBody, pStripe, pGlass, pSign);
+  pGrp.position.set(pol.x, y, pol.z);
+  scene.add(pGrp);
+  addBoxCollider(pol.x, pol.z, pol.w + 2, pol.d + 2);
+  buildingPositions.push({ x: pol.x, z: pol.z, w: pol.w, d: pol.d });
+
+  // #12 Feuerwehr (60m x 45m, h=16m)
+  const fs = SPECIAL_BUILDINGS.fireStation;
+  const fGrp = new THREE.Group();
+  const fBody = new THREE.Mesh(new THREE.BoxGeometry(fs.w, fs.h, fs.d), redMat);
+  fBody.position.y = fs.h / 2;
+  fBody.castShadow = true;
+  const fTower = new THREE.Mesh(new THREE.BoxGeometry(10, 26, 10), redMat);
+  fTower.position.set(fs.w / 2 - 8, 13, -fs.d / 2 + 8);
+  for (const gx of [-16, 0, 16]) {
+    const gate = new THREE.Mesh(new THREE.BoxGeometry(10, 7.5, 0.8), darkMat);
+    gate.position.set(gx, 3.75, fs.d / 2 + 0.3);
+    fGrp.add(gate);
+  }
+  const fSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(24, 5),
+    new THREE.MeshBasicMaterial({ map: createSignTexture('#12 FEUERWEHR', '#991b1b', '#ffffff') })
+  );
+  fSign.position.set(0, fs.h - 2.2, fs.d / 2 + 0.5);
+  fGrp.add(fBody, fTower, fSign);
+  fGrp.position.set(fs.x, y, fs.z);
+  scene.add(fGrp);
+  addBoxCollider(fs.x, fs.z, fs.w + 2, fs.d + 2);
+  buildingPositions.push({ x: fs.x, z: fs.z, w: fs.w, d: fs.d });
+
+  // #13 Autohaus / Car Dealership (80m x 55m, h=15m)
+  const dl = SPECIAL_BUILDINGS.dealership;
+  const dGrp = new THREE.Group();
+  const dBody = new THREE.Mesh(new THREE.BoxGeometry(dl.w, dl.h, dl.d), whiteMat);
+  dBody.position.y = dl.h / 2;
+  dBody.castShadow = true;
+  const dGlass = new THREE.Mesh(new THREE.BoxGeometry(dl.w - 4, dl.h * 0.65, dl.d + 0.8), glassMat);
+  dGlass.position.y = dl.h * 0.45;
+  const dFascia = new THREE.Mesh(new THREE.BoxGeometry(dl.w + 1, 2.8, dl.d + 1), blueMat);
+  dFascia.position.y = dl.h;
+  const dSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(24, 5),
+    new THREE.MeshBasicMaterial({ map: createSignTexture('#13 AUTOHAUS', '#0f172a', '#38bdf8') })
+  );
+  dSign.position.set(0, dl.h + 3, dl.d / 2 + 0.5);
+  dGrp.add(dBody, dGlass, dFascia, dSign);
+  dGrp.position.set(dl.x, y, dl.z);
+  scene.add(dGrp);
+  addBoxCollider(dl.x, dl.z, dl.w + 2, dl.d + 2);
+  buildingPositions.push({ x: dl.x, z: dl.z, w: dl.w, d: dl.d });
+
+  // --- 3. 4 ENTERABLE BUILDINGS (#14 Rathaus, #15 Mall, #16 Bank/Vault, #17 Grand Hotel) ---
+  const enterableDoors = [];
+  const glassDoorMat = new THREE.MeshStandardMaterial({
+    color: 0x7dd3fc,
+    transparent: true,
+    opacity: 0.55,
+    roughness: 0.15,
+    metalness: 0.35,
+  });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+  const matWelcome = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+  const counterMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.8 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.75 });
+  const lightPanelMat = new THREE.MeshStandardMaterial({
+    color: 0xfef9c3,
+    emissive: 0xfde047,
+    emissiveIntensity: 0.9,
+  });
+  nightWindowMats.push(lightPanelMat);
+
+  const themePalette = {
+    cityhall: { wall: 0xe7e5e4, accent: 0x1e3a5f, floor: 0xcbd5e1, sign: '#14 RATHAUS' },
+    mall: { wall: 0xf8fafc, accent: 0x16a34a, floor: 0xe2e8f0, sign: '#15 SHOPPING MALL' },
+    bank: { wall: 0xd6d3d1, accent: 0xb45309, floor: 0x334155, sign: '#16 BANK / VAULT' },
+    hotel: { wall: 0xfef3c7, accent: 0x991b1b, floor: 0x78350f, sign: '#17 GRAND HOTEL' },
+  };
+
+  for (const cfg of ENTERABLE_BUILDINGS) {
+    const pal = themePalette[cfg.theme] || themePalette.cityhall;
+    const grp = new THREE.Group();
+    const wallMat = new THREE.MeshStandardMaterial({ color: pal.wall, roughness: 0.72 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: pal.accent, roughness: 0.55 });
+    const floorMat = new THREE.MeshStandardMaterial({ color: pal.floor, roughness: 0.85 });
+
+    const { w, d, h: bh } = cfg;
+    const t = 1.0;
+    const doorW = 6.0;
+    const doorH = 4.6;
+    const frontSideW = (w - doorW) / 2;
+
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.28, d), floorMat);
+    floor.position.y = 0.14;
+    floor.receiveShadow = true;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 1.0, d + 1.6), accentMat);
+    roof.position.y = bh + 0.5;
+    roof.castShadow = true;
+    const ceilingLight = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.55, d * 0.45), lightPanelMat);
+    ceilingLight.rotation.x = Math.PI / 2;
+    ceilingLight.position.y = bh - 0.08;
+    grp.add(floor, roof, ceilingLight);
+
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(w, bh, t), wallMat);
+    backWall.position.set(0, bh / 2, -d / 2 + t / 2);
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(t, bh, d), wallMat);
+    leftWall.position.set(-w / 2 + t / 2, bh / 2, 0);
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(t, bh, d), wallMat);
+    rightWall.position.set(w / 2 - t / 2, bh / 2, 0);
+    const frontLeft = new THREE.Mesh(new THREE.BoxGeometry(frontSideW, bh, t), wallMat);
+    frontLeft.position.set(-w / 2 + frontSideW / 2, bh / 2, d / 2 - t / 2);
+    const frontRight = new THREE.Mesh(new THREE.BoxGeometry(frontSideW, bh, t), wallMat);
+    frontRight.position.set(w / 2 - frontSideW / 2, bh / 2, d / 2 - t / 2);
+    const frontHeader = new THREE.Mesh(new THREE.BoxGeometry(doorW, bh - doorH, t), wallMat);
+    frontHeader.position.set(0, doorH + (bh - doorH) / 2, d / 2 - t / 2);
+    grp.add(backWall, leftWall, rightWall, frontLeft, frontRight, frontHeader);
+
+    const leftLeaf = new THREE.Mesh(new THREE.BoxGeometry(doorW / 2, doorH, 0.18), glassDoorMat);
+    leftLeaf.position.set(-1.45, doorH / 2, d / 2 - t / 2);
+    const rightLeaf = new THREE.Mesh(new THREE.BoxGeometry(doorW / 2, doorH, 0.18), glassDoorMat);
+    rightLeaf.position.set(1.45, doorH / 2, d / 2 - t / 2);
+    const topFrame = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.6, 0.3, 1.2), frameMat);
+    topFrame.position.set(0, doorH + 0.15, d / 2 - t / 2);
+    const welcomeMat = new THREE.Mesh(new THREE.PlaneGeometry(doorW, 2.8), matWelcome);
+    welcomeMat.rotation.x = -Math.PI / 2;
+    welcomeMat.position.set(0, 0.3, d / 2 + 1.5);
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 5.2),
+      new THREE.MeshBasicMaterial({ map: createSignTexture(pal.sign, '#0f172a', '#fde047') })
+    );
+    sign.position.set(0, bh + 3.2, d / 2 + 0.4);
+    grp.add(leftLeaf, rightLeaf, topFrame, welcomeMat, sign);
+
+    if (cfg.theme === 'cityhall') {
+      for (const cx of [-22, -11, 11, 22]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, bh - 1, 10), wallMat);
+        col.position.set(cx, bh / 2, d / 2 + 2.5);
+        grp.add(col);
+      }
+      const dais = new THREE.Mesh(new THREE.BoxGeometry(24, 1.4, 8), woodMat);
+      dais.position.set(0, 0.7, -d / 2 + 12);
+      const clock = new THREE.Mesh(new THREE.BoxGeometry(14, 16, 14), wallMat);
+      clock.position.set(0, bh + 8, 0);
+      grp.add(dais, clock);
+    } else if (cfg.theme === 'mall') {
+      const fountain = new THREE.Mesh(new THREE.CylinderGeometry(8, 9, 1.4, 16), accentMat);
+      fountain.position.set(0, 0.7, 0);
+      grp.add(fountain);
+      for (const sx of [-42, -22, 22, 42]) {
+        const kiosk = new THREE.Mesh(new THREE.BoxGeometry(8, 3.2, 26), counterMat);
+        kiosk.position.set(sx, 1.6, -8);
+        grp.add(kiosk);
+      }
+    } else if (cfg.theme === 'bank') {
+      const teller = new THREE.Mesh(new THREE.BoxGeometry(24, 1.4, 2.2), woodMat);
+      teller.position.set(0, 0.7, 2);
+      const vault = new THREE.Mesh(new THREE.BoxGeometry(16, 6.5, 12), steelMat);
+      vault.position.set(0, 3.25, -d / 2 + 8);
+      const gold = new THREE.Mesh(new THREE.BoxGeometry(4.5, 2.2, 3.5), goldMat);
+      gold.position.set(0, 1.1, -d / 2 + 15);
+      grp.add(teller, vault, gold);
+    } else {
+      const carpet = new THREE.Mesh(new THREE.PlaneGeometry(8, d - 10), accentMat);
+      carpet.rotation.x = -Math.PI / 2;
+      carpet.position.set(0, 0.3, 0);
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(18, 1.3, 2.5), woodMat);
+      desk.position.set(0, 0.65, -d / 2 + 10);
+      grp.add(carpet, desk);
+    }
+
+    grp.position.set(cfg.x, y, cfg.z);
+    scene.add(grp);
+
+    // 5 Wall Colliders leaving the 6m front doorway completely open!
+    addBoxCollider(cfg.x, cfg.z - d / 2 + t / 2, w, t + 0.5);
+    addBoxCollider(cfg.x - w / 2 + t / 2, cfg.z, t + 0.5, d);
+    addBoxCollider(cfg.x + w / 2 - t / 2, cfg.z, t + 0.5, d);
+    addBoxCollider(cfg.x - w / 2 + frontSideW / 2, cfg.z + d / 2 - t / 2, frontSideW, t + 0.5);
+    addBoxCollider(cfg.x + w / 2 - frontSideW / 2, cfg.z + d / 2 - t / 2, frontSideW, t + 0.5);
+
+    buildingPositions.push({ x: cfg.x, z: cfg.z, w, d });
+    enterableDoors.push({
+      id: cfg.id,
+      name: cfg.name,
+      doorWorldX: cfg.x,
+      doorWorldZ: cfg.z + d / 2,
+      leftLeaf,
+      rightLeaf,
+      openAmount: 0,
+    });
+  }
+
+  // --- 4. CITY WORKSHOPS (#W1 Main Garage & #W2 North-East Garage) ---
+  const gWallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.72 });
+  const gAccentMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 });
+  const liftMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, metalness: 0.5 });
+  const padMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
+
+  for (const wObj of ZONE3_OBJECTS.filter((o) => o.type === 'workshop')) {
+    const grp = new THREE.Group();
+    const { width: w, length: d, height: bh } = wObj;
+    const t = 1.0;
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.28, d), darkMat);
+    floor.position.y = 0.14;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1.4, 1.0, d + 1.4), gAccentMat);
+    roof.position.y = bh + 0.5;
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(w, bh, t), gWallMat);
+    backWall.position.set(0, bh / 2, -d / 2 + t / 2);
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(t, bh, d), gWallMat);
+    leftWall.position.set(-w / 2 + t / 2, bh / 2, 0);
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(t, bh, d), gWallMat);
+    rightWall.position.set(w / 2 - t / 2, bh / 2, 0);
+    const lift = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.35, 7.2), liftMat);
+    lift.position.set(0, 1.3, -3);
+    const ringPad = new THREE.Mesh(new THREE.RingGeometry(4.2, 5.6, 24), padMat);
+    ringPad.rotation.x = -Math.PI / 2;
+    ringPad.position.set(0, 0.34, 4);
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(22, 4.5),
+      new THREE.MeshBasicMaterial({ map: createSignTexture(`${wObj.id} WERKSTATT`, '#ea580c', '#ffffff') })
+    );
+    sign.position.set(0, bh + 2.8, d / 2 + 0.3);
+    grp.add(floor, roof, backWall, leftWall, rightWall, lift, ringPad, sign);
+    grp.position.set(wObj.worldX, y, wObj.worldZ);
+    scene.add(grp);
+
+    addBoxCollider(wObj.worldX, wObj.worldZ - d / 2 + t / 2, w, t + 0.5);
+    addBoxCollider(wObj.worldX - w / 2 + t / 2, wObj.worldZ, t + 0.5, d);
+    addBoxCollider(wObj.worldX + w / 2 - t / 2, wObj.worldZ, t + 0.5, d);
+    buildingPositions.push({ x: wObj.worldX, z: wObj.worldZ, w, d });
+  }
+
+  // --- 5. 10 ARCHITECTURAL BUILDING VARIANTS (B1-B10) VIA INSTANCEDMESH ---
+  const reservedRects = ZONE3_OBJECTS.map((o) => ({ x: o.worldX, z: o.worldZ, w: o.width, d: o.length }));
+  const lots = generateCityBuildingLots(reservedRects);
+  const grouped = BUILDING_TYPES.map(() => []);
+  for (const lot of lots) grouped[lot.typeIndex].push(lot);
+
+  const dummy = new THREE.Object3D();
+  for (let ti = 0; ti < BUILDING_TYPES.length; ti++) {
+    const def = BUILDING_TYPES[ti];
+    const items = grouped[ti];
+    if (items.length === 0) continue;
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: def.wallColor, roughness: 0.72 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: def.roofColor, roughness: 0.76 });
+    const winMat = new THREE.MeshStandardMaterial({
+      color: def.windowColor,
+      emissive: def.windowColor,
+      emissiveIntensity: 0.06,
+      roughness: 0.25,
+    });
+    nightWindowMats.push(winMat);
+
+    const bodyGeo = new THREE.BoxGeometry(def.w, def.h, def.d);
+    const winGeo = new THREE.BoxGeometry(def.w + 0.45, def.h * 0.62, def.d + 0.45);
+    let roofGeo;
+    if (def.roofStyle === 'pitched' || def.roofStyle === 'hip') {
+      roofGeo = new THREE.ConeGeometry(Math.max(def.w, def.d) * 0.72, 7.5, 4);
+      roofGeo.rotateY(Math.PI / 4);
+    } else if (def.roofStyle === 'stepped') {
+      roofGeo = new THREE.BoxGeometry(def.w * 0.66, def.h * 0.26, def.d * 0.66);
+    } else if (def.roofStyle === 'awning') {
+      roofGeo = new THREE.BoxGeometry(def.w + 2.4, 1.4, def.d + 2.4);
+    } else if (def.roofStyle === 'flat_ac') {
+      roofGeo = new THREE.BoxGeometry(def.w * 0.48, 3.8, def.d * 0.48);
+    } else {
+      roofGeo = new THREE.BoxGeometry(def.w + 1.0, 1.8, def.d + 1.0);
+    }
+
+    const bodyInst = new THREE.InstancedMesh(bodyGeo, wallMat, items.length);
+    const winInst = new THREE.InstancedMesh(winGeo, winMat, items.length);
+    const roofInst = new THREE.InstancedMesh(roofGeo, roofMat, items.length);
+    bodyInst.castShadow = true;
+    bodyInst.receiveShadow = true;
+    roofInst.castShadow = true;
+
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const hScaled = def.h * it.scaleY;
+
+      dummy.position.set(it.x, y + hScaled / 2, it.z);
+      dummy.rotation.set(0, it.rotY, 0);
+      dummy.scale.set(1, it.scaleY, 1);
+      dummy.updateMatrix();
+      bodyInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(it.x, y + hScaled * 0.54, it.z);
+      dummy.scale.set(1, it.scaleY, 1);
+      dummy.updateMatrix();
+      winInst.setMatrixAt(i, dummy.matrix);
+
+      let roofY = y + hScaled + 0.9;
+      if (def.roofStyle === 'pitched' || def.roofStyle === 'hip') roofY = y + hScaled + 3.7;
+      else if (def.roofStyle === 'stepped') roofY = y + hScaled + (def.h * 0.26) / 2;
+      else if (def.roofStyle === 'flat_ac') roofY = y + hScaled + 1.9;
+      else if (def.roofStyle === 'awning') roofY = y + hScaled + 0.7;
+
+      dummy.position.set(it.x, roofY, it.z);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      roofInst.setMatrixAt(i, dummy.matrix);
+
+      const rotated = Math.abs(Math.sin(it.rotY)) > 0.5;
+      const cw = rotated ? def.d : def.w;
+      const cd = rotated ? def.w : def.d;
+      addBoxCollider(it.x, it.z, cw + 1.4, cd + 1.4);
+      buildingPositions.push({ x: it.x, z: it.z, w: cw, d: cd });
+    }
+
+    bodyInst.instanceMatrix.needsUpdate = true;
+    winInst.instanceMatrix.needsUpdate = true;
+    roofInst.instanceMatrix.needsUpdate = true;
+    scene.add(bodyInst, winInst, roofInst);
+  }
+
+  return { enterableDoors };
 }
 
 // ============================================================================

@@ -7,6 +7,7 @@
 // ============================================================================
 import {
   MAP_METRICS,
+  CITY_GRID,
   MOUNTAIN_CONFIG,
   SWAMP_CONFIG,
   RESORT_ISLAND_CONFIG,
@@ -26,11 +27,11 @@ export const HALF_WORLD = MAP_METRICS.halfWorld; // 2100 m
 export const WATER_LEVEL = MAP_METRICS.waterLevel; // -1.6 m
 export const ISLAND_RADIUS = 1650;
 
-// Compatibility exports (empty in base-terrain mode)
-export const HIGHWAY_HALF_W = 0;
-export const HIGHWAY_EXTENT = 0;
-export const CONNECTOR_HALF_W = 0;
-export const CONNECTOR_EXTENT = 0;
+// Compatibility exports
+export const HIGHWAY_HALF_W = CITY_GRID.boulevardHalfW;
+export const HIGHWAY_EXTENT = 1010;
+export const CONNECTOR_HALF_W = CITY_GRID.streetHalfW;
+export const CONNECTOR_EXTENT = 920;
 export const RUNWAY = RUNWAY_CONFIG;
 export const RUNWAY_LENGTH = 1;
 export const RUNWAY_DIR_X = 1;
@@ -41,11 +42,11 @@ export const RUNWAY_ANGLE = 0;
 export const SWAMP_LAKES = SWAMP_CONFIG.basins;
 export const LAKE = SWAMP_LAKES[0];
 export const MUD_PITS = [];
-export const VILLAGE_CENTER = { x: 2100, z: 2100 };
-export const VILLAGE_ROAD_Z = 2100;
-export const CITY_STREETS_X = [];
-export const CITY_STREETS_Z = [];
-export const CITY_STREET_HALF_W = 0;
+export const VILLAGE_CENTER = { x: 1350, z: 2260 };
+export const VILLAGE_ROAD_Z = CITY_GRID.boulevardZ;
+export const CITY_STREETS_X = CITY_GRID.streetsX;
+export const CITY_STREETS_Z = CITY_GRID.streetsZ;
+export const CITY_STREET_HALF_W = CITY_GRID.streetHalfW;
 export const MOUNTAIN_PEAK = MOUNTAIN_CONFIG;
 export const PORT_AREA = HARBOR_CONFIG.area;
 export const RADIO_TOWER_LOC = AIRPORT_LANDMARKS.radioTower;
@@ -211,13 +212,27 @@ export function isOnMountainRoad(x, z) {
 export function isOnVillageRoad(x, z) {
   return isOnMountainRoad(x, z);
 }
-export function isOnCityStreet() { return false; }
+export function isOnCityStreet(x, z) {
+  const b = CITY_GRID.bounds;
+  if (x < b.xMin || x > b.xMax || z < b.zMin || z > b.zMax) return false;
+  for (const sx of CITY_STREETS_X) {
+    if (Math.abs(x - sx) <= CITY_STREET_HALF_W) return true;
+  }
+  for (const sz of CITY_STREETS_Z) {
+    const hw = Math.abs(sz - CITY_GRID.boulevardZ) < 1 ? CITY_GRID.boulevardHalfW : CITY_STREET_HALF_W;
+    if (Math.abs(z - sz) <= hw) return true;
+  }
+  return false;
+}
 export function isOnPortQuay(x, z) {
   return x >= PORT_AREA.xMin && x <= PORT_AREA.xMax && z >= PORT_AREA.zMin && z <= PORT_AREA.zMax;
 }
 export function isOnForestTrail() { return false; }
 export function isOnAirportTarmac() { return false; }
-export function isInCityBounds() { return false; }
+export function isInCityBounds(x, z) {
+  const b = CITY_GRID.bounds;
+  return x >= b.xMin && x <= b.xMax && z >= b.zMin && z <= b.zMax;
+}
 export function getMudFactor(x, z) {
   const py = WORLD_SIZE - z;
   if (x < 600 || x > 1800 || py < 200 || py > 1350) return 0;
@@ -226,10 +241,11 @@ export function getMudFactor(x, z) {
 }
 
 // ============================================================================
-// Deterministic Base Terrain Heightmap (0..4200 m) + Zone 1 & Zone 2
+// Deterministic Base Terrain Heightmap (0..4200 m) + Zones 1, 2 & 3
 // ============================================================================
 export function getTerrainHeight(x, z) {
   if (isOnPortQuay(x, z)) return 2.6;
+  if (isInCityBounds(x, z)) return CITY_GRID.height;
 
   const { margin, islandId } = getIslandMask(x, z);
   if (margin <= -95) return -10.0;
@@ -293,6 +309,20 @@ export function getWaterDepth(x, z) {
 }
 
 export function getSurfaceInfo(x, z) {
+  if (isOnCityStreet(x, z)) {
+    return {
+      biomeKey: 'city',
+      badgeColor: '#6366f1',
+      surfaceKey: 'cityAsphalt',
+      grip: 1.0,
+      lateralGrip: 0.92,
+      drag: 0.0,
+      maxSpeedMult: 1.05,
+      isMud: false,
+      isSand: false,
+      waterDepth: 0,
+    };
+  }
   if (isOnPortQuay(x, z)) {
     return {
       biomeKey: 'city',

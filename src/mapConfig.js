@@ -135,35 +135,176 @@ export const HARBOR_CONFIG = {
   }),
 };
 
-// Active Workshops (currently #W3 Port Garage from Zone 2)
+// Zone 3: Urban Center / Stadt loader from map_config.json
+const cityZone = rawConfig.zones.find((z) => z.id === 'zone_3_urban_center');
+const cgb = cityZone.gridBounds;
+export const ZONE3_OBJECTS = (rawConfig.objects || [])
+  .filter((o) => o.zone === 'zone_3_urban_center')
+  .map((o) => {
+    const w = xyToWorld(o.x, o.y);
+    return { ...o, worldX: w.x, worldZ: w.z };
+  });
+
+export const CITY_GRID = {
+  streetsX: cityZone.streetsX,
+  streetsZ: cityZone.streetsY.map((py) => rawConfig.meta.length - py).sort((a, b) => a - b),
+  boulevardZ: rawConfig.meta.length - cityZone.boulevardY,
+  streetHalfW: (cityZone.streetWidth || 18) / 2,
+  boulevardHalfW: (cityZone.boulevardWidth || 24) / 2,
+  height: cityZone.height ?? 2.8,
+  bounds: {
+    xMin: cgb.xMin - 15,
+    xMax: cgb.xMax + 15,
+    zMin: rawConfig.meta.length - cgb.yMax - 15,
+    zMax: rawConfig.meta.length - cgb.yMin + 15,
+  },
+};
+
+export const BUILDING_TYPES = (cityZone.buildingTypes || []).map((b) => ({
+  id: b.id,
+  name: b.name,
+  w: b.width,
+  d: b.length,
+  h: b.height,
+  wallColor: parseInt(b.wallColor.replace('#', ''), 16),
+  roofColor: parseInt(b.roofColor.replace('#', ''), 16),
+  roofStyle: b.roofStyle,
+  windowColor: parseInt(b.windowColor.replace('#', ''), 16),
+}));
+
+export const ENTERABLE_BUILDINGS = ZONE3_OBJECTS.filter((o) => o.enterable).map((o) => ({
+  id: o.id,
+  name: o.name,
+  theme: o.theme,
+  x: o.worldX,
+  z: o.worldZ,
+  w: o.width,
+  d: o.length,
+  h: o.height,
+  rotY: 0,
+}));
+
+const objById = (id) => ZONE3_OBJECTS.find((o) => o.id === id);
+const hospObj = objById('#10');
+const polObj = objById('#11');
+const fireObj = objById('#12');
+const dealObj = objById('#13');
+
+export const SPECIAL_BUILDINGS = {
+  hospital: { id: '#10', x: hospObj.worldX, z: hospObj.worldZ, w: hospObj.width, d: hospObj.length, h: hospObj.height },
+  police: {
+    id: '#11',
+    x: polObj.worldX,
+    z: polObj.worldZ,
+    w: polObj.width,
+    d: polObj.length,
+    h: polObj.height,
+    padX: polObj.worldX + 42,
+    padZ: polObj.worldZ,
+    towDropX: polObj.worldX + 42,
+    towDropZ: polObj.worldZ + 25,
+  },
+  fireStation: { id: '#12', x: fireObj.worldX, z: fireObj.worldZ, w: fireObj.width, d: fireObj.length, h: fireObj.height },
+  dealership: {
+    id: '#13',
+    x: dealObj.worldX,
+    z: dealObj.worldZ,
+    w: dealObj.width,
+    d: dealObj.length,
+    h: dealObj.height,
+    padX: dealObj.worldX,
+    padZ: dealObj.worldZ + 34,
+    spawnX: dealObj.worldX,
+    spawnZ: dealObj.worldZ + 44,
+  },
+};
+
+// Active Workshops (#W1, #W2 in Zone 3 + #W3 in Zone 2)
 export const WORKSHOPS = (rawConfig.objects || [])
   .filter((o) => o.type === 'workshop')
   .map((o) => {
     const w = xyToWorld(o.x, o.y);
-    return { id: o.id, garageId: o.garageId || o.id, name: o.name, x: w.x, z: w.z, yaw: 0 };
+    return { id: o.id, garageId: o.garageId || o.id, name: o.name, x: w.x, z: w.z, w: o.width, d: o.length, h: o.height, yaw: 0 };
   });
 
-// Empty object registries for untouched zones
 export const MAP_OBJECTS = rawConfig.objects || [];
-export const CITY_GRID = { streetsX: [], streetsZ: [], streetHalfW: 0, bounds: { xMin: 0, xMax: 0, zMin: 0, zMax: 0 } };
 export const ROAD_NETWORK = [];
-export const ENTERABLE_BUILDINGS = [];
-export const BUILDING_TYPES = [];
 export const MAP_POIS = [];
 
-// Compatibility stubs for untouched modules
-export const SPECIAL_BUILDINGS = {
-  hospital: { id: '#10', x: 2100, z: 2100, w: 0, d: 0, h: 0 },
-  police: { id: '#11', x: 2100, z: 2100, padX: 2100, padZ: 2100, towDropX: 2100, towDropZ: 2100 },
-  fireStation: { id: '#12', x: 2100, z: 2100, w: 0, d: 0, h: 0 },
-  dealership: { id: '#13', x: 2100, z: 2100, padX: 2100, padZ: 2100, spawnX: 2100, spawnZ: 2100 },
-};
+// Compatibility stubs for untouched zones (4-6)
 export const RUNWAY_CONFIG = { x1: 2100, z1: 2100, x2: 2100, z2: 2100, halfW: 0, elevation: 3.0, xMin: 2100, xMax: 2100, zCenter: 2100 };
 export const MAIN_BRIDGE_CONFIG = { x1: 2100, z1: 2100, x2: 2100, z2: 2100, halfW: 0, baseY: 2.6, archH: 0 };
 export const AIRPORT_LANDMARKS = {
   radioTower: { x: 2100, z: 2100 },
   lighthouse: { x: 2100, z: 2100 },
 };
-export function generateCityBuildingLots() {
-  return [];
+
+// Deterministic City Building Lot Generator filling all free Zone 3 blocks with B1-B10
+export function generateCityBuildingLots(reservedRects = []) {
+  const lots = [];
+  const { streetsX, streetsZ } = CITY_GRID;
+  let seed = 3030;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  for (let ix = 0; ix < streetsX.length - 1; ix++) {
+    for (let iz = 0; iz < streetsZ.length - 1; iz++) {
+      const xMin = streetsX[ix] + 22;
+      const xMax = streetsX[ix + 1] - 22;
+      const zMin = streetsZ[iz] + 22;
+      const zMax = streetsZ[iz + 1] - 22;
+      const blockW = xMax - xMin;
+      const blockD = zMax - zMin;
+      const cols = Math.max(2, Math.floor(blockW / 62));
+      const rows = Math.max(2, Math.floor(blockD / 62));
+
+      for (let gx = 0; gx < cols; gx++) {
+        for (let gz = 0; gz < rows; gz++) {
+          const bx = xMin + ((gx + 0.5) / cols) * blockW;
+          const bz = zMin + ((gz + 0.5) / rows) * blockD;
+
+          const typeIdx = Math.floor(rand() * BUILDING_TYPES.length);
+          const def = BUILDING_TYPES[typeIdx];
+          const halfW = def.w / 2 + 6;
+          const halfD = def.d / 2 + 6;
+
+          // Keep strictly inside block (no street overlap)
+          if (bx - halfW < streetsX[ix] + 14 || bx + halfW > streetsX[ix + 1] - 14) continue;
+          if (bz - halfD < streetsZ[iz] + 14 || bz + halfD > streetsZ[iz + 1] - 14) continue;
+
+          // Avoid overlap with #10-#17 and #W1-#W2
+          let blocked = false;
+          for (const r of reservedRects) {
+            if (Math.abs(bx - r.x) < halfW + r.w / 2 + 8 && Math.abs(bz - r.z) < halfD + r.d / 2 + 8) {
+              blocked = true;
+              break;
+            }
+          }
+          if (blocked) continue;
+
+          // Avoid overlap with previously placed lots in same block
+          for (const prev of lots) {
+            const pDef = BUILDING_TYPES[prev.typeIndex];
+            if (Math.abs(bx - prev.x) < halfW + pDef.w / 2 + 2 && Math.abs(bz - prev.z) < halfD + pDef.d / 2 + 2) {
+              blocked = true;
+              break;
+            }
+          }
+          if (blocked) continue;
+
+          lots.push({
+            typeIndex: typeIdx,
+            typeId: def.id,
+            x: Math.round(bx),
+            z: Math.round(bz),
+            rotY: Math.floor(rand() * 4) * (Math.PI / 2),
+            scaleY: 0.85 + rand() * 0.35,
+          });
+        }
+      }
+    }
+  }
+  return lots;
 }

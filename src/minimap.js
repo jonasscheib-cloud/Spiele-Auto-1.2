@@ -157,6 +157,8 @@ export class Minimap {
             r = 56; g = 104; b = 82; // Swamp / river water
           } else if (wx >= PORT_AREA.xMin && wx <= PORT_AREA.xMax && wz >= PORT_AREA.zMin && wz <= PORT_AREA.zMax) {
             r = 124; g = 136; b = 150; // Zone 2 Industrial Port concrete
+          } else if (isInCityBounds(wx, wz)) {
+            r = 96; g = 108; b = 124; // Zone 3 Urban Center concrete
           } else if (margin < 54) {
             r = 228; g = 204; b = 148; // Sandy beach
           } else if (h > 260) {
@@ -183,13 +185,26 @@ export class Minimap {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(off, 0, 0, size, size);
 
-    // 2. Buildings footprint (Zone 1 & Zone 2)
+    // 2. Zone 3 City Street Grid
+    if (CITY_STREETS_X.length > 0 && CITY_STREETS_Z.length > 0) {
+      const cb = CITY_GRID.bounds;
+      ctx.fillStyle = '#334155';
+      for (const sx of CITY_STREETS_X) {
+        ctx.fillRect(toMap(sx - CITY_STREET_HALF_W), toMap(cb.zMin), sc(CITY_STREET_HALF_W * 2), sc(cb.zMax - cb.zMin));
+      }
+      for (const sz of CITY_STREETS_Z) {
+        const hw = Math.abs(sz - CITY_GRID.boulevardZ) < 1 ? CITY_GRID.boulevardHalfW : CITY_STREET_HALF_W;
+        ctx.fillRect(toMap(cb.xMin), toMap(sz - hw), sc(cb.xMax - cb.xMin), sc(hw * 2));
+      }
+    }
+
+    // 3. Buildings footprint (Zones 1, 2 & 3)
     ctx.fillStyle = '#94a3b8';
     for (const b of buildings) {
       ctx.fillRect(toMap(b.x - b.w / 2), toMap(b.z - b.d / 2), Math.max(1.5, sc(b.w)), Math.max(1.5, sc(b.d)));
     }
 
-    // 3. Zone 1: #02 Mountain Switchback Pass Road
+    // 4. Zone 1: #02 Mountain Switchback Pass Road
     if (MOUNTAIN_ROAD_PTS.length >= 2) {
       ctx.save();
       ctx.strokeStyle = '#a89070';
@@ -208,7 +223,7 @@ export class Minimap {
       ctx.restore();
     }
 
-    // 4. 500m Coordinate Debug Grid (0m .. 4200m)
+    // 5. 500m Coordinate Debug Grid (0m .. 4200m)
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
     ctx.lineWidth = Math.max(1, size / 700);
@@ -246,6 +261,7 @@ export class Minimap {
       const regions = [
         ['Zone 1: Berg (410m)', MOUNTAIN_PEAK.x, MOUNTAIN_PEAK.z],
         ['Zone 2: Hafen', 520, 4200 - 2050],
+        ['Zone 3: Stadt', 1350, 4200 - 2000],
         ['Sumpf / Fluss', 1120, 4200 - 1020],
         ['Insel (SO)', SMALL_ISLAND.cx, SMALL_ISLAND.cz],
       ];
@@ -254,26 +270,41 @@ export class Minimap {
         ctx.fillText(label, toMap(rx), toMap(rz));
       }
 
-      // Active POI Badges (Zone 1 & Zone 2)
-      const badgeFont = Math.max(10, Math.round(11 * (size / 900)));
+      // Active POI Badges (Zones 1, 2 & 3)
+      const badgeFont = Math.max(9, Math.round(10.5 * (size / 900)));
       ctx.font = `700 ${badgeFont}px system-ui, -apple-system, sans-serif`;
       const badges = [
-        ['#01', MOUNTAIN_PEAK.x, MOUNTAIN_PEAK.z, false],
-        ['#02', 780, 4200 - 3050, false],
-        ['#03', 1120, 4200 - 3740, false],
-        ['#04', 390, 4200 - 2430, false],
-        ['#05', 640, 4200 - 2240, false],
-        ['#06', 540, 4200 - 1740, false],
-        ['#W3', 780, 4200 - 1540, true],
+        ['#01', MOUNTAIN_PEAK.x, MOUNTAIN_PEAK.z, 'poi'],
+        ['#02', 780, 4200 - 3050, 'poi'],
+        ['#03', 1120, 4200 - 3740, 'poi'],
+        ['#04', 390, 4200 - 2430, 'poi'],
+        ['#05', 640, 4200 - 2240, 'poi'],
+        ['#06', 540, 4200 - 1740, 'poi'],
+        ['#W3', 780, 4200 - 1540, 'workshop'],
+        ['#10', 1420, 4200 - 1880, 'poi'],
+        ['#11', 1250, 4200 - 2150, 'poi'],
+        ['#12', 1120, 4200 - 2180, 'poi'],
+        ['#13', 950, 4200 - 2160, 'poi'],
+        ['#14', 1140, 4200 - 2050, 'enterable'],
+        ['#15', 1350, 4200 - 1720, 'enterable'],
+        ['#16', 1240, 4200 - 1820, 'enterable'],
+        ['#17', 1420, 4200 - 1620, 'enterable'],
+        ['#W1', 880, 4200 - 2020, 'workshop'],
+        ['#W2', 1520, 4200 - 2120, 'workshop'],
       ];
-      for (const [id, bx, bz, isWorkshop] of badges) {
+      for (const [id, bx, bz, kind] of badges) {
         const px = toMap(bx);
         const pz = toMap(bz);
-        const tw = ctx.measureText(id).width + 8;
+        const tw = ctx.measureText(id).width + 6;
         const th = badgeFont + 4;
-        ctx.fillStyle = isWorkshop ? 'rgba(234, 88, 12, 0.9)' : 'rgba(15, 23, 42, 0.85)';
+        ctx.fillStyle =
+          kind === 'enterable'
+            ? 'rgba(22, 163, 74, 0.9)'
+            : kind === 'workshop'
+            ? 'rgba(234, 88, 12, 0.9)'
+            : 'rgba(15, 23, 42, 0.85)';
         ctx.fillRect(px - tw / 2, pz - th / 2, tw, th);
-        ctx.fillStyle = isWorkshop ? '#ffffff' : '#fde047';
+        ctx.fillStyle = kind === 'poi' ? '#fde047' : '#ffffff';
         ctx.fillText(id, px, pz + 0.5);
       }
     }
