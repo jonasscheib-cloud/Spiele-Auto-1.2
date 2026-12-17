@@ -2,15 +2,17 @@ import * as THREE from 'three';
 import { addBoxCollider, getTerrainHeight } from './worldData.js';
 import { PAINT_COLORS } from './garageAndUpgrades.js';
 import { t } from './i18n.js';
+import { SPECIAL_BUILDINGS } from './mapConfig.js';
 import { sound } from './audio.js';
 
 export const DEALER_LOC = {
-  x: -310,
-  z: -130,
-  padX: -310,
-  padZ: -105,
-  spawnX: -310,
-  spawnZ: -80,
+  poiId: SPECIAL_BUILDINGS.dealership.id,
+  x: SPECIAL_BUILDINGS.dealership.x,
+  z: SPECIAL_BUILDINGS.dealership.z,
+  padX: SPECIAL_BUILDINGS.dealership.padX,
+  padZ: SPECIAL_BUILDINGS.dealership.padZ,
+  spawnX: SPECIAL_BUILDINGS.dealership.spawnX,
+  spawnZ: SPECIAL_BUILDINGS.dealership.spawnZ,
 };
 
 export const HOUSES = [

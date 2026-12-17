@@ -73,10 +73,10 @@ export class TrafficAndPlanes {
   _spawnHighwayTraffic(scene) {
     const colors = [0xe2e8f0, 0x3b82f6, 0x10b981, 0xf97316, 0x8b5cf6, 0xef4444, 0x64748b, 0xeab308, 0x06b6d4];
     const lanes = [
-      { z: 265.5, dir: 1, speed: 30 },
-      { z: 270.0, dir: 1, speed: 22 },
-      { z: 254.5, dir: -1, speed: 30 },
-      { z: 250.0, dir: -1, speed: 22 },
+      { z: 585.5, dir: 1, speed: 30 },
+      { z: 590.0, dir: 1, speed: 22 },
+      { z: 574.5, dir: -1, speed: 30 },
+      { z: 570.0, dir: -1, speed: 22 },
     ];
 
     let ci = 0;
@@ -108,8 +108,8 @@ export class TrafficAndPlanes {
   _spawnConnectorTraffic(scene) {
     const colors = [0xf8fafc, 0x14b8a6, 0xf59e0b, 0x6366f1, 0xef4444, 0x94a3b8];
     const lanes = [
-      { x: 84.5, dir: 1, speed: 22 },
-      { x: 75.5, dir: -1, speed: 22 },
+      { x: 64.5, dir: 1, speed: 22 },
+      { x: 55.5, dir: -1, speed: 22 },
     ];
     let ci = 0;
     for (const lane of lanes) {

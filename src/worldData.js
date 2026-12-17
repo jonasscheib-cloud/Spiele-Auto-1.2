@@ -33,8 +33,8 @@ export const LAKE = SWAMP_LAKES[0];
 export const MUD_PITS = SWAMP_CONFIG.mudPits;
 
 // Village / Residential Center & Main Boulevard Z
-export const VILLAGE_CENTER = { x: -240, z: -130 };
-export const VILLAGE_ROAD_Z = 260;
+export const VILLAGE_CENTER = { x: -310, z: 100 };
+export const VILLAGE_ROAD_Z = 580;
 
 // City Grid Streets
 export const CITY_STREETS_X = CITY_GRID.streetsX;
@@ -52,7 +52,7 @@ export const PORT_AREA = HARBOR_CONFIG.area;
 export const RADIO_TOWER_LOC = AIRPORT_LANDMARKS.radioTower;
 export const LIGHTHOUSE_LOC = AIRPORT_LANDMARKS.lighthouse;
 
-// Connecting Ocean Bridge (#41, ~850 m)
+// Connecting Ocean Bridge (#41, 850m x 18m)
 export const MAIN_BRIDGE = MAIN_BRIDGE_CONFIG;
 
 // SE Small Resort Island (#40)
@@ -62,7 +62,7 @@ export const SMALL_ISLAND = RESORT_ISLAND_CONFIG;
 export const WOODEN_BRIDGES = SWAMP_CONFIG.woodenBridges;
 export const SW_ISLETS = SWAMP_CONFIG.islets;
 
-// Winding Serpentine Mountain Road Polyline (#1)
+// Winding Serpentine Mountain Road Polyline (#02)
 export const MOUNTAIN_ROAD_PTS = MOUNTAIN_CONFIG.serpentinePts;
 
 // Precomputed Runway basis vectors for fast diagonal tarmac/plane math
@@ -71,7 +71,6 @@ const RW_DZ = RUNWAY.z2 - RUNWAY.z1;
 export const RUNWAY_LENGTH = Math.hypot(RW_DX, RW_DZ);
 export const RUNWAY_DIR_X = RW_DX / RUNWAY_LENGTH;
 export const RUNWAY_DIR_Z = RW_DZ / RUNWAY_LENGTH;
-// Perpendicular pointing SW (towards Terminal & Hangars)
 export const RUNWAY_PERP_X = -RUNWAY_DIR_Z;
 export const RUNWAY_PERP_Z = RUNWAY_DIR_X;
 export const RUNWAY_ANGLE = Math.atan2(RW_DX, RW_DZ);
@@ -101,51 +100,59 @@ function distToPolyline(x, z, pts) {
 
 // Compute organic Main Island + SE Resort Island (#40) + SW Swamp Islets (#31-#33) land mask
 export function getIslandMask(x, z) {
-  // 1. Main Island body (shifted slightly NW so SE bay opens cleanly for #41 Bridge & #40 Island)
-  const mx = x + 150;
-  const mz = z + 150;
+  // 1. Main Island body
+  const mx = x + 160;
+  const mz = z + 80;
   const ang = Math.atan2(mz, mx);
-  // Carve out the SE ocean channel between Main Island and Resort Island #40
+  // Carve out SE ocean channel between Main Island and Resort Island #40
   const bayCarve =
-    x > 140 && z > -120
-      ? Math.exp(-Math.pow((x - 680) / 500, 2) - Math.pow((z - 460) / 460, 2)) * 720
+    x > 160 && z > 60
+      ? Math.exp(-Math.pow((x - 700) / 480, 2) - Math.pow((z - 780) / 460, 2)) * 780
       : 0;
-  // Carve out the SW bay around islets #31-#33
+  // Carve out SW bay around islets #31-#33
   const swBayCarve =
-    x < 100 && z > 780
-      ? Math.exp(-Math.pow((x + 420) / 560, 2) - Math.pow((z - 1340) / 360, 2)) * 340
+    x < 120 && z > 900
+      ? Math.exp(-Math.pow((x + 420) / 560, 2) - Math.pow((z - 1440) / 360, 2)) * 340
       : 0;
 
   const baseR =
-    1520 +
-    Math.sin(ang * 3 + 0.35) * 105 +
-    Math.cos(ang * 5 - 0.65) * 60 +
-    Math.sin(ang * 2 - 1.05) * 85 -
+    1580 +
+    Math.sin(ang * 3 + 0.35) * 100 +
+    Math.cos(ang * 5 - 0.65) * 55 +
+    Math.sin(ang * 2 - 1.05) * 80 -
     bayCarve -
     swBayCarve;
   let mainMargin = baseR - Math.hypot(mx, mz);
 
-  // Port Quay peninsula (#4 West)
+  // NW Mountain Massif land support (#01-#03 + Coastal Highway)
+  const mtnMargin = 720 - Math.hypot((x - MOUNTAIN_PEAK.x) * 0.92, (z - MOUNTAIN_PEAK.z) * 1.05);
+  mainMargin = Math.max(mainMargin, mtnMargin);
+
+  // Port Quay peninsula (#04-#06 West)
   const portDistX = Math.max(PORT_AREA.xMin - x, x - PORT_AREA.xMax, 0);
   const portDistZ = Math.max(PORT_AREA.zMin - z, z - PORT_AREA.zMax, 0);
-  const portMargin = 55 - Math.hypot(portDistX, portDistZ);
+  const portMargin = 60 - Math.hypot(portDistX, portDistZ);
   mainMargin = Math.max(mainMargin, portMargin);
 
-  // Airport plateau land support along diagonal Runway (#20)
+  // Airport plateau land support along diagonal Runway (#20-#23)
   const rwSeg = distToSegment(x, z, RUNWAY.x1, RUNWAY.z1, RUNWAY.x2, RUNWAY.z2);
-  const rwMargin = 220 - rwSeg.dist;
+  const rwMargin = 260 - rwSeg.dist;
   mainMargin = Math.max(mainMargin, rwMargin);
 
-  // Radio Tower North Peninsula (#23)
+  // Radio Tower North Peninsula
   const radioMargin = 285 - Math.hypot((x - RADIO_TOWER_LOC.x) * 1.0, (z - RADIO_TOWER_LOC.z) * 0.92);
   mainMargin = Math.max(mainMargin, radioMargin);
 
   // Lighthouse East Cliff Headland (#24)
-  const lhMargin = 265 - Math.hypot((x - LIGHTHOUSE_LOC.x) * 0.95, (z - LIGHTHOUSE_LOC.z) * 1.15);
+  const lhMargin = 260 - Math.hypot((x - LIGHTHOUSE_LOC.x) * 0.95, (z - LIGHTHOUSE_LOC.z) * 1.1);
   mainMargin = Math.max(mainMargin, lhMargin);
 
+  // Bridge Headland on Main Island SE (x: 380, z: 540)
+  const brStartMargin = 200 - Math.hypot(x - MAIN_BRIDGE.x1, z - MAIN_BRIDGE.z1);
+  mainMargin = Math.max(mainMargin, brStartMargin);
+
   // Swamp core land lobe (#30 SW)
-  const swampMargin = 480 - Math.hypot((x + 880) * 0.92, (z - 940) * 1.08);
+  const swampMargin = 500 - Math.hypot((x + 880) * 0.92, (z - 1060) * 1.08);
   mainMargin = Math.max(mainMargin, swampMargin);
 
   // 2. SE Small Resort Island (#40, elongated NE-SW)
@@ -216,7 +223,7 @@ export function getWoodenBridgeInfo(x, z) {
 }
 
 export function isOnHighway(x, z) {
-  if (Math.abs(z - 260) <= HIGHWAY_HALF_W && x >= -1250 && x <= 290) return true;
+  if (Math.abs(z - 580) <= HIGHWAY_HALF_W && x >= -1250 && x <= 280) return true;
   if (getMainBridgeInfo(x, z).onBridge) return true;
   return false;
 }
@@ -374,7 +381,7 @@ export function getTerrainHeight(x, z) {
     const rawMtn = Math.pow(t, 1.55) * MOUNTAIN_PEAK.height + ridge * t * t;
     const roadSeg = distToPolyline(x, z, MOUNTAIN_ROAD_PTS);
     if (roadSeg.dist < 28) {
-      const smoothCone = Math.pow(t, 1.35) * (MOUNTAIN_PEAK.height * 0.78);
+      const smoothCone = Math.pow(t, 1.35) * (MOUNTAIN_PEAK.height * 0.995);
       const blend = Math.max(0, Math.min(1, (roadSeg.dist - 12) / 16));
       mountainH = smoothCone * (1 - blend) + rawMtn * blend;
     } else {

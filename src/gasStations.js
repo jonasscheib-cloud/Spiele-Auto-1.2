@@ -4,9 +4,9 @@ import { t } from './i18n.js';
 import { sound } from './audio.js';
 
 export const GAS_STATIONS = [
-  { id: 'autobahn-gas', x: -440, z: 290, yaw: Math.PI },
-  { id: 'airport-gas', x: 260, z: -180, yaw: -Math.PI / 4 },
-  { id: 'desert-gas', x: 1040, z: 960, yaw: -Math.PI * 0.72 },
+  { id: 'autobahn-gas', x: -440, z: 605, yaw: Math.PI },
+  { id: 'airport-gas', x: 260, z: -120, yaw: -Math.PI / 4 },
+  { id: 'desert-gas', x: 1020, z: 1220, yaw: -Math.PI * 0.72 },
 ];
 
 export class GasStationSystem {
