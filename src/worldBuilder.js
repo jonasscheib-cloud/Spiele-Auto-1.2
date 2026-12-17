@@ -20,6 +20,13 @@ import {
   SWAMP_BOARDWALKS,
   SWAMP_MUD_TRACKS,
   ZONE5_OBJECTS,
+  RESORT_ISLAND_CONFIG,
+  MAIN_BRIDGE_CONFIG,
+  ISLAND_APPROACH_ROAD,
+  ISLAND_LOOP_ROAD,
+  ISLAND_MARINA,
+  ISLAND_VILLAS,
+  ZONE6_OBJECTS,
   generateCityBuildingLots,
 } from './mapConfig.js';
 import {
@@ -190,7 +197,10 @@ export function buildWorld(scene) {
   // 7. ZONE 5: Swamp & Wetlands (#30 Boardwalks L=740m, #31 Bridge 180x12m, #32 Estuary W=110m, #33 Outpost & Watchtower, 920m Access Road)
   buildZone5Swamp(scene, rng, buildingPositions, nightWindowMats);
 
-  // 8. Toggleable 500m Debug Coordinate Grid (0m .. 4200m)
+  // 8. ZONE 6: Resort Island (#41 Main Bridge 850x18m, 950m Coastal Loop, #40-1..12 Villas, #42 Ferry Pier & Marina, #W5 Island Service, Palms)
+  const { marinaBoats } = buildZone6ResortIsland(scene, rng, buildingPositions, nightWindowMats);
+
+  // 9. Toggleable 500m Debug Coordinate Grid (0m .. 4200m)
   const debugGridGroup = buildDebugGrid(scene, MAP_METRICS.gridSpacing || 500);
   debugGridGroup.visible = true;
 
@@ -223,6 +233,13 @@ export function buildWorld(scene) {
         if (waterMesh.material.map) {
           waterMesh.material.map.offset.x = (nowSec * 0.008) % 1;
           waterMesh.material.map.offset.y = (nowSec * 0.005) % 1;
+        }
+      }
+      if (marinaBoats && marinaBoats.length > 0) {
+        for (let i = 0; i < marinaBoats.length; i++) {
+          const b = marinaBoats[i];
+          b.mesh.position.y = b.baseY + Math.sin(nowSec * 1.6 + b.phase) * 0.16;
+          b.mesh.rotation.z = Math.sin(nowSec * 1.2 + b.phase) * 0.04;
         }
       }
       const winEmissive = Math.max(0.05, nightFactor * 0.95);
@@ -2172,6 +2189,469 @@ function buildZone5Swamp(scene, rng, buildingPositions, nightWindowMats) {
     }
     scene.add(rockInst);
   }
+}
+
+// ============================================================================
+// ZONE 6: INSEL / RESORT ISLAND (X: 2500..3600m, Y: 200..1100m)
+// #41 Main Island Bridge (850m x 18m), 950m x 12m Coastal Loop Road,
+// #40 Coastal Village (Villas #40-1..#40-12), #42 Ferry Pier & Marina (220x115m, Pier 140m),
+// #W5 Island Service / Gas Station & Workshop, Instanced Palm Trees & Beach Props
+// ============================================================================
+function buildZone6ResortIsland(scene, rng, buildingPositions, nightWindowMats) {
+  const asphaltMat = new THREE.MeshLambertMaterial({ color: 0x2a313b });
+  const sidewalkMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
+  const concreteMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+  const steelMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+  const yellowLineMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+  const whiteLineMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+  const timberMat = new THREE.MeshLambertMaterial({ color: 0x8d633b });
+  const darkTimberMat = new THREE.MeshLambertMaterial({ color: 0x56391e });
+  const poolMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+  const warmWinMat = new THREE.MeshLambertMaterial({
+    color: 0xfef08a,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 0.25,
+  });
+  nightWindowMats.push(warmWinMat);
+
+  const marinaBoats = [];
+
+  // Helper to lay smooth terrain-following asphalt road strips
+  const buildAsphaltPolyline = (pts2d, width, closed = false, lineMat = whiteLineMat) => {
+    if (pts2d.length < 2) return;
+    const vecs = pts2d.map(([px, pz]) => new THREE.Vector3(px, 0, pz));
+    if (closed && vecs.length > 2) vecs.pop();
+    const curve = new THREE.CatmullRomCurve3(vecs, closed, 'centripetal', 0.4);
+    const steps = Math.max(24, Math.round(curve.getLength() / 12));
+    for (let i = 0; i < steps; i++) {
+      const p1 = curve.getPoint(i / steps);
+      const p2 = curve.getPoint(((i + 1) % (closed ? steps : steps + 1)) / steps);
+      const segLen = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+      if (segLen < 0.5) continue;
+      const mx = (p1.x + p2.x) / 2;
+      const mz = (p1.z + p2.z) / 2;
+      const y1 = Math.max(getRawTerrainHeight(p1.x, p1.z), 1.8);
+      const y2 = Math.max(getRawTerrainHeight(p2.x, p2.z), 1.8);
+      const my = (y1 + y2) / 2;
+      const ang = Math.atan2(p2.x - p1.x, p2.z - p1.z);
+      const pitch = Math.atan2(y2 - y1, segLen);
+
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(width, 0.5, segLen + 1.2), asphaltMat);
+      slab.position.set(mx, my + 0.08, mz);
+      slab.rotation.order = 'YXZ';
+      slab.rotation.y = ang;
+      slab.rotation.x = -pitch;
+      slab.receiveShadow = true;
+      scene.add(slab);
+
+      if (i % 2 === 0) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, segLen * 0.48), lineMat);
+        dash.position.set(mx, my + 0.35, mz);
+        dash.rotation.order = 'YXZ';
+        dash.rotation.y = ang;
+        dash.rotation.x = -pitch;
+        scene.add(dash);
+      }
+    }
+  };
+
+  // 1. Mainland Approach Road (Zone 3 East -> #41 Bridge Abutment)
+  buildAsphaltPolyline(ISLAND_APPROACH_ROAD.pointsWorld, ISLAND_APPROACH_ROAD.width, false, yellowLineMat);
+
+  // 2. #41 Main Island Bridge (L = 850m, W = 18m: 14m 2-lane road + 2m sidewalks each side, 5 spans)
+  {
+    const mb = MAIN_BRIDGE_CONFIG;
+    const brLen = Math.hypot(mb.x2 - mb.x1, mb.z2 - mb.z1);
+    const brAng = Math.atan2(mb.x2 - mb.x1, mb.z2 - mb.z1);
+    const dirX = (mb.x2 - mb.x1) / brLen;
+    const dirZ = (mb.z2 - mb.z1) / brLen;
+    const perpX = -dirZ;
+    const perpZ = dirX;
+    const segs = 50;
+    const segLen = brLen / segs;
+
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const tm = (t0 + t1) / 2;
+      const y0 = mb.baseY + Math.sin(t0 * Math.PI) * mb.archH;
+      const y1 = mb.baseY + Math.sin(t1 * Math.PI) * mb.archH;
+      const ym = (y0 + y1) / 2;
+      const pitch = Math.atan2(y1 - y0, segLen);
+      const mx = mb.x1 + dirX * tm * brLen;
+      const mz = mb.z1 + dirZ * tm * brLen;
+
+      // 14m asphalt roadway deck
+      const roadDeck = new THREE.Mesh(new THREE.BoxGeometry(mb.lanesWidth, 0.9, segLen + 0.45), asphaltMat);
+      roadDeck.position.set(mx, ym - 0.45, mz);
+      roadDeck.rotation.order = 'YXZ';
+      roadDeck.rotation.y = brAng;
+      roadDeck.rotation.x = -pitch;
+      roadDeck.receiveShadow = true;
+      roadDeck.castShadow = true;
+      scene.add(roadDeck);
+
+      // Center yellow divider line
+      const centerLine = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, segLen * 0.72), yellowLineMat);
+      centerLine.position.set(mx, ym + 0.03, mz);
+      centerLine.rotation.order = 'YXZ';
+      centerLine.rotation.y = brAng;
+      centerLine.rotation.x = -pitch;
+      scene.add(centerLine);
+
+      // Raised 2m sidewalks + guardrails on both sides (total W = 18m)
+      for (const side of [-1, 1]) {
+        const swOff = mb.lanesWidth / 2 + 1.0;
+        const sw = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.15, segLen + 0.4), sidewalkMat);
+        sw.position.set(mx + perpX * side * swOff, ym - 0.35, mz + perpZ * side * swOff);
+        sw.rotation.order = 'YXZ';
+        sw.rotation.y = brAng;
+        sw.rotation.x = -pitch;
+        sw.receiveShadow = true;
+        scene.add(sw);
+
+        const railOff = mb.halfW + 0.15;
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.25, segLen + 0.35), concreteMat);
+        rail.position.set(mx + perpX * side * railOff, ym + 0.65, mz + perpZ * side * railOff);
+        rail.rotation.order = 'YXZ';
+        rail.rotation.y = brAng;
+        rail.rotation.x = -pitch;
+        scene.add(rail);
+      }
+
+      // Streetlamps every 5 segments
+      if (i % 5 === 2) {
+        for (const side of [-1, 1]) {
+          const lx = mx + perpX * side * (mb.halfW - 0.35);
+          const lz = mz + perpZ * side * (mb.halfW - 0.35);
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 6.2, 6), steelMat);
+          pole.position.set(lx, ym + 3.1, lz);
+          scene.add(pole);
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.32, 0.45), warmWinMat);
+          lamp.position.set(lx - perpX * side * 0.4, ym + 6.1, lz - perpZ * side * 0.4);
+          scene.add(lamp);
+        }
+      }
+    }
+
+    // 5 Span Twin-Pier Support Towers (spaced every 170m along the 850m bridge)
+    const spanCount = mb.spans || 5;
+    for (let p = 1; p < spanCount; p++) {
+      const t = p / spanCount;
+      const py = mb.baseY + Math.sin(t * Math.PI) * mb.archH;
+      const px = mb.x1 + dirX * t * brLen;
+      const pz = mb.z1 + dirZ * t * brLen;
+      for (const side of [-1, 1]) {
+        const cx = px + perpX * side * (mb.halfW - 1.2);
+        const cz = pz + perpZ * side * (mb.halfW - 1.2);
+        // Submerged concrete caisson + pylon extending above deck
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(2.4, py + 24, 3.2), concreteMat);
+        pylon.position.set(cx, (py + 24) / 2 - 12, cz);
+        pylon.rotation.y = brAng;
+        pylon.castShadow = true;
+        scene.add(pylon);
+      }
+      // Upper portal cross-beam connecting twin pylons
+      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(mb.width + 1.5, 1.4, 2.2), concreteMat);
+      topBeam.position.set(px, py + 11.2, pz);
+      topBeam.rotation.y = brAng;
+      scene.add(topBeam);
+    }
+
+    // Bridge side guardrail colliders (prevents driving off the 850m bridge)
+    const brCx = (mb.x1 + mb.x2) / 2;
+    const brCz = (mb.z1 + mb.z2) / 2;
+    for (const side of [-1, 1]) {
+      addOrientedBoxCollider(
+        brCx + perpX * side * (mb.halfW + 0.55),
+        brCz + perpZ * side * (mb.halfW + 0.55),
+        1.2,
+        brLen,
+        brAng
+      );
+    }
+    buildingPositions.push({ x: brCx, z: brCz, w: brLen, d: mb.width, type: 'main_island_bridge', id: '#41' });
+  }
+
+  // 3. Coastal Loop Road (L = 950m, W = 12m, closed loop around Resort Island)
+  buildAsphaltPolyline(ISLAND_LOOP_ROAD.pointsWorld, ISLAND_LOOP_ROAD.width, ISLAND_LOOP_ROAD.closed, whiteLineMat);
+
+  // 4. #40 Coastal Village — 12 Resort Villas (#40-1 to #40-12) with Pools & Patios
+  for (const v of ISLAND_VILLAS) {
+    const vy = Math.max(getRawTerrainHeight(v.worldX, v.worldZ), 2.4);
+    const vg = new THREE.Group();
+    vg.position.set(v.worldX, vy, v.worldZ);
+    vg.rotation.y = v.rotY || 0;
+
+    // White patio foundation
+    const patio = new THREE.Mesh(new THREE.BoxGeometry(v.width + 5, 0.45, v.length + 7), sidewalkMat);
+    patio.position.set(0, 0.22, 1.5);
+    patio.receiveShadow = true;
+    vg.add(patio);
+
+    // Main villa walls
+    const wallMat = new THREE.MeshLambertMaterial({ color: v.wallHex });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(v.width, v.height, v.length), wallMat);
+    body.position.y = v.height / 2 + 0.4;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    vg.add(body);
+
+    // Glowing panoramic villa windows
+    const winBand = new THREE.Mesh(new THREE.BoxGeometry(v.width + 0.25, 2.2, v.length * 0.65), warmWinMat);
+    winBand.position.y = v.height * 0.55 + 0.4;
+    vg.add(winBand);
+
+    // Mediterranean pitched roof
+    const roofMat = new THREE.MeshLambertMaterial({ color: v.roofHex });
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(v.width, v.length) * 0.78, 3.6, 4), roofMat);
+    roof.position.y = v.height + 2.2;
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(1.05, 1, v.length / v.width);
+    roof.castShadow = true;
+    vg.add(roof);
+
+    // Turquoise backyard swimming pool
+    const pool = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.22, 4.5), poolMat);
+    pool.position.set(0, 0.48, v.length / 2 + 2.6);
+    vg.add(pool);
+
+    scene.add(vg);
+    addOrientedBoxCollider(v.worldX, v.worldZ, v.width + 0.8, v.length + 0.8, v.rotY || 0);
+    buildingPositions.push({ x: v.worldX, z: v.worldZ, w: v.width, d: v.length, type: 'resort_villa', id: v.id });
+  }
+
+  // 5. #42 Ferry Pier & Marina (220m x 115m, Main Pier L = 140m x 12m + Finger Docks + Moored Boats)
+  {
+    const mar = ISLAND_MARINA;
+    const mg = new THREE.Group();
+    const shoreY = Math.max(getRawTerrainHeight(mar.x, mar.z), 2.2);
+    mg.position.set(mar.x, 0, mar.z);
+
+    // Concrete Marina Quay & Harbormaster / Ferry Terminal Building
+    const quay = new THREE.Mesh(new THREE.BoxGeometry(36, 3.8, 72), concreteMat);
+    quay.position.set(18, 0.5, 0);
+    quay.receiveShadow = true;
+    mg.add(quay);
+
+    const terminal = new THREE.Mesh(new THREE.BoxGeometry(24, 6.8, 16), new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
+    terminal.position.set(22, shoreY + 3.4, -14);
+    terminal.castShadow = true;
+    mg.add(terminal);
+    const termRoof = new THREE.Mesh(new THREE.BoxGeometry(26, 0.7, 18), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
+    termRoof.position.set(22, shoreY + 7.1, -14);
+    mg.add(termRoof);
+    const termWin = new THREE.Mesh(new THREE.BoxGeometry(24.3, 2.4, 12), warmWinMat);
+    termWin.position.set(22, shoreY + 3.6, -14);
+    mg.add(termWin);
+
+    const marSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 3.2),
+      new THREE.MeshBasicMaterial({ map: createSignTexture('#42 FERRY & MARINA', '#0369a1', '#ffffff') })
+    );
+    marSign.position.set(22, shoreY + 8.9, -4.8);
+    mg.add(marSign);
+    addBoxCollider(mar.x + 22, mar.z - 14, 24.5, 16.5);
+
+    // Main Ferry Pier extending West into the bay (L = 140m, W = 12m)
+    const pierY = WATER_LEVEL + 2.4;
+    const mainPier = new THREE.Mesh(new THREE.BoxGeometry(mar.mainPierLength, 0.65, mar.mainPierWidth), timberMat);
+    mainPier.position.set(-mar.mainPierLength / 2 + 4, pierY, 0);
+    mainPier.receiveShadow = true;
+    mainPier.castShadow = true;
+    mg.add(mainPier);
+
+    // Pilings under main 140m pier
+    for (let px = -mar.mainPierLength + 10; px <= 0; px += 14) {
+      for (const pz of [-5.2, 5.2]) {
+        const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 7.5, 6), darkTimberMat);
+        piling.position.set(px, pierY - 3.6, pz);
+        mg.add(piling);
+      }
+    }
+
+    // North Finger Dock (L = 45m) & South Finger Dock (L = 60m)
+    const northDock = new THREE.Mesh(new THREE.BoxGeometry(6, 0.45, 45), timberMat);
+    northDock.position.set(-48, pierY - 0.15, -28);
+    mg.add(northDock);
+    const southDock = new THREE.Mesh(new THREE.BoxGeometry(6, 0.45, 60), timberMat);
+    southDock.position.set(-82, pierY - 0.15, 36);
+    mg.add(southDock);
+
+    // Moored Island Ferry & 5 Pleasure Boats / Yachts bobbing in the Marina
+    const boatSpecs = [
+      { x: -115, z: -16, len: 28, w: 9, h: 4.2, hull: 0xf8fafc, cabin: 0x0284c7, rot: 0.05 }, // Island Ferry
+      { x: -34, z: -32, len: 13, w: 4.5, h: 2.2, hull: 0xffffff, cabin: 0x0ea5e9, rot: 0 },
+      { x: -62, z: -34, len: 14, w: 4.8, h: 2.4, hull: 0xfef3c7, cabin: 0xdc2626, rot: 0.08 },
+      { x: -68, z: 32, len: 15, w: 5.0, h: 2.6, hull: 0xffffff, cabin: 0x2563eb, rot: -0.05 },
+      { x: -96, z: 38, len: 12, w: 4.2, h: 2.0, hull: 0xf8fafc, cabin: 0x0f766e, rot: 0.04 },
+      { x: -96, z: 18, len: 11, w: 3.8, h: 1.9, hull: 0xffedd5, cabin: 0xea580c, rot: -0.06 },
+    ];
+    boatSpecs.forEach((bs, idx) => {
+      const bg = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(bs.w, bs.h * 0.65, bs.len), new THREE.MeshLambertMaterial({ color: bs.hull }));
+      hull.castShadow = true;
+      bg.add(hull);
+      const cab = new THREE.Mesh(
+        new THREE.BoxGeometry(bs.w * 0.72, bs.h * 0.75, bs.len * 0.48),
+        new THREE.MeshLambertMaterial({ color: bs.cabin })
+      );
+      cab.position.set(0, bs.h * 0.65, -bs.len * 0.08);
+      bg.add(cab);
+      const baseY = WATER_LEVEL + bs.h * 0.28;
+      bg.position.set(bs.x, baseY, bs.z);
+      bg.rotation.y = bs.rot;
+      mg.add(bg);
+      marinaBoats.push({ mesh: bg, baseY, phase: idx * 1.1 });
+    });
+
+    scene.add(mg);
+    buildingPositions.push({ x: mar.x, z: mar.z, w: mar.width, d: mar.length, type: 'ferry_pier_marina', id: '#42' });
+  }
+
+  // 6. #W5 Island Service / Tankstelle mit Werkstatt (46m x 34m)
+  const w5Obj = ZONE6_OBJECTS.find((o) => o.id === '#W5');
+  if (w5Obj) {
+    const wx = w5Obj.worldX;
+    const wz = w5Obj.worldZ;
+    const wy = Math.max(getRawTerrainHeight(wx, wz), 2.5);
+    const wg = new THREE.Group();
+    wg.position.set(wx, wy, wz);
+
+    // Concrete forecourt pad (46m x 34m)
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(w5Obj.width, 0.35, w5Obj.length), concreteMat);
+    pad.position.y = 0.17;
+    pad.receiveShadow = true;
+    wg.add(pad);
+
+    // 2-Bay Repair & Tuning Workshop Garage (24m x 16m x 8.5m)
+    const shop = new THREE.Mesh(new THREE.BoxGeometry(24, 8.5, 16), new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
+    shop.position.set(-9, 4.4, -6);
+    shop.castShadow = true;
+    shop.receiveShadow = true;
+    wg.add(shop);
+    const shopTrim = new THREE.Mesh(new THREE.BoxGeometry(24.6, 1.4, 16.6), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
+    shopTrim.position.set(-9, 8.8, -6);
+    wg.add(shopTrim);
+    // 2 dark service bay doors
+    for (const bx of [-14.5, -3.5]) {
+      const bay = new THREE.Mesh(new THREE.BoxGeometry(7.2, 5.2, 0.4), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+      bay.position.set(bx, 2.8, 2.05);
+      wg.add(bay);
+    }
+
+    // Gas Station Canopy (18m x 12m) with 4 pillars & 4 fuel pumps
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(18, 1.0, 12), new THREE.MeshLambertMaterial({ color: 0x0ea5e9 }));
+    canopy.position.set(12, 6.2, 6);
+    canopy.castShadow = true;
+    wg.add(canopy);
+    for (const [px, pz] of [[5, 2], [19, 2], [5, 10], [19, 10]]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 6.0, 8), whiteLineMat);
+      col.position.set(px, 3.0, pz);
+      wg.add(col);
+    }
+    for (const fx of [8.5, 15.5]) {
+      const pump = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, 0.9), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
+      pump.position.set(fx, 1.2, 6);
+      wg.add(pump);
+    }
+
+    const w5Sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 3.2),
+      new THREE.MeshBasicMaterial({ map: createSignTexture('#W5 ISLAND SERVICE', '#0284c7', '#fef08a') })
+    );
+    w5Sign.position.set(-9, 10.8, 2.3);
+    wg.add(w5Sign);
+
+    scene.add(wg);
+    addBoxCollider(wx - 9, wz - 6, 24.5, 16.5);
+    addBoxCollider(wx + 8.5, wz + 6, 1.8, 1.5);
+    addBoxCollider(wx + 15.5, wz + 6, 1.8, 1.5);
+    buildingPositions.push({ x: wx, z: wz, w: w5Obj.width, d: w5Obj.length, type: 'workshop', id: '#W5' });
+  }
+
+  // 7. Instanced Tropical Palm Trees & Coastal Boulders across Zone 6
+  const dummy = new THREE.Object3D();
+  const palmTrunkMat = new THREE.MeshLambertMaterial({ color: 0x8a6540 });
+  const palmFrondMat = new THREE.MeshLambertMaterial({ color: 0x2e8540 });
+  const rockMat = new THREE.MeshLambertMaterial({ color: 0x828890, map: createRockTexture() });
+
+  const palmSpots = [];
+  const rockSpots = [];
+  const z6 = RESORT_ISLAND_CONFIG.boundsXY;
+
+  for (let i = 0; i < 900 && palmSpots.length < 185; i++) {
+    const px = z6.xMin + 30 + rng() * (z6.xMax - z6.xMin - 60);
+    const py = z6.yMin + 30 + rng() * (z6.yMax - z6.yMin - 60);
+    const wx = px;
+    const wz = WORLD_SIZE - py;
+    const { islandId, margin } = getIslandMask(wx, wz);
+    if (islandId !== 'small' || margin < 12) continue;
+    const h = getRawTerrainHeight(wx, wz);
+    if (h < WATER_LEVEL + 0.5) continue;
+    if (isOnConnectorRoad(wx, wz)) continue;
+    if (w5Obj && Math.hypot(wx - w5Obj.worldX, wz - w5Obj.worldZ) < 34) continue;
+    let nearVilla = false;
+    for (const v of ISLAND_VILLAS) {
+      if (Math.hypot(wx - v.worldX, wz - v.worldZ) < 20) { nearVilla = true; break; }
+    }
+    if (nearVilla) continue;
+    palmSpots.push({ x: wx, y: h, z: wz, s: 0.85 + rng() * 0.55, rot: rng() * Math.PI * 2, tilt: (rng() - 0.5) * 0.24 });
+  }
+
+  for (let i = 0; i < 360 && rockSpots.length < 55; i++) {
+    const px = z6.xMin + 20 + rng() * (z6.xMax - z6.xMin - 40);
+    const py = z6.yMin + 20 + rng() * (z6.yMax - z6.yMin - 40);
+    const wx = px;
+    const wz = WORLD_SIZE - py;
+    const { islandId, margin } = getIslandMask(wx, wz);
+    if (islandId !== 'small' || margin > 42 || margin < -12) continue;
+    if (isOnConnectorRoad(wx, wz)) continue;
+    const h = getRawTerrainHeight(wx, wz);
+    const s = 2.0 + rng() * 4.2;
+    rockSpots.push({ x: wx, y: Math.max(h, WATER_LEVEL - 0.2), z: wz, s, rot: rng() * Math.PI * 2 });
+    if (s > 2.8) addCircleCollider(wx, wz, s * 0.85);
+  }
+
+  if (palmSpots.length > 0) {
+    const pTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.26, 0.55, 11.5, 6), palmTrunkMat, palmSpots.length);
+    const pCrownInst = new THREE.InstancedMesh(new THREE.ConeGeometry(4.4, 2.6, 7), palmFrondMat, palmSpots.length);
+    pTrunkInst.castShadow = true;
+    pCrownInst.castShadow = true;
+    for (let i = 0; i < palmSpots.length; i++) {
+      const p = palmSpots[i];
+      dummy.position.set(p.x, p.y + 5.5 * p.s, p.z);
+      dummy.rotation.set(p.tilt, p.rot, p.tilt * 0.5);
+      dummy.scale.set(p.s, p.s, p.s);
+      dummy.updateMatrix();
+      pTrunkInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(p.x + Math.sin(p.tilt) * 5.2 * p.s, p.y + 11.2 * p.s, p.z);
+      dummy.rotation.set(0, p.rot, 0);
+      dummy.scale.set(p.s * 1.1, p.s * 0.85, p.s * 1.1);
+      dummy.updateMatrix();
+      pCrownInst.setMatrixAt(i, dummy.matrix);
+    }
+    scene.add(pTrunkInst);
+    scene.add(pCrownInst);
+  }
+
+  if (rockSpots.length > 0) {
+    const rInst = new THREE.InstancedMesh(createNaturalRockGeometry(66), rockMat, rockSpots.length);
+    rInst.castShadow = true;
+    rInst.receiveShadow = true;
+    for (let i = 0; i < rockSpots.length; i++) {
+      const rk = rockSpots[i];
+      dummy.position.set(rk.x, rk.y + rk.s * 0.25, rk.z);
+      dummy.rotation.set(0, rk.rot, 0);
+      dummy.scale.set(rk.s * 1.2, rk.s * 0.72, rk.s);
+      dummy.updateMatrix();
+      rInst.setMatrixAt(i, dummy.matrix);
+    }
+    scene.add(rInst);
+  }
+
+  return { marinaBoats };
 }
 
 // ============================================================================

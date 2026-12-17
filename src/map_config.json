@@ -1,6 +1,6 @@
 {
   "meta": {
-    "name": "4200m x 4200m Open-World Map (Base Terrain + Zone 1)",
+    "name": "4200m x 4200m Open-World Map (Complete Zones 0-6)",
     "version": "1.5.0",
     "worldSize": 4200,
     "width": 4200,
@@ -267,18 +267,80 @@
     },
     {
       "id": "zone_6_island_se",
-      "name": "Südost-Insel (Getrennt vom Festland)",
+      "name": "Zone 6: Insel / Resort Island (Südosten)",
       "type": "island",
       "x": 2500,
       "y": 200,
       "width": 1100,
       "length": 900,
-      "height": 6.0,
-      "cx": 3320,
-      "cy": 820,
-      "rx": 640,
-      "ry": 270,
-      "angle": 0.62
+      "height": 5.5,
+      "cx": 3080,
+      "cy": 670,
+      "rx": 500,
+      "ry": 260,
+      "angle": -0.56,
+      "mainBridge": {
+        "id": "#41",
+        "name": "Main Island Bridge (Inselbrücke)",
+        "x1": 2320,
+        "y1": 1450,
+        "x2": 2920,
+        "y2": 848,
+        "width": 18,
+        "lanesWidth": 14,
+        "sidewalkWidth": 4,
+        "baseY": 3.0,
+        "archH": 9.5,
+        "spans": 5
+      },
+      "mainlandApproach": {
+        "name": "Inselbrücke Zufahrt (Festland)",
+        "width": 16,
+        "pointsXY": [
+          [1860, 1940],
+          [2090, 1700],
+          [2320, 1450]
+        ]
+      },
+      "coastalLoopRoad": {
+        "name": "Insel Küsten-Loop-Straße",
+        "width": 12,
+        "targetLength": 950,
+        "closed": true,
+        "pointsXY": [
+          [2920, 848],
+          [3095, 855],
+          [3215, 765],
+          [3145, 635],
+          [2995, 595],
+          [2890, 675],
+          [2920, 848]
+        ]
+      },
+      "marina": {
+        "id": "#42",
+        "name": "Ferry Pier & Marina",
+        "x": 2760,
+        "y": 620,
+        "width": 220,
+        "length": 115,
+        "mainPierLength": 140,
+        "mainPierWidth": 12
+      },
+      "villas": [
+        { "id": "#40-1",  "x": 2840, "y": 540, "width": 18, "length": 15, "height": 7.5, "color": "#fef3c7", "roof": "#c2410c", "rotY": 0.56 },
+        { "id": "#40-2",  "x": 2910, "y": 510, "width": 18, "length": 15, "height": 7.0, "color": "#f8fafc", "roof": "#b91c1c", "rotY": 0.45 },
+        { "id": "#40-3",  "x": 2990, "y": 500, "width": 19, "length": 15, "height": 8.0, "color": "#e0f2fe", "roof": "#0369a1", "rotY": 0.25 },
+        { "id": "#40-4",  "x": 3075, "y": 520, "width": 18, "length": 15, "height": 7.5, "color": "#fef9c3", "roof": "#ea580c", "rotY": 0.15 },
+        { "id": "#40-5",  "x": 3165, "y": 555, "width": 20, "length": 16, "height": 8.5, "color": "#f1f5f9", "roof": "#991b1b", "rotY": -0.35 },
+        { "id": "#40-6",  "x": 3255, "y": 615, "width": 22, "length": 16, "height": 9.0, "color": "#fce7f3", "roof": "#be185d", "rotY": -0.56 },
+        { "id": "#40-7",  "x": 3330, "y": 715, "width": 19, "length": 15, "height": 8.0, "color": "#ffedd5", "roof": "#c2410c", "rotY": -0.78 },
+        { "id": "#40-8",  "x": 3350, "y": 805, "width": 18, "length": 15, "height": 7.5, "color": "#f8fafc", "roof": "#0f766e", "rotY": -1.1 },
+        { "id": "#40-9",  "x": 3260, "y": 875, "width": 19, "length": 15, "height": 7.8, "color": "#fef3c7", "roof": "#b45309", "rotY": 0.45 },
+        { "id": "#40-10", "x": 3180, "y": 905, "width": 18, "length": 15, "height": 7.2, "color": "#ecfeff", "roof": "#0284c7", "rotY": 0.3 },
+        { "id": "#40-11", "x": 3085, "y": 910, "width": 18, "length": 15, "height": 7.5, "color": "#f8fafc", "roof": "#c2410c", "rotY": 0.12 },
+        { "id": "#40-12", "x": 3090, "y": 705, "width": 22, "length": 18, "height": 9.2, "color": "#fff7ed", "roof": "#9a3412", "rotY": -0.56 }
+      ]
     }
   ],
   "islets": [
@@ -583,6 +645,51 @@
       "width": 45,
       "length": 35,
       "height": 14
+    },
+    {
+      "id": "#40",
+      "zone": "zone_6_island_se",
+      "type": "coastal_village",
+      "name": "Coastal Village (#40-1 bis #40-12)",
+      "x": 3120,
+      "y": 690,
+      "width": 480,
+      "length": 360,
+      "height": 9
+    },
+    {
+      "id": "#41",
+      "zone": "zone_6_island_se",
+      "type": "main_island_bridge",
+      "name": "Main Island Bridge (850m x 18m)",
+      "x": 2620,
+      "y": 1149,
+      "width": 850,
+      "length": 18,
+      "height": 13
+    },
+    {
+      "id": "#42",
+      "zone": "zone_6_island_se",
+      "type": "ferry_pier_marina",
+      "name": "Ferry Pier & Marina (220m x 115m)",
+      "x": 2760,
+      "y": 620,
+      "width": 220,
+      "length": 115,
+      "height": 8
+    },
+    {
+      "id": "#W5",
+      "zone": "zone_6_island_se",
+      "type": "workshop",
+      "garageId": "island-service",
+      "name": "Island Service / Tankstelle & Werkstatt",
+      "x": 2990,
+      "y": 780,
+      "width": 46,
+      "length": 34,
+      "height": 11
     }
   ]
 }

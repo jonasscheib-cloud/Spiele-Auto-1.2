@@ -15,6 +15,9 @@ import {
   SWAMP_BOARDWALKS,
   SWAMP_MUD_TRACKS,
   RESORT_ISLAND_CONFIG,
+  ISLAND_APPROACH_ROAD,
+  ISLAND_LOOP_ROAD,
+  ISLAND_MARINA,
   ISLETS_CONFIG,
   RUNWAY_CONFIG,
   AIRPORT_MAIN_ROAD,
@@ -152,6 +155,10 @@ export function getIslandMask(x, z) {
   const lhMargin = 210 - Math.hypot(x - LIGHTHOUSE_LOC.x, z - LIGHTHOUSE_LOC.z);
   mainMargin = Math.max(mainMargin, lhMargin);
 
+  // Zone 6: Mainland abutment land support for #41 Main Island Bridge (start at X:2320, Y:1450)
+  const brStartMargin = 145 - Math.hypot(x - MAIN_BRIDGE.x1, z - MAIN_BRIDGE.z1);
+  mainMargin = Math.max(mainMargin, brStartMargin);
+
   // 2. Zone 6: Detached SE Island (X: 2500..3600+, Y: 200..1100)
   const sdx = x - SMALL_ISLAND.cx;
   const sdz = z - SMALL_ISLAND.cz;
@@ -220,7 +227,15 @@ export function getLakeDepthFactor(x, z) {
   return maxF;
 }
 
-export function getMainBridgeInfo() {
+// Zone 6: #41 Main Island Bridge (L = 850m, W = 18m)
+export function getMainBridgeInfo(x, z) {
+  const mb = MAIN_BRIDGE;
+  if (!mb || mb.halfW <= 0) return { onBridge: false, deckY: 0, t: 0, dist: Infinity };
+  const seg = distToSegment(x, z, mb.x1, mb.z1, mb.x2, mb.z2);
+  if (seg.dist <= mb.halfW + 0.6) {
+    const arch = Math.sin(seg.t * Math.PI) * mb.archH;
+    return { onBridge: true, deckY: mb.baseY + arch, t: seg.t, dist: seg.dist };
+  }
   return { onBridge: false, deckY: 0, t: 0, dist: Infinity };
 }
 
@@ -252,6 +267,16 @@ export function isOnSwampAccessRoad(x, z) {
   return distToPolyline(x, z, SWAMP_ACCESS_ROAD.pointsWorld).dist <= SWAMP_ACCESS_ROAD.width * 0.55;
 }
 
+export function isOnIslandApproachRoad(x, z) {
+  if (ISLAND_APPROACH_ROAD.pointsWorld.length < 2) return false;
+  return distToPolyline(x, z, ISLAND_APPROACH_ROAD.pointsWorld).dist <= ISLAND_APPROACH_ROAD.width * 0.55;
+}
+
+export function isOnIslandLoopRoad(x, z) {
+  if (ISLAND_LOOP_ROAD.pointsWorld.length < 2) return false;
+  return distToPolyline(x, z, ISLAND_LOOP_ROAD.pointsWorld).dist <= ISLAND_LOOP_ROAD.width * 0.55;
+}
+
 export function isOnSwampMudTrack(x, z) {
   for (let i = 0; i < SWAMP_MUD_TRACKS.length; i++) {
     const mt = SWAMP_MUD_TRACKS[i];
@@ -267,6 +292,8 @@ export function isOnConnectorRoad(x, z) {
     if (distToPolyline(x, z, AIRPORT_MAIN_ROAD.pointsWorld).dist <= AIRPORT_MAIN_ROAD.width * 0.55) return true;
   }
   if (isOnSwampAccessRoad(x, z)) return true;
+  if (isOnIslandApproachRoad(x, z)) return true;
+  if (isOnIslandLoopRoad(x, z)) return true;
   return false;
 }
 export function isOnMountainRoad(x, z) {
@@ -393,6 +420,8 @@ export function getRawTerrainHeight(x, z) {
 
 export function getTerrainHeight(x, z) {
   const rawH = getRawTerrainHeight(x, z);
+  const mb = getMainBridgeInfo(x, z);
+  if (mb.onBridge) return Math.max(rawH, mb.deckY);
   const br = getWoodenBridgeInfo(x, z);
   if (br.onBridge) return Math.max(rawH, br.deckY);
   return rawH;
@@ -404,6 +433,21 @@ export function getWaterDepth(x, z) {
 }
 
 export function getSurfaceInfo(x, z) {
+  const mb = getMainBridgeInfo(x, z);
+  if (mb.onBridge) {
+    return {
+      biomeKey: 'city',
+      badgeColor: '#0284c7',
+      surfaceKey: 'cityAsphalt',
+      grip: 1.0,
+      lateralGrip: 0.92,
+      drag: 0.0,
+      maxSpeedMult: 1.08,
+      isMud: false,
+      isSand: false,
+      waterDepth: 0,
+    };
+  }
   const br = getWoodenBridgeInfo(x, z);
   if (br.onBridge) {
     const isMainSwampBridge = br.kind === 'swampland_bridge';

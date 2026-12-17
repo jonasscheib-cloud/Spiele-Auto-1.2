@@ -8,6 +8,9 @@ import {
   SWAMP_BRIDGE,
   SWAMP_BOARDWALKS,
   SWAMP_MUD_TRACKS,
+  ISLAND_APPROACH_ROAD,
+  ISLAND_LOOP_ROAD,
+  ISLAND_MARINA,
 } from './mapConfig.js';
 import {
   WORLD_SIZE,
@@ -323,6 +326,62 @@ export class Minimap {
       ctx.restore();
     }
 
+    // 5c. Zone 6: Mainland Approach Road, #41 Main Island Bridge (850x18m), Coastal Loop Road (950m) & #42 Marina Pier
+    if (ISLAND_APPROACH_ROAD.pointsWorld.length >= 2) {
+      ctx.save();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = Math.max(2.0, sc(ISLAND_APPROACH_ROAD.width));
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ISLAND_APPROACH_ROAD.pointsWorld.forEach(([px, pz], idx) => {
+        if (idx === 0) ctx.moveTo(toMap(px), toMap(pz));
+        else ctx.lineTo(toMap(px), toMap(pz));
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (ISLAND_LOOP_ROAD.pointsWorld.length >= 2) {
+      ctx.save();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = Math.max(1.8, sc(ISLAND_LOOP_ROAD.width));
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ISLAND_LOOP_ROAD.pointsWorld.forEach(([px, pz], idx) => {
+        if (idx === 0) ctx.moveTo(toMap(px), toMap(pz));
+        else ctx.lineTo(toMap(px), toMap(pz));
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // #41 Main Island Bridge (850m x 18m)
+    if (MAIN_BRIDGE.halfW > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = Math.max(3.2, sc(MAIN_BRIDGE.halfW * 2 + 2));
+      ctx.beginPath();
+      ctx.moveTo(toMap(MAIN_BRIDGE.x1), toMap(MAIN_BRIDGE.z1));
+      ctx.lineTo(toMap(MAIN_BRIDGE.x2), toMap(MAIN_BRIDGE.z2));
+      ctx.stroke();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = Math.max(1.8, sc(14));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // #42 Ferry Pier (140m)
+    ctx.save();
+    ctx.strokeStyle = '#b47b44';
+    ctx.lineWidth = Math.max(2.0, sc(ISLAND_MARINA.mainPierWidth));
+    ctx.beginPath();
+    ctx.moveTo(toMap(ISLAND_MARINA.x + 12), toMap(ISLAND_MARINA.z));
+    ctx.lineTo(toMap(ISLAND_MARINA.x - ISLAND_MARINA.mainPierLength), toMap(ISLAND_MARINA.z));
+    ctx.stroke();
+    ctx.restore();
+
     // 6. 500m Coordinate Debug Grid (0m .. 4200m)
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
@@ -364,14 +423,14 @@ export class Minimap {
         ['Zone 3: Stadt', 1350, 4200 - 2000],
         ['Zone 4: Flughafen', rCx, rCz],
         ['Zone 5: Sumpf', 1120, 4200 - 960],
-        ['Insel (SO)', SMALL_ISLAND.cx, SMALL_ISLAND.cz],
+        ['Zone 6: Resort Island', SMALL_ISLAND.cx, SMALL_ISLAND.cz],
       ];
       for (const [label, rx, rz] of regions) {
         ctx.strokeText(label, toMap(rx), toMap(rz));
         ctx.fillText(label, toMap(rx), toMap(rz));
       }
 
-      // Active POI Badges (Zones 1-5)
+      // Active POI Badges (All Zones 1-6)
       const badgeFont = Math.max(9, Math.round(10.5 * (size / 900)));
       ctx.font = `700 ${badgeFont}px system-ui, -apple-system, sans-serif`;
       const badges = [
@@ -401,6 +460,10 @@ export class Minimap {
         ['#31', 1200, 4200 - 1230, 'poi'],
         ['#32', 1180, 4200 - 820, 'poi'],
         ['#33', 930, 4200 - 360, 'poi'],
+        ['#40', 3120, 4200 - 690, 'poi'],
+        ['#41', 2620, 4200 - 1149, 'poi'],
+        ['#42', 2760, 4200 - 620, 'poi'],
+        ['#W5', 2990, 4200 - 780, 'workshop'],
       ];
       for (const [id, bx, bz, kind] of badges) {
         const px = toMap(bx);

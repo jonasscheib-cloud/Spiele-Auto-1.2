@@ -126,6 +126,7 @@ export const ZONE5_OBJECTS = (rawConfig.objects || [])
 
 const islCenterW = xyToWorld(islandZone.cx, islandZone.cy);
 export const RESORT_ISLAND_CONFIG = {
+  boundsXY: { xMin: islandZone.x, xMax: islandZone.x + islandZone.width, yMin: islandZone.y, yMax: islandZone.y + islandZone.length },
   cx: islCenterW.x,
   cz: islCenterW.z,
   rx: islandZone.rx,
@@ -137,6 +138,69 @@ export const RESORT_ISLAND_CONFIG = {
   crossEnd: { x: islCenterW.x, z: islCenterW.z },
   docks: [],
 };
+
+const mbRaw = islandZone.mainBridge;
+const mb1 = xyToWorld(mbRaw.x1, mbRaw.y1);
+const mb2 = xyToWorld(mbRaw.x2, mbRaw.y2);
+export const MAIN_BRIDGE_CONFIG = {
+  id: mbRaw.id,
+  name: mbRaw.name,
+  x1: mb1.x,
+  z1: mb1.z,
+  x2: mb2.x,
+  z2: mb2.z,
+  width: mbRaw.width || 18,
+  halfW: (mbRaw.width || 18) / 2,
+  lanesWidth: mbRaw.lanesWidth || 14,
+  sidewalkWidth: mbRaw.sidewalkWidth || 4,
+  baseY: mbRaw.baseY ?? 3.0,
+  archH: mbRaw.archH ?? 9.5,
+  spans: mbRaw.spans || 5,
+};
+
+export const ISLAND_APPROACH_ROAD = {
+  name: islandZone.mainlandApproach.name,
+  width: islandZone.mainlandApproach.width || 16,
+  pointsWorld: toWorldPts(islandZone.mainlandApproach.pointsXY),
+};
+
+export const ISLAND_LOOP_ROAD = {
+  name: islandZone.coastalLoopRoad.name,
+  width: islandZone.coastalLoopRoad.width || 12,
+  closed: Boolean(islandZone.coastalLoopRoad.closed),
+  pointsWorld: toWorldPts(islandZone.coastalLoopRoad.pointsXY),
+};
+
+const marRaw = islandZone.marina;
+const marW = xyToWorld(marRaw.x, marRaw.y);
+export const ISLAND_MARINA = {
+  id: marRaw.id,
+  name: marRaw.name,
+  x: marW.x,
+  z: marW.z,
+  width: marRaw.width,
+  length: marRaw.length,
+  mainPierLength: marRaw.mainPierLength,
+  mainPierWidth: marRaw.mainPierWidth,
+};
+
+export const ISLAND_VILLAS = (islandZone.villas || []).map((v) => {
+  const w = xyToWorld(v.x, v.y);
+  return {
+    ...v,
+    worldX: w.x,
+    worldZ: w.z,
+    wallHex: parseInt(v.color.replace('#', ''), 16),
+    roofHex: parseInt(v.roof.replace('#', ''), 16),
+  };
+});
+
+export const ZONE6_OBJECTS = (rawConfig.objects || [])
+  .filter((o) => o.zone === 'zone_6_island_se')
+  .map((o) => {
+    const w = xyToWorld(o.x, o.y);
+    return { ...o, worldX: w.x, worldZ: w.z };
+  });
 
 export const ISLETS_CONFIG = rawConfig.islets.map((isl) => {
   const w = xyToWorld(isl.x, isl.y);
@@ -332,9 +396,6 @@ export const AIRPORT_LANDMARKS = {
 export const MAP_OBJECTS = rawConfig.objects || [];
 export const ROAD_NETWORK = [];
 export const MAP_POIS = [];
-
-// Compatibility stubs for untouched zones (5-6)
-export const MAIN_BRIDGE_CONFIG = { x1: 2100, z1: 2100, x2: 2100, z2: 2100, halfW: 0, baseY: 2.6, archH: 0 };
 
 // Deterministic City Building Lot Generator filling all free Zone 3 blocks with B1-B10
 export function generateCityBuildingLots(reservedRects = []) {
