@@ -54,7 +54,7 @@ export const MAIN_BRIDGE = MAIN_BRIDGE_CONFIG;
 export const SMALL_ISLAND = RESORT_ISLAND_CONFIG;
 export const WOODEN_BRIDGES = [];
 export const SW_ISLETS = ISLETS_CONFIG;
-export const MOUNTAIN_ROAD_PTS = [];
+export const MOUNTAIN_ROAD_PTS = MOUNTAIN_CONFIG.serpentinePts;
 
 // Distance from point (x,z) to segment (x1,z1)-(x2,z2)
 export function distToSegment(x, z, x1, z1, x2, z2) {
@@ -68,7 +68,7 @@ export function distToSegment(x, z, x1, z1, x2, z2) {
   return { dist: Math.hypot(x - px, z - pz), t, px, pz };
 }
 
-function distToPolyline(x, z, pts) {
+export function distToPolyline(x, z, pts) {
   let best = { dist: Infinity, t: 0, segIdx: 0, px: 0, pz: 0 };
   for (let i = 0; i < pts.length - 1; i++) {
     const res = distToSegment(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
@@ -105,8 +105,8 @@ export function getIslandMask(x, z) {
   const northLobe = 560 - Math.hypot((px - 2420) * 1.05, (py - 3640) * 0.9);
   mainMargin = smax(mainMargin, northLobe, 180);
 
-  // NW Mountain Massif Lobe (X: 300..1500, Y: 2600..3700)
-  const nwLobe = 680 - Math.hypot((px - 1150) * 0.95, (py - 3100) * 1.02);
+  // Zone 1: NW Mountain Massif Lobe covering X: 250..1400, Y: 2600..3850 (#01 Summit & #03 Lodge)
+  const nwLobe = 780 - Math.hypot((px - 1040) * 0.95, (py - 3320) * 1.0);
   mainMargin = smax(mainMargin, nwLobe, 180);
 
   // West Coastal Plain Lobe (X: 200..850, Y: 1850..3050)
@@ -189,7 +189,7 @@ export function getLakeDepthFactor(x, z) {
   return maxF;
 }
 
-// No bridges, roads, or buildings exist in the empty base terrain
+// Only Zone 1 Mountain Switchback Road exists; all other zones remain empty
 export function getMainBridgeInfo() {
   return { onBridge: false, deckY: 0, t: 0, dist: Infinity };
 }
@@ -198,7 +198,13 @@ export function getWoodenBridgeInfo() {
 }
 export function isOnHighway() { return false; }
 export function isOnConnectorRoad() { return false; }
-export function isOnVillageRoad() { return false; }
+export function isOnMountainRoad(x, z) {
+  if (MOUNTAIN_ROAD_PTS.length < 2) return false;
+  return distToPolyline(x, z, MOUNTAIN_ROAD_PTS).dist <= MOUNTAIN_CONFIG.roadWidth / 2 + MOUNTAIN_CONFIG.shoulderWidth;
+}
+export function isOnVillageRoad(x, z) {
+  return isOnMountainRoad(x, z);
+}
 export function isOnCityStreet() { return false; }
 export function isOnPortQuay() { return false; }
 export function isOnForestTrail() { return false; }
@@ -212,17 +218,12 @@ export function getMudFactor(x, z) {
 }
 
 // ============================================================================
-// Deterministic Base Terrain Heightmap (0..4200 m)
-// - NW Mountain Massif (X: 0..1200, Y: 2600..3800) peaking at h = 410 m
-// - SW Flat Swamp & River Basin (X: 600..1800, Y: 200..1300)
-// - SE Detached Island (X: 2500..3600, Y: 200..1100)
-// - Smooth Golden Beaches & Flat Grasslands everywhere else
+// Deterministic Base Terrain Heightmap (0..4200 m) + Zone 1 Graded Switchbacks
 // ============================================================================
 export function getTerrainHeight(x, z) {
   const { margin, islandId } = getIslandMask(x, z);
-  if (margin <= -95) return -10.0; // Deep ocean seabed
+  if (margin <= -95) return -10.0;
 
-  // Smooth sandy coastal slope into ocean
   let baseH = 2.6;
   if (margin < 105) {
     const u = Math.max(0, Math.min(1, (105 - margin) / 200));
@@ -245,7 +246,7 @@ export function getTerrainHeight(x, z) {
   const lakeF = getLakeDepthFactor(x, z);
   const lakeDrop = lakeF > 0 ? -lakeF * 4.6 : 0;
 
-  // NW Mountain Massif (Gipfel bis h = 410 m)
+  // Zone 1: NW Mountain Massif (#01 Summit at X:1050, Y:3520, h=410m)
   let mountainH = 0;
   const mdx = x - MOUNTAIN_PEAK.x;
   const mdz = z - MOUNTAIN_PEAK.z;
@@ -253,18 +254,19 @@ export function getTerrainHeight(x, z) {
   if (mDist < MOUNTAIN_PEAK.radius && margin > 20) {
     const t = 1 - mDist / MOUNTAIN_PEAK.radius;
     const ridge =
-      Math.sin(x * 0.013 + z * 0.009) * 22 +
-      Math.cos(x * 0.021 - z * 0.018) * 12 +
-      Math.sin(Math.atan2(mdz, mdx) * 5) * 16;
-    const rawMtn = Math.pow(t, 1.55) * (MOUNTAIN_PEAK.height - baseH) + ridge * t * t;
-    mountainH = Math.max(0, rawMtn);
-  }
-
-  // Secondary NW shoulder ridge for natural alpine silhouette
-  const sDist = Math.hypot(x - (MOUNTAIN_PEAK.x - 240), z - (MOUNTAIN_PEAK.z + 150));
-  if (sDist < 340 && margin > 20) {
-    const st = 1 - sDist / 340;
-    mountainH = Math.max(mountainH, Math.pow(st, 1.5) * 185);
+      Math.sin(x * 0.013 + z * 0.009) * 20 +
+      Math.cos(x * 0.021 - z * 0.018) * 11 +
+      Math.sin(Math.atan2(mdz, mdx) * 5) * 14;
+    const rawMtn = Math.pow(t, 1.5) * (MOUNTAIN_PEAK.height - baseH) + ridge * t * t;
+    // Smoothly grade #02 Switchback Pass Road so cars climb cleanly to 410m summit!
+    const roadSeg = MOUNTAIN_ROAD_PTS.length >= 2 ? distToPolyline(x, z, MOUNTAIN_ROAD_PTS) : { dist: Infinity };
+    if (roadSeg.dist < 22) {
+      const smoothCone = Math.pow(t, 1.42) * (MOUNTAIN_PEAK.height - baseH);
+      const blend = Math.max(0, Math.min(1, (roadSeg.dist - 8) / 14));
+      mountainH = Math.max(0, smoothCone * (1 - blend) + rawMtn * blend);
+    } else {
+      mountainH = Math.max(0, rawMtn);
+    }
   }
 
   // Gentle natural terrain undulation on flat grasslands
@@ -282,6 +284,21 @@ export function getWaterDepth(x, z) {
 }
 
 export function getSurfaceInfo(x, z) {
+  if (isOnMountainRoad(x, z)) {
+    return {
+      biomeKey: 'city',
+      badgeColor: '#64748b',
+      surfaceKey: 'cityAsphalt',
+      grip: 0.98,
+      lateralGrip: 0.9,
+      drag: 0.01,
+      maxSpeedMult: 1.0,
+      isMud: false,
+      isSand: false,
+      waterDepth: 0,
+    };
+  }
+
   const waterDepth = getWaterDepth(x, z);
   if (waterDepth > 0.12) {
     const inLake = getLakeDepthFactor(x, z) > 0.1;

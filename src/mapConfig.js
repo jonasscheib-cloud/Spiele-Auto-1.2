@@ -34,6 +34,10 @@ const swampZone = rawConfig.zones.find((z) => z.id === 'zone_5_swamp_sw');
 const islandZone = rawConfig.zones.find((z) => z.id === 'zone_6_island_se');
 
 const mtnPeakW = xyToWorld(mtnZone.peak.x, mtnZone.peak.y);
+const mtnRoadPtsWorld = (mtnZone.switchbackRoad?.pointsXY || []).map(([px, py]) => {
+  const w = xyToWorld(px, py);
+  return [w.x, w.z];
+});
 export const MOUNTAIN_CONFIG = {
   x: mtnPeakW.x,
   z: mtnPeakW.z,
@@ -41,8 +45,18 @@ export const MOUNTAIN_CONFIG = {
   planY: mtnZone.peak.y,
   radius: mtnZone.peak.radius,
   height: mtnZone.peak.height,
-  serpentinePts: [],
+  boundsXY: { xMin: mtnZone.x, xMax: mtnZone.x + mtnZone.width, yMin: mtnZone.y, yMax: mtnZone.y + mtnZone.length },
+  roadWidth: mtnZone.switchbackRoad?.width ?? 8,
+  shoulderWidth: mtnZone.switchbackRoad?.shoulderWidth ?? 1.8,
+  serpentinePts: mtnRoadPtsWorld,
 };
+
+export const ZONE1_OBJECTS = (rawConfig.objects || [])
+  .filter((o) => o.zone === 'zone_1_mountain_nw')
+  .map((o) => {
+    const w = xyToWorld(o.x, o.y);
+    return { ...o, worldX: w.x, worldZ: w.z };
+  });
 
 export const SWAMP_CONFIG = {
   basins: swampZone.basins.map((b) => {

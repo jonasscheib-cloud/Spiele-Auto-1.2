@@ -181,7 +181,26 @@ export class Minimap {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(off, 0, 0, size, size);
 
-    // 2. 500m Coordinate Debug Grid (0m .. 4200m)
+    // 2. Zone 1: #02 Mountain Switchback Pass Road
+    if (MOUNTAIN_ROAD_PTS.length >= 2) {
+      ctx.save();
+      ctx.strokeStyle = '#a89070';
+      ctx.lineWidth = Math.max(2.2, sc(12));
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      MOUNTAIN_ROAD_PTS.forEach(([px, pz], idx) => {
+        if (idx === 0) ctx.moveTo(toMap(px), toMap(pz));
+        else ctx.lineTo(toMap(px), toMap(pz));
+      });
+      ctx.stroke();
+      ctx.strokeStyle = '#374151';
+      ctx.lineWidth = Math.max(1.4, sc(8));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. 500m Coordinate Debug Grid (0m .. 4200m)
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
     ctx.lineWidth = Math.max(1, size / 700);
@@ -217,13 +236,32 @@ export class Minimap {
       ctx.lineWidth = Math.max(2, 3 * (size / 900));
 
       const regions = [
-        ['Bergmassiv (410m)', MOUNTAIN_PEAK.x, MOUNTAIN_PEAK.z],
+        ['Zone 1: Berg (410m)', MOUNTAIN_PEAK.x, MOUNTAIN_PEAK.z],
         ['Sumpf / Fluss', 1120, 4200 - 1020],
         ['Insel (SO)', SMALL_ISLAND.cx, SMALL_ISLAND.cz],
       ];
       for (const [label, rx, rz] of regions) {
         ctx.strokeText(label, toMap(rx), toMap(rz));
         ctx.fillText(label, toMap(rx), toMap(rz));
+      }
+
+      // Zone 1 POI Badges (#01, #02, #03)
+      const badgeFont = Math.max(10, Math.round(11 * (size / 900)));
+      ctx.font = `700 ${badgeFont}px system-ui, -apple-system, sans-serif`;
+      const z1Badges = [
+        ['#01', MOUNTAIN_PEAK.x, MOUNTAIN_PEAK.z],
+        ['#02', 780, 4200 - 3050],
+        ['#03', 1120, 4200 - 3740],
+      ];
+      for (const [id, bx, bz] of z1Badges) {
+        const px = toMap(bx);
+        const pz = toMap(bz);
+        const tw = ctx.measureText(id).width + 8;
+        const th = badgeFont + 4;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(px - tw / 2, pz - th / 2, tw, th);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(id, px, pz + 0.5);
       }
     }
     ctx.restore();

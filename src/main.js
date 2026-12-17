@@ -53,6 +53,9 @@ const saveManager = new SaveManager();
 
 // Build World & All Modular Systems
 const world = buildWorld(scene);
+const worldBoxColCount = boxColliders.length;
+const worldOBoxColCount = orientedBoxColliders.length;
+const worldCircleColCount = circleColliders.length;
 const propScene = EMPTY_BASE_TERRAIN ? new THREE.Group() : scene;
 const dayNight = new DayNightSystem(scene, 10.5, saveManager.data.preferences.timeSpeed ?? 1);
 const particles = new ParticleSystem(scene, 240);
@@ -117,11 +120,11 @@ const propsSystem = new PropertiesAndDealerSystem(propScene, vehicles, garageSys
   onCoffeeBoost: () => player.activateCoffeeBoost(),
 });
 
-// Ensure zero hidden colliders remain from detached systems in empty base terrain mode
+// Keep Zone 1 colliders from buildWorld, strip only colliders added by detached legacy systems
 if (EMPTY_BASE_TERRAIN) {
-  boxColliders.length = 0;
-  orientedBoxColliders.length = 0;
-  circleColliders.length = 0;
+  boxColliders.length = worldBoxColCount;
+  orientedBoxColliders.length = worldOBoxColCount;
+  circleColliders.length = worldCircleColCount;
 }
 
 // Mouse camera orbit state
