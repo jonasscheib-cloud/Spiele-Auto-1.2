@@ -1,5 +1,14 @@
 import * as THREE from 'three';
-import { CITY_GRID, ROAD_NETWORK, MAP_POIS, AIRPORT_MAIN_ROAD } from './mapConfig.js';
+import {
+  CITY_GRID,
+  ROAD_NETWORK,
+  MAP_POIS,
+  AIRPORT_MAIN_ROAD,
+  SWAMP_ACCESS_ROAD,
+  SWAMP_BRIDGE,
+  SWAMP_BOARDWALKS,
+  SWAMP_MUD_TRACKS,
+} from './mapConfig.js';
 import {
   WORLD_SIZE,
   HALF_WORLD,
@@ -251,6 +260,69 @@ export class Minimap {
       ctx.restore();
     }
 
+    // 5b. Zone 5: Swamp Access Road (920m), Mud Tracks, #30 Boardwalks (740m) & #31 Swampland Bridge (180x12m)
+    if (SWAMP_MUD_TRACKS.length > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#6b4f2d';
+      ctx.lineWidth = Math.max(1.5, sc(8));
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (const mt of SWAMP_MUD_TRACKS) {
+        if (mt.pointsWorld.length < 2) continue;
+        ctx.beginPath();
+        mt.pointsWorld.forEach(([px, pz], idx) => {
+          if (idx === 0) ctx.moveTo(toMap(px), toMap(pz));
+          else ctx.lineTo(toMap(px), toMap(pz));
+        });
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    if (SWAMP_ACCESS_ROAD.pointsWorld.length >= 2) {
+      ctx.save();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = Math.max(2.0, sc(SWAMP_ACCESS_ROAD.width));
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      SWAMP_ACCESS_ROAD.pointsWorld.forEach(([px, pz], idx) => {
+        if (idx === 0) ctx.moveTo(toMap(px), toMap(pz));
+        else ctx.lineTo(toMap(px), toMap(pz));
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // #31 Swampland Bridge highlight
+    ctx.save();
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = Math.max(2.6, sc(SWAMP_BRIDGE.width + 2));
+    ctx.beginPath();
+    ctx.moveTo(toMap(SWAMP_BRIDGE.x1), toMap(SWAMP_BRIDGE.z1));
+    ctx.lineTo(toMap(SWAMP_BRIDGE.x2), toMap(SWAMP_BRIDGE.z2));
+    ctx.stroke();
+    ctx.restore();
+
+    // #30 Marsh Boardwalks (wooden plank paths)
+    if (SWAMP_BOARDWALKS.length > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#b47b44';
+      ctx.lineWidth = Math.max(1.6, sc(6));
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (const bw of SWAMP_BOARDWALKS) {
+        if (bw.pointsWorld.length < 2) continue;
+        ctx.beginPath();
+        bw.pointsWorld.forEach(([px, pz], idx) => {
+          if (idx === 0) ctx.moveTo(toMap(px), toMap(pz));
+          else ctx.lineTo(toMap(px), toMap(pz));
+        });
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // 6. 500m Coordinate Debug Grid (0m .. 4200m)
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
@@ -291,7 +363,7 @@ export class Minimap {
         ['Zone 2: Hafen', 520, 4200 - 2050],
         ['Zone 3: Stadt', 1350, 4200 - 2000],
         ['Zone 4: Flughafen', rCx, rCz],
-        ['Sumpf / Fluss', 1120, 4200 - 1020],
+        ['Zone 5: Sumpf', 1120, 4200 - 960],
         ['Insel (SO)', SMALL_ISLAND.cx, SMALL_ISLAND.cz],
       ];
       for (const [label, rx, rz] of regions) {
@@ -299,7 +371,7 @@ export class Minimap {
         ctx.fillText(label, toMap(rx), toMap(rz));
       }
 
-      // Active POI Badges (Zones 1-4)
+      // Active POI Badges (Zones 1-5)
       const badgeFont = Math.max(9, Math.round(10.5 * (size / 900)));
       ctx.font = `700 ${badgeFont}px system-ui, -apple-system, sans-serif`;
       const badges = [
@@ -325,6 +397,10 @@ export class Minimap {
         ['#22', 2150, 4200 - 3130, 'poi'],
         ['#23', 2000, 4200 - 3240, 'poi'],
         ['#24', 3540, 4200 - 2740, 'poi'],
+        ['#30', 1010, 4200 - 960, 'poi'],
+        ['#31', 1200, 4200 - 1230, 'poi'],
+        ['#32', 1180, 4200 - 820, 'poi'],
+        ['#33', 930, 4200 - 360, 'poi'],
       ];
       for (const [id, bx, bz, kind] of badges) {
         const px = toMap(bx);

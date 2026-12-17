@@ -147,7 +147,7 @@
     },
     {
       "id": "zone_5_swamp_sw",
-      "name": "Sumpf- & Flussbecken (Südwesten)",
+      "name": "Zone 5: Sumpf & Wetlands (Südwesten)",
       "type": "swamp",
       "x": 600,
       "y": 200,
@@ -169,7 +169,101 @@
         [1280, 880],
         [1520, 620]
       ],
-      "riverWidth": 52
+      "riverWidth": 52,
+      "estuary": {
+        "id": "#32",
+        "name": "River Estuary & Tidal Marsh",
+        "width": 110,
+        "pointsXY": [
+          [1140, 1020],
+          [1170, 840],
+          [1240, 660],
+          [1340, 500]
+        ]
+      },
+      "swamplandBridge": {
+        "id": "#31",
+        "name": "Swampland Bridge",
+        "x1": 1110,
+        "y1": 1230,
+        "x2": 1290,
+        "y2": 1230,
+        "width": 12,
+        "deckY": 3.0
+      },
+      "accessRoadToCity": {
+        "name": "Sumpf-Zufahrtsstraße (Stadt ↔ Sumpf)",
+        "width": 14,
+        "targetLength": 920,
+        "pointsXY": [
+          [1200, 1540],
+          [1080, 1340],
+          [1110, 1230],
+          [1290, 1230],
+          [1440, 1120],
+          [1560, 950]
+        ]
+      },
+      "boardwalks": [
+        {
+          "id": "#30a",
+          "name": "West Marsh Boardwalk",
+          "width": 5.5,
+          "deckY": 1.4,
+          "pointsXY": [
+            [930, 1100],
+            [1010, 960],
+            [960, 810]
+          ]
+        },
+        {
+          "id": "#30b",
+          "name": "Central Estuary Boardwalk",
+          "width": 5.5,
+          "deckY": 1.4,
+          "pointsXY": [
+            [1160, 840],
+            [1330, 840]
+          ]
+        },
+        {
+          "id": "#30c",
+          "name": "Southern Outpost Boardwalk",
+          "width": 5.5,
+          "deckY": 1.6,
+          "pointsXY": [
+            [970, 580],
+            [940, 420]
+          ]
+        },
+        {
+          "id": "#30d",
+          "name": "Southern Islet Footbridge",
+          "width": 5.0,
+          "deckY": 1.5,
+          "pointsXY": [
+            [1040, 330],
+            [1130, 320]
+          ]
+        }
+      ],
+      "mudTracks": [
+        {
+          "name": "West Swamp Offroad Trail",
+          "width": 8,
+          "pointsXY": [
+            [1080, 1340],
+            [860, 1180],
+            [780, 980],
+            [840, 760],
+            [970, 580],
+            [1180, 620],
+            [1340, 740],
+            [1480, 860],
+            [1560, 950]
+          ]
+        }
+      ]
     },
     {
       "id": "zone_6_island_se",
@@ -445,6 +539,50 @@
       "width": 25,
       "length": 25,
       "height": 22
+    },
+    {
+      "id": "#30",
+      "zone": "zone_5_swamp_sw",
+      "type": "marsh_boardwalk",
+      "name": "Marsh Boardwalk & Schlammwege (L=740m)",
+      "x": 1010,
+      "y": 960,
+      "width": 740,
+      "length": 6,
+      "height": 2
+    },
+    {
+      "id": "#31",
+      "zone": "zone_5_swamp_sw",
+      "type": "swampland_bridge",
+      "name": "Swampland Bridge (180m x 12m)",
+      "x": 1200,
+      "y": 1230,
+      "width": 180,
+      "length": 12,
+      "height": 8
+    },
+    {
+      "id": "#32",
+      "zone": "zone_5_swamp_sw",
+      "type": "river_estuary",
+      "name": "River Estuary (W=110m)",
+      "x": 1180,
+      "y": 820,
+      "width": 110,
+      "length": 340,
+      "height": 0
+    },
+    {
+      "id": "#33",
+      "zone": "zone_5_swamp_sw",
+      "type": "southern_outpost",
+      "name": "Southern Outpost & Wachturm",
+      "x": 930,
+      "y": 360,
+      "width": 45,
+      "length": 35,
+      "height": 14
     }
   ]
 }

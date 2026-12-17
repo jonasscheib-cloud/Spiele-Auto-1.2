@@ -14,6 +14,12 @@ import {
   RUNWAY_CONFIG,
   AIRPORT_LANDMARKS,
   AIRPORT_MAIN_ROAD,
+  SWAMP_CONFIG,
+  SWAMP_BRIDGE,
+  SWAMP_ACCESS_ROAD,
+  SWAMP_BOARDWALKS,
+  SWAMP_MUD_TRACKS,
+  ZONE5_OBJECTS,
   generateCityBuildingLots,
 } from './mapConfig.js';
 import {
@@ -36,6 +42,7 @@ import {
   LIGHTHOUSE_LOC,
   SWAMP_LAKES,
   getIslandMask,
+  getRawTerrainHeight,
   getTerrainHeight,
   getLakeDepthFactor,
   getMudFactor,
@@ -43,6 +50,7 @@ import {
   isOnPortQuay,
   isOnCityStreet,
   isOnConnectorRoad,
+  isOnSwampMudTrack,
   isOnAirportTarmac,
   isInCityBounds,
   addBoxCollider,
@@ -179,7 +187,10 @@ export function buildWorld(scene) {
   // 6. ZONE 4: Airport (1400x45m Runway 09/27, Apron 620x280m, #20-#24, 1480m Main Road to City)
   const { radarDish, lighthouseBeam } = buildZone4Airport(scene, buildingPositions, nightWindowMats);
 
-  // 7. Toggleable 500m Debug Coordinate Grid (0m .. 4200m)
+  // 7. ZONE 5: Swamp & Wetlands (#30 Boardwalks L=740m, #31 Bridge 180x12m, #32 Estuary W=110m, #33 Outpost & Watchtower, 920m Access Road)
+  buildZone5Swamp(scene, rng, buildingPositions, nightWindowMats);
+
+  // 8. Toggleable 500m Debug Coordinate Grid (0m .. 4200m)
   const debugGridGroup = buildDebugGrid(scene, MAP_METRICS.gridSpacing || 500);
   debugGridGroup.visible = true;
 
@@ -245,7 +256,7 @@ function buildBaseTerrain(scene) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    const h = getTerrainHeight(x, z);
+    const h = getRawTerrainHeight(x, z);
     pos.setY(i, h);
 
     const { margin, islandId } = getIslandMask(x, z);
@@ -270,6 +281,8 @@ function buildBaseTerrain(scene) {
       c.set('#7a8594'); // Zone 2 Industrial Port concrete
     } else if (isOnMountainRoad(x, z)) {
       c.set('#7a6c57'); // Gravel shoulder under switchback road
+    } else if (isOnSwampMudTrack(x, z)) {
+      c.set('#5b4428'); // Zone 5 muddy offroad tracks
     } else if (margin < 56) {
       c.set(islandId === 'islet' ? '#c8bb96' : '#e6cf99');
     } else if (h > 290) {
@@ -1672,6 +1685,493 @@ function buildZone4Airport(scene, buildingPositions, nightWindowMats) {
   }
 
   return { radarDish, lighthouseBeam };
+}
+
+// ============================================================================
+// ZONE 5: SUMPF & WETLANDS (X: 600..1800m, Y: 200..1300m)
+// #30 Marsh Boardwalks (L=740m) & Mud Tracks, #31 Swampland Bridge (180x12m),
+// #32 River Estuary (W=110m), #33 Southern Outpost (45x35m) + Watchtower (14m),
+// 920m x 14m Access Road to Zone 3 (City), Instanced Cypress Trees & Rocks
+// ============================================================================
+function buildZone5Swamp(scene, rng, buildingPositions, nightWindowMats) {
+  const asphaltMat = new THREE.MeshLambertMaterial({ color: 0x2b313a });
+  const roadEdgeMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+  const mudTrackMat = new THREE.MeshLambertMaterial({ color: 0x563f24 });
+  const timberMat = new THREE.MeshLambertMaterial({ color: 0x7c5330 });
+  const darkTimberMat = new THREE.MeshLambertMaterial({ color: 0x4d331d });
+  const steelMat = new THREE.MeshLambertMaterial({ color: 0x3b4450 });
+  const concreteMat = new THREE.MeshLambertMaterial({ color: 0x8b95a5 });
+  const roofMetalMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+  const hazardMat = new THREE.MeshLambertMaterial({ color: 0xf97316 });
+  const warmWinMat = new THREE.MeshLambertMaterial({
+    color: 0xfef08a,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 0.25,
+  });
+  nightWindowMats.push(warmWinMat);
+
+  // 1. Shallow murky swamp water sheen over #32 River Estuary & marsh basins
+  const swampWaterMat = new THREE.MeshLambertMaterial({
+    color: 0x3a5f41,
+    transparent: true,
+    opacity: 0.58,
+  });
+  for (const lk of SWAMP_CONFIG.basins) {
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 28), swampWaterMat);
+    pond.rotation.x = -Math.PI / 2;
+    pond.scale.set(lk.rx * 0.92, lk.rz * 0.92, 1);
+    pond.position.set(lk.x, WATER_LEVEL + 0.04, lk.z);
+    scene.add(pond);
+  }
+  const estPts = SWAMP_CONFIG.estuary?.pointsWorld || [];
+  for (let i = 0; i < estPts.length - 1; i++) {
+    const [x1, z1] = estPts[i];
+    const [x2, z2] = estPts[i + 1];
+    const segLen = Math.hypot(x2 - x1, z2 - z1);
+    const estMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(SWAMP_CONFIG.estuary.width * 0.96, segLen + 24),
+      swampWaterMat
+    );
+    estMesh.rotation.x = -Math.PI / 2;
+    estMesh.rotation.z = -Math.atan2(x2 - x1, z2 - z1);
+    estMesh.position.set((x1 + x2) / 2, WATER_LEVEL + 0.05, (z1 + z2) / 2);
+    scene.add(estMesh);
+  }
+
+  // 2. Zufahrtsstraße (Zone 3 City <-> Zone 5 Swamp, L = 920m, W = 14m)
+  // Segments before & after #31 Swampland Bridge (bridge span itself is built in step 3)
+  const accPts = SWAMP_ACCESS_ROAD.pointsWorld;
+  const accW = SWAMP_ACCESS_ROAD.width || 14;
+  const sb = SWAMP_BRIDGE;
+  const buildRoadStrip = (pts2d) => {
+    if (pts2d.length < 2) return;
+    const curve = new THREE.CatmullRomCurve3(
+      pts2d.map(([px, pz]) => new THREE.Vector3(px, 0, pz)),
+      false,
+      'centripetal',
+      0.35
+    );
+    const steps = Math.max(18, Math.round(curve.getLength() / 12));
+    for (let i = 0; i < steps; i++) {
+      const p1 = curve.getPoint(i / steps);
+      const p2 = curve.getPoint((i + 1) / steps);
+      const segLen = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+      if (segLen < 0.5) continue;
+      const mx = (p1.x + p2.x) / 2;
+      const mz = (p1.z + p2.z) / 2;
+      const y1 = Math.max(getRawTerrainHeight(p1.x, p1.z), WATER_LEVEL + 0.45);
+      const y2 = Math.max(getRawTerrainHeight(p2.x, p2.z), WATER_LEVEL + 0.45);
+      const my = (y1 + y2) / 2;
+      const ang = Math.atan2(p2.x - p1.x, p2.z - p1.z);
+      const pitch = Math.atan2(y2 - y1, segLen);
+
+      const rd = new THREE.Mesh(new THREE.BoxGeometry(accW, 0.55, segLen + 1.2), asphaltMat);
+      rd.position.set(mx, my + 0.06, mz);
+      rd.rotation.order = 'YXZ';
+      rd.rotation.y = ang;
+      rd.rotation.x = -pitch;
+      rd.receiveShadow = true;
+      scene.add(rd);
+
+      if (i % 2 === 0) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, segLen * 0.48), roadEdgeMat);
+        dash.position.set(mx, my + 0.35, mz);
+        dash.rotation.order = 'YXZ';
+        dash.rotation.y = ang;
+        dash.rotation.x = -pitch;
+        scene.add(dash);
+      }
+    }
+  };
+  if (accPts.length >= 6) {
+    buildRoadStrip(accPts.slice(0, 3)); // City south edge -> Bridge West abutment
+    buildRoadStrip(accPts.slice(3));    // Bridge East abutment -> Wetlands East access
+  }
+
+  // 3. #31 Swampland Bridge (180m x 12m, Steel Truss + Timber/Asphalt Deck)
+  {
+    const brLen = Math.hypot(sb.x2 - sb.x1, sb.z2 - sb.z1);
+    const brAng = Math.atan2(sb.x2 - sb.x1, sb.z2 - sb.z1);
+    const dirX = (sb.x2 - sb.x1) / brLen;
+    const dirZ = (sb.z2 - sb.z1) / brLen;
+    const perpX = -dirZ;
+    const perpZ = dirX;
+    const segs = 18;
+    const segLen = brLen / segs;
+
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const tm = (t0 + t1) / 2;
+      const y0 = sb.deckY + Math.sin(t0 * Math.PI) * 1.1;
+      const y1 = sb.deckY + Math.sin(t1 * Math.PI) * 1.1;
+      const ym = (y0 + y1) / 2;
+      const pitch = Math.atan2(y1 - y0, segLen);
+      const mx = sb.x1 + dirX * tm * brLen;
+      const mz = sb.z1 + dirZ * tm * brLen;
+
+      // Deck slab
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(sb.width, 0.65, segLen + 0.35), asphaltMat);
+      deck.position.set(mx, ym - 0.3, mz);
+      deck.rotation.order = 'YXZ';
+      deck.rotation.y = brAng;
+      deck.rotation.x = -pitch;
+      deck.receiveShadow = true;
+      deck.castShadow = true;
+      scene.add(deck);
+
+      // Left & right steel truss girders + top chord
+      for (const side of [-1, 1]) {
+        const sx = mx + perpX * side * (sb.halfW + 0.35);
+        const sz = mz + perpZ * side * (sb.halfW + 0.35);
+
+        const bottomRail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.7, segLen + 0.2), steelMat);
+        bottomRail.position.set(sx, ym + 0.35, sz);
+        bottomRail.rotation.order = 'YXZ';
+        bottomRail.rotation.y = brAng;
+        bottomRail.rotation.x = -pitch;
+        scene.add(bottomRail);
+
+        const topChord = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, segLen + 0.2), steelMat);
+        topChord.position.set(sx, ym + 4.4, sz);
+        topChord.rotation.order = 'YXZ';
+        topChord.rotation.y = brAng;
+        topChord.rotation.x = -pitch;
+        scene.add(topChord);
+
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.6, 0.4), steelMat);
+        post.position.set(sx, ym + 2.2, sz);
+        post.rotation.y = brAng;
+        post.castShadow = true;
+        scene.add(post);
+      }
+
+      // Overhead portal cross-beam every 3 segments
+      if (i % 3 === 1 && i < segs - 1) {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(sb.width + 1.0, 0.42, 0.42), steelMat);
+        beam.position.set(mx, ym + 4.45, mz);
+        beam.rotation.y = brAng;
+        scene.add(beam);
+      }
+
+      // Concrete piers into swamp bed every 3 segments
+      if (i % 3 === 0 || i === segs - 1) {
+        for (const side of [-1, 1]) {
+          const px = mx + perpX * side * (sb.halfW - 1.4);
+          const pz = mz + perpZ * side * (sb.halfW - 1.4);
+          const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 10, 8), concreteMat);
+          pier.position.set(px, ym - 5.2, pz);
+          scene.add(pier);
+        }
+      }
+    }
+
+    // Bridge entrance signs & side railing colliders
+    const brCx = (sb.x1 + sb.x2) / 2;
+    const brCz = (sb.z1 + sb.z2) / 2;
+    for (const side of [-1, 1]) {
+      addOrientedBoxCollider(
+        brCx + perpX * side * (sb.halfW + 0.65),
+        brCz + perpZ * side * (sb.halfW + 0.65),
+        1.1,
+        brLen,
+        brAng
+      );
+      // Hazard bollards at both ends
+      for (const endT of [0.01, 0.99]) {
+        const bx = sb.x1 + dirX * endT * brLen + perpX * side * (sb.halfW + 0.4);
+        const bz = sb.z1 + dirZ * endT * brLen + perpZ * side * (sb.halfW + 0.4);
+        const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 2.2, 8), hazardMat);
+        bollard.position.set(bx, sb.deckY + 1.1, bz);
+        scene.add(bollard);
+      }
+    }
+    buildingPositions.push({ x: brCx, z: brCz, w: brLen, d: sb.width, type: 'swampland_bridge', id: '#31' });
+  }
+
+  // 4. #30 Marsh Boardwalks (Total L = 740m) — Drivable timber plank bridges on pilings
+  for (const bw of SWAMP_BOARDWALKS) {
+    const pts = bw.pointsWorld;
+    for (let s = 0; s < pts.length - 1; s++) {
+      const [x1, z1] = pts[s];
+      const [x2, z2] = pts[s + 1];
+      const segTotal = Math.hypot(x2 - x1, z2 - z1);
+      const ang = Math.atan2(x2 - x1, z2 - z1);
+      const dirX = (x2 - x1) / segTotal;
+      const dirZ = (z2 - z1) / segTotal;
+      const perpX = -dirZ;
+      const perpZ = dirX;
+      const subSegs = Math.max(4, Math.round(segTotal / 14));
+      const subLen = segTotal / subSegs;
+
+      for (let i = 0; i < subSegs; i++) {
+        const tm = (i + 0.5) / subSegs;
+        const mx = x1 + dirX * tm * segTotal;
+        const mz = z1 + dirZ * tm * segTotal;
+        const deckY = bw.deckY;
+
+        // Plank deck
+        const plankDeck = new THREE.Mesh(new THREE.BoxGeometry(bw.width, 0.36, subLen + 0.25), timberMat);
+        plankDeck.position.set(mx, deckY - 0.16, mz);
+        plankDeck.rotation.y = ang;
+        plankDeck.receiveShadow = true;
+        plankDeck.castShadow = true;
+        scene.add(plankDeck);
+
+        // Low side curbs + pilings
+        for (const side of [-1, 1]) {
+          const sx = mx + perpX * side * (bw.halfW - 0.18);
+          const sz = mz + perpZ * side * (bw.halfW - 0.18);
+          const curb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, subLen + 0.15), darkTimberMat);
+          curb.position.set(sx, deckY + 0.18, sz);
+          curb.rotation.y = ang;
+          scene.add(curb);
+
+          const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 6.2, 6), darkTimberMat);
+          piling.position.set(sx, deckY - 2.9, sz);
+          scene.add(piling);
+        }
+
+        // Warm swamp lantern post every 3rd segment
+        if (i % 3 === 1) {
+          const lx = mx + perpX * (bw.halfW + 0.15);
+          const lz = mz + perpZ * (bw.halfW + 0.15);
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.8, 6), darkTimberMat);
+          post.position.set(lx, deckY + 1.4, lz);
+          scene.add(post);
+          const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.45), warmWinMat);
+          lantern.position.set(lx, deckY + 2.85, lz);
+          scene.add(lantern);
+        }
+      }
+    }
+  }
+
+  // 5. Offroad Mud Tracks (Schlammwege) around the wetlands
+  for (const mt of SWAMP_MUD_TRACKS) {
+    if (mt.pointsWorld.length < 2) continue;
+    const curve = new THREE.CatmullRomCurve3(
+      mt.pointsWorld.map(([px, pz]) => new THREE.Vector3(px, 0, pz)),
+      false,
+      'centripetal',
+      0.4
+    );
+    const steps = Math.max(24, Math.round(curve.getLength() / 16));
+    for (let i = 0; i < steps; i++) {
+      const p1 = curve.getPoint(i / steps);
+      const p2 = curve.getPoint((i + 1) / steps);
+      const segLen = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+      if (segLen < 0.5) continue;
+      const mx = (p1.x + p2.x) / 2;
+      const mz = (p1.z + p2.z) / 2;
+      const y1 = getRawTerrainHeight(p1.x, p1.z);
+      const y2 = getRawTerrainHeight(p2.x, p2.z);
+      if ((y1 + y2) / 2 < WATER_LEVEL - 0.15) continue;
+      const my = (y1 + y2) / 2;
+      const ang = Math.atan2(p2.x - p1.x, p2.z - p1.z);
+      const pitch = Math.atan2(y2 - y1, segLen);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(mt.width, 0.18, segLen + 1.0), mudTrackMat);
+      strip.position.set(mx, my + 0.04, mz);
+      strip.rotation.order = 'YXZ';
+      strip.rotation.y = ang;
+      strip.rotation.x = -pitch;
+      strip.receiveShadow = true;
+      scene.add(strip);
+    }
+  }
+
+  // 6. #33 Southern Outpost (45m x 35m) & Watchtower (h = 14m)
+  const outpostObj = ZONE5_OBJECTS.find((o) => o.id === '#33');
+  if (outpostObj) {
+    const ox = outpostObj.worldX;
+    const oz = outpostObj.worldZ;
+    const baseY = Math.max(getRawTerrainHeight(ox, oz), 1.6);
+    const g = new THREE.Group();
+    g.position.set(ox, baseY, oz);
+
+    // Raised 45m x 35m timber compound deck on stilts
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(outpostObj.width, 0.5, outpostObj.length), timberMat);
+    deck.position.y = 0.25;
+    deck.receiveShadow = true;
+    g.add(deck);
+    for (let px = -20; px <= 20; px += 10) {
+      for (let pz = -15; pz <= 15; pz += 10) {
+        const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 5.5, 6), darkTimberMat);
+        stilt.position.set(px, -2.5, pz);
+        g.add(stilt);
+      }
+    }
+
+    // Main Fishing / Swamp Station Lodge (22m x 14m x 7m)
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(22, 6.5, 14), new THREE.MeshLambertMaterial({ color: 0x8c6239 }));
+    cabin.position.set(-7, 3.75, -4);
+    cabin.castShadow = true;
+    cabin.receiveShadow = true;
+    g.add(cabin);
+    const cabinRoof = new THREE.Mesh(new THREE.ConeGeometry(15.2, 4.2, 4), roofMetalMat);
+    cabinRoof.position.set(-7, 9.1, -4);
+    cabinRoof.rotation.y = Math.PI / 4;
+    cabinRoof.scale.set(1.15, 1, 0.78);
+    cabinRoof.castShadow = true;
+    g.add(cabinRoof);
+    const cabinWin = new THREE.Mesh(new THREE.BoxGeometry(16, 2.2, 14.3), warmWinMat);
+    cabinWin.position.set(-7, 4.1, -4);
+    g.add(cabinWin);
+
+    // Signboard "#33 OUTPOST"
+    const signTex = createSignTexture('#33 OUTPOST', '#3f2e1d', '#fef08a');
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(11, 2.6),
+      new THREE.MeshBasicMaterial({ map: signTex })
+    );
+    sign.position.set(-7, 7.6, 3.25);
+    g.add(sign);
+
+    // Boathouse / Equipment Shed (12m x 9m x 5m)
+    const shed = new THREE.Mesh(new THREE.BoxGeometry(12, 5.0, 9), new THREE.MeshLambertMaterial({ color: 0x6b5139 }));
+    shed.position.set(12, 3.0, 7);
+    shed.castShadow = true;
+    g.add(shed);
+    const shedRoof = new THREE.Mesh(new THREE.BoxGeometry(13, 0.5, 10), roofMetalMat);
+    shedRoof.position.set(12, 5.7, 7);
+    g.add(shedRoof);
+
+    // #33b Timber Watchtower (h = 14m) on NE corner of outpost
+    const tx = 13;
+    const tz = -9;
+    for (const [lx, lz] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 11.5, 6), darkTimberMat);
+      leg.position.set(tx + lx, 6.0, tz + lz);
+      leg.castShadow = true;
+      g.add(leg);
+    }
+    const lookoutDeck = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.45, 6.6), timberMat);
+    lookoutDeck.position.set(tx, 10.6, tz);
+    g.add(lookoutDeck);
+    const lookoutCab = new THREE.Mesh(new THREE.BoxGeometry(5.0, 2.8, 5.0), new THREE.MeshLambertMaterial({ color: 0x7c5330 }));
+    lookoutCab.position.set(tx, 12.2, tz);
+    lookoutCab.castShadow = true;
+    g.add(lookoutCab);
+    const lookoutWin = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.3, 5.2), warmWinMat);
+    lookoutWin.position.set(tx, 12.6, tz);
+    g.add(lookoutWin);
+    const towerRoof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.4, 4), roofMetalMat);
+    towerRoof.position.set(tx, 14.8, tz);
+    towerRoof.rotation.y = Math.PI / 4;
+    g.add(towerRoof);
+
+    // Small moored swamp boat beside southern dock
+    const boat = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.0, 8.2), new THREE.MeshLambertMaterial({ color: 0xd97706 }));
+    boat.position.set(-16, WATER_LEVEL - baseY + 0.35, 22);
+    boat.rotation.y = 0.25;
+    g.add(boat);
+
+    scene.add(g);
+    addBoxCollider(ox - 7, oz - 4, 22.5, 14.5);
+    addBoxCollider(ox + 12, oz + 7, 12.5, 9.5);
+    addBoxCollider(ox + tx, oz + tz, 6.5, 6.5);
+    buildingPositions.push({ x: ox, z: oz, w: outpostObj.width, d: outpostObj.length, type: 'southern_outpost', id: '#33' });
+  }
+
+  // 7. Instanced Swamp Cypress Trees, Marsh Reeds & Mossy Boulders (Zone 5 only)
+  const dummy = new THREE.Object3D();
+  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x4b3828 });
+  const cypressMat = new THREE.MeshLambertMaterial({ color: 0x3f6233 });
+  const reedMat = new THREE.MeshLambertMaterial({ color: 0x6b7f36 });
+  const rockMat = new THREE.MeshLambertMaterial({ color: 0x677064, map: createRockTexture() });
+
+  const treeSpots = [];
+  const reedSpots = [];
+  const rockSpots = [];
+  const z5 = SWAMP_CONFIG.boundsXY;
+
+  for (let i = 0; i < 1200 && treeSpots.length < 240; i++) {
+    const px = z5.xMin + 30 + rng() * (z5.xMax - z5.xMin - 60);
+    const py = z5.yMin + 30 + rng() * (z5.yMax - z5.yMin - 60);
+    const wx = px;
+    const wz = WORLD_SIZE - py;
+    const h = getRawTerrainHeight(wx, wz);
+    if (h < WATER_LEVEL + 0.35 || h > 16) continue;
+    if (isOnConnectorRoad(wx, wz) || isOnSwampMudTrack(wx, wz)) continue;
+    if (outpostObj && Math.hypot(wx - outpostObj.worldX, wz - outpostObj.worldZ) < 42) continue;
+    if (Math.hypot(wx - (sb.x1 + sb.x2) / 2, wz - (sb.z1 + sb.z2) / 2) < 98 && Math.abs(wz - sb.z1) < 22) continue;
+    treeSpots.push({ x: wx, y: h, z: wz, s: 0.8 + rng() * 0.75, rot: rng() * Math.PI * 2 });
+  }
+
+  for (let i = 0; i < 900 && reedSpots.length < 280; i++) {
+    const px = z5.xMin + 50 + rng() * (z5.xMax - z5.xMin - 100);
+    const py = z5.yMin + 120 + rng() * (z5.yMax - z5.yMin - 200);
+    const wx = px;
+    const wz = WORLD_SIZE - py;
+    const h = getRawTerrainHeight(wx, wz);
+    if (h < WATER_LEVEL - 0.9 || h > WATER_LEVEL + 0.85) continue;
+    if (isOnConnectorRoad(wx, wz)) continue;
+    reedSpots.push({ x: wx, y: Math.max(h, WATER_LEVEL - 0.25), z: wz, s: 0.7 + rng() * 0.8, rot: rng() * Math.PI * 2 });
+  }
+
+  for (let i = 0; i < 420 && rockSpots.length < 85; i++) {
+    const px = z5.xMin + 35 + rng() * (z5.xMax - z5.xMin - 70);
+    const py = z5.yMin + 35 + rng() * (z5.yMax - z5.yMin - 70);
+    const wx = px;
+    const wz = WORLD_SIZE - py;
+    const h = getRawTerrainHeight(wx, wz);
+    if (h < WATER_LEVEL - 0.4 || h > 14) continue;
+    if (isOnConnectorRoad(wx, wz) || isOnSwampMudTrack(wx, wz)) continue;
+    if (outpostObj && Math.hypot(wx - outpostObj.worldX, wz - outpostObj.worldZ) < 36) continue;
+    const s = 1.8 + rng() * 3.6;
+    rockSpots.push({ x: wx, y: h, z: wz, s, rot: rng() * Math.PI * 2 });
+    if (s > 2.6) addCircleCollider(wx, wz, s * 0.85);
+  }
+
+  if (treeSpots.length > 0) {
+    const trunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 1.15, 7.5, 6), trunkMat, treeSpots.length);
+    const canopyInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(4.2, 0), cypressMat, treeSpots.length);
+    trunkInst.castShadow = true;
+    canopyInst.castShadow = true;
+    for (let i = 0; i < treeSpots.length; i++) {
+      const t = treeSpots[i];
+      dummy.position.set(t.x, t.y + 3.5 * t.s, t.z);
+      dummy.rotation.set(0, t.rot, 0);
+      dummy.scale.set(t.s, t.s, t.s);
+      dummy.updateMatrix();
+      trunkInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(t.x, t.y + 8.8 * t.s, t.z);
+      dummy.scale.set(t.s * 1.15, t.s * 0.85, t.s * 1.15);
+      dummy.updateMatrix();
+      canopyInst.setMatrixAt(i, dummy.matrix);
+    }
+    scene.add(trunkInst);
+    scene.add(canopyInst);
+  }
+
+  if (reedSpots.length > 0) {
+    const reedInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.9, 2.8, 5), reedMat, reedSpots.length);
+    for (let i = 0; i < reedSpots.length; i++) {
+      const r = reedSpots[i];
+      dummy.position.set(r.x, r.y + 1.1 * r.s, r.z);
+      dummy.rotation.set(0, r.rot, 0);
+      dummy.scale.set(r.s, r.s, r.s);
+      dummy.updateMatrix();
+      reedInst.setMatrixAt(i, dummy.matrix);
+    }
+    scene.add(reedInst);
+  }
+
+  if (rockSpots.length > 0) {
+    const rockInst = new THREE.InstancedMesh(createNaturalRockGeometry(55), rockMat, rockSpots.length);
+    rockInst.castShadow = true;
+    rockInst.receiveShadow = true;
+    for (let i = 0; i < rockSpots.length; i++) {
+      const rk = rockSpots[i];
+      dummy.position.set(rk.x, rk.y + rk.s * 0.25, rk.z);
+      dummy.rotation.set(0, rk.rot, 0);
+      dummy.scale.set(rk.s * 1.15, rk.s * 0.72, rk.s);
+      dummy.updateMatrix();
+      rockInst.setMatrixAt(i, dummy.matrix);
+    }
+    scene.add(rockInst);
+  }
 }
 
 // ============================================================================

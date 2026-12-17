@@ -58,17 +58,71 @@ export const ZONE1_OBJECTS = (rawConfig.objects || [])
     return { ...o, worldX: w.x, worldZ: w.z };
   });
 
+const toWorldPts = (ptsXY = []) =>
+  ptsXY.map(([px, py]) => {
+    const w = xyToWorld(px, py);
+    return [w.x, w.z];
+  });
+
 export const SWAMP_CONFIG = {
+  boundsXY: { xMin: swampZone.x, xMax: swampZone.x + swampZone.width, yMin: swampZone.y, yMax: swampZone.y + swampZone.length },
   basins: swampZone.basins.map((b) => {
     const w = xyToWorld(b.x, b.y);
     return { x: w.x, z: w.z, rx: b.rx, rz: b.ry, depth: b.depth };
   }),
-  riverPath: swampZone.riverPath.map(([px, py]) => {
-    const w = xyToWorld(px, py);
-    return [w.x, w.z];
-  }),
+  riverPath: toWorldPts(swampZone.riverPath),
   riverWidth: swampZone.riverWidth,
+  estuary: {
+    id: swampZone.estuary?.id || '#32',
+    name: swampZone.estuary?.name || 'River Estuary',
+    width: swampZone.estuary?.width || 110,
+    pointsWorld: toWorldPts(swampZone.estuary?.pointsXY),
+  },
 };
+
+const swBridgeRaw = swampZone.swamplandBridge;
+const swBr1 = xyToWorld(swBridgeRaw.x1, swBridgeRaw.y1);
+const swBr2 = xyToWorld(swBridgeRaw.x2, swBridgeRaw.y2);
+export const SWAMP_BRIDGE = {
+  id: swBridgeRaw.id,
+  name: swBridgeRaw.name,
+  x1: swBr1.x,
+  z1: swBr1.z,
+  x2: swBr2.x,
+  z2: swBr2.z,
+  width: swBridgeRaw.width || 12,
+  halfW: (swBridgeRaw.width || 12) / 2,
+  deckY: swBridgeRaw.deckY ?? 3.0,
+};
+
+export const SWAMP_ACCESS_ROAD = {
+  name: swampZone.accessRoadToCity.name,
+  width: swampZone.accessRoadToCity.width || 14,
+  pointsWorld: toWorldPts(swampZone.accessRoadToCity.pointsXY),
+};
+
+export const SWAMP_BOARDWALKS = (swampZone.boardwalks || []).map((bw) => ({
+  id: bw.id,
+  name: bw.name,
+  width: bw.width || 5.5,
+  halfW: (bw.width || 5.5) / 2,
+  deckY: bw.deckY ?? 1.4,
+  pointsWorld: toWorldPts(bw.pointsXY),
+}));
+
+export const SWAMP_MUD_TRACKS = (swampZone.mudTracks || []).map((mt) => ({
+  name: mt.name,
+  width: mt.width || 8,
+  halfW: (mt.width || 8) / 2,
+  pointsWorld: toWorldPts(mt.pointsXY),
+}));
+
+export const ZONE5_OBJECTS = (rawConfig.objects || [])
+  .filter((o) => o.zone === 'zone_5_swamp_sw')
+  .map((o) => {
+    const w = xyToWorld(o.x, o.y);
+    return { ...o, worldX: w.x, worldZ: w.z };
+  });
 
 const islCenterW = xyToWorld(islandZone.cx, islandZone.cy);
 export const RESORT_ISLAND_CONFIG = {
