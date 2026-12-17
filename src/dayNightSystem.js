@@ -101,10 +101,10 @@ export class DayNightSystem {
     for (let i = 0; i < count; i++) {
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.random() * Math.PI * 0.45;
-      const r = 2100;
-      positions[i * 3] = Math.cos(theta) * Math.cos(phi) * r;
+      const r = 2400;
+      positions[i * 3] = 2100 + Math.cos(theta) * Math.cos(phi) * r;
       positions[i * 3 + 1] = Math.sin(phi) * r + 120;
-      positions[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * r;
+      positions[i * 3 + 2] = 2100 + Math.sin(theta) * Math.cos(phi) * r;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -115,6 +115,7 @@ export class DayNightSystem {
   }
 
   _buildStreetLamps(scene) {
+    if (CITY_STREETS_X.length === 0) return;
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45 });
 
     const placeLamp = (x, z, yaw) => {

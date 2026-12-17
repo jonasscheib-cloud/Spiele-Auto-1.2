@@ -1,7 +1,8 @@
 import './style.css';
 import * as THREE from 'three';
 import { buildWorld } from './worldBuilder.js';
-import { getSurfaceInfo, getTerrainHeight } from './worldData.js';
+import { EMPTY_BASE_TERRAIN } from './mapConfig.js';
+import { getSurfaceInfo, getTerrainHeight, boxColliders, orientedBoxColliders, circleColliders } from './worldData.js';
 import { Vehicle, VEHICLE_PRESETS, ParticleSystem } from './vehicles.js';
 import { PlayerCharacter } from './player.js';
 import { TrafficAndPlanes } from './trafficAndPlanes.js';
@@ -52,26 +53,27 @@ const saveManager = new SaveManager();
 
 // Build World & All Modular Systems
 const world = buildWorld(scene);
+const propScene = EMPTY_BASE_TERRAIN ? new THREE.Group() : scene;
 const dayNight = new DayNightSystem(scene, 10.5, saveManager.data.preferences.timeSpeed ?? 1);
 const particles = new ParticleSystem(scene, 240);
 const vehicles = VEHICLE_PRESETS.map((p) => new Vehicle(scene, p));
 const player = new PlayerCharacter(scene);
-const trafficAndPlanes = new TrafficAndPlanes(scene);
-const pedestrians = new PedestrianSystem(scene);
-const garageSystem = new GarageSystem(scene, vehicles, saveManager);
-const gasSystem = new GasStationSystem(scene, garageSystem);
-const raceSystem = new RaceSystem(scene, garageSystem, saveManager);
+const trafficAndPlanes = new TrafficAndPlanes(propScene);
+const pedestrians = new PedestrianSystem(propScene);
+const garageSystem = new GarageSystem(propScene, vehicles, saveManager);
+const gasSystem = new GasStationSystem(propScene, garageSystem);
+const raceSystem = new RaceSystem(propScene, garageSystem, saveManager);
 const minimap = new Minimap(
   document.getElementById('minimap'),
   world.buildingPositions,
   scene,
   document.getElementById('bigmap-canvas')
 );
-const jobsSystem = new JobsAndStuntsSystem(scene, garageSystem, minimap, showToast, saveManager);
-const policeSystem = new PoliceSystem(scene, garageSystem, minimap, showToast, saveManager);
-const towSystem = new TowServiceSystem(scene, garageSystem, minimap, showToast, saveManager);
-const timeTrialSystem = new TimeTrialSystem(scene, garageSystem, minimap, showToast, saveManager);
-const collectibleSystem = new CollectibleSystem(scene, garageSystem, saveManager, showToast);
+const jobsSystem = new JobsAndStuntsSystem(propScene, garageSystem, minimap, showToast, saveManager);
+const policeSystem = new PoliceSystem(propScene, garageSystem, minimap, showToast, saveManager);
+const towSystem = new TowServiceSystem(propScene, garageSystem, minimap, showToast, saveManager);
+const timeTrialSystem = new TimeTrialSystem(propScene, garageSystem, minimap, showToast, saveManager);
+const collectibleSystem = new CollectibleSystem(propScene, garageSystem, saveManager, showToast);
 const weatherSystem = new WeatherSystem(scene);
 
 // Hydrate from Electron desktop save file if available & newer
@@ -90,7 +92,7 @@ let bigMapOpen = false;
 let settingsOpen = false;
 let lastBlinkerPhase = false;
 
-const propsSystem = new PropertiesAndDealerSystem(scene, vehicles, garageSystem, {
+const propsSystem = new PropertiesAndDealerSystem(propScene, vehicles, garageSystem, {
   onSpawnVehicle: (veh, posOverride) => {
     if (posOverride) {
       veh.pos.set(posOverride.x, getTerrainHeight(posOverride.x, posOverride.z), posOverride.z);
@@ -114,6 +116,13 @@ const propsSystem = new PropertiesAndDealerSystem(scene, vehicles, garageSystem,
   getActiveVehicle: () => activeVehicle || findNearestVehicle(player.pos, 25) || vehicles.find((vh) => garageSystem.isVehicleOwned(vh.preset.id)),
   onCoffeeBoost: () => player.activateCoffeeBoost(),
 });
+
+// Ensure zero hidden colliders remain from detached systems in empty base terrain mode
+if (EMPTY_BASE_TERRAIN) {
+  boxColliders.length = 0;
+  orientedBoxColliders.length = 0;
+  circleColliders.length = 0;
+}
 
 // Mouse camera orbit state
 let camYaw = activeVehicle.yaw + Math.PI;
@@ -625,6 +634,13 @@ window.addEventListener('keydown', (e) => {
       if (!e.repeat && started) {
         if (bigMapOpen) closeBigMap();
         else openBigMap();
+      }
+      break;
+    case 'F3':
+      e.preventDefault();
+      if (!e.repeat && world.toggleDebugGrid) {
+        const on = world.toggleDebugGrid();
+        showToast(`Debug-Raster (500 m): ${on ? 'EIN' : 'AUS'}`);
       }
       break;
     case 'KeyE':
