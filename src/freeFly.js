@@ -6,9 +6,9 @@ import * as THREE from 'three';
  * Controls (when active):
  *  - W / A / S / D or Arrow keys: Move relative to look direction
  *  - Space / E: Ascend (world +Y)
- *  - Q / Ctrl: Descend (world -Y)
+ *  - Shift / Q: Descend (world -Y)
  *  - Mouse (Pointer Lock or click-drag): 360° Yaw & Pitch free look
- *  - Shift: Boost (fast traversal across the 4200 m x 4200 m map)
+ *  - Ctrl: Boost (fast traversal across the 4200 m x 4200 m map)
  *  - Alt: Precision slow movement
  *  - Mouse Wheel: Adjust flight speed multiplier (0.15x .. 4.0x)
  *  - K: Toggle No-Clip (ignore vs. enforce terrain/building/mountain collisions)
@@ -348,14 +348,15 @@ export class FreeFlyController {
         e.preventDefault();
         this._keys.up = true;
         break;
+      case 'ShiftLeft':
+      case 'ShiftRight':
       case 'KeyQ':
-      case 'ControlLeft':
-      case 'ControlRight':
         e.preventDefault();
         this._keys.down = true;
         break;
-      case 'ShiftLeft':
-      case 'ShiftRight':
+      case 'ControlLeft':
+      case 'ControlRight':
+        e.preventDefault();
         this._keys.boost = true;
         break;
       case 'AltLeft':
@@ -400,13 +401,13 @@ export class FreeFlyController {
       case 'KeyE':
         this._keys.up = false;
         break;
-      case 'KeyQ':
-      case 'ControlLeft':
-      case 'ControlRight':
-        this._keys.down = false;
-        break;
       case 'ShiftLeft':
       case 'ShiftRight':
+      case 'KeyQ':
+        this._keys.down = false;
+        break;
+      case 'ControlLeft':
+      case 'ControlRight':
         this._keys.boost = false;
         break;
       case 'AltLeft':

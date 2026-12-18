@@ -626,6 +626,13 @@ startBtn.addEventListener('click', () => {
   startBtn.blur();
 });
 
+document.getElementById('start-freefly-btn')?.addEventListener('click', (e) => {
+  started = true;
+  startOverlay.style.display = 'none';
+  if (!freeFly.active) toggleFreeFlyMode();
+  e.currentTarget.blur();
+});
+
 function safeRequestPointerLock() {
   if (!canvas.requestPointerLock) return;
   try {
