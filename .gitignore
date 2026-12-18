@@ -3,6 +3,7 @@ dist/
 release/
 dist-electron/
 *.AppImage
+!linux-app/*.AppImage
 *.exe
 !Spiele-Auto-Starter.exe
 !windows-app/*.exe

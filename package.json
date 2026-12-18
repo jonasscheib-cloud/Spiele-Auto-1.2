@@ -1,9 +1,9 @@
 {
   "name": "spiele-auto-1.2",
-  "productName": "Spiele Auto 1.5",
+  "productName": "Spiele Auto 1.6",
   "private": true,
-  "version": "1.5.0",
-  "description": "Open-World 3D-Autospiel als eigenständige Desktop-App (Three.js + Electron)",
+  "version": "1.6.0",
+  "description": "Open-World 3D-Autospiel als eigenständige Desktop-App für Windows & Linux (Three.js + Electron)",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -15,6 +15,8 @@
     "build": "vite build && node scripts/build-standalone.mjs && electron-builder --dir",
     "dist": "vite build && electron-builder",
     "dist:win": "vite build && electron-builder --win portable",
+    "dist:linux": "vite build && electron-builder --linux AppImage",
+    "dist:all": "vite build && node scripts/build-standalone.mjs && electron-builder --win portable --linux AppImage",
     "preview": "vite preview",
     "setup:shortcut": "node scripts/setup-desktop-shortcut.mjs",
     "postinstall": "node scripts/setup-desktop-shortcut.mjs --silent",
@@ -30,7 +32,8 @@
   },
   "build": {
     "appId": "com.jonasscheib.spieleauto",
-    "productName": "Spiele Auto 1.5",
+    "productName": "Spiele Auto 1.6",
+    "compression": "maximum",
     "directories": {
       "output": "release"
     },
@@ -47,15 +50,18 @@
         "portable",
         "nsis"
       ],
-      "icon": "build/icon.ico"
+      "icon": "build/icon.ico",
+      "artifactName": "Spiele-Auto-${version}-Windows-Portable.${ext}"
     },
     "linux": {
+      "executableName": "spiele-auto",
       "target": [
         "AppImage",
         "dir"
       ],
       "category": "Game",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "artifactName": "Spiele-Auto-${version}-Linux-x86_64.${ext}"
     },
     "mac": {
       "target": [

@@ -32,7 +32,7 @@ function createWindow() {
     height: 860,
     minWidth: 960,
     minHeight: 620,
-    title: 'Spiele Auto 1.5 — Open-World 3D',
+    title: 'Spiele Auto 1.6 — Open-World 3D',
     backgroundColor: '#0f172a',
     icon: iconPath,
     autoHideMenuBar: true,
@@ -147,6 +147,10 @@ ipcMain.handle('import-save-file', async () => {
 
 if (process.platform === 'win32') {
   app.setAppUserModelId('com.jonasscheib.spieleauto');
+} else if (process.platform === 'linux') {
+  // Modern Linux (Ubuntu 24.04+, Fedora, Arch): auto-select Wayland or X11
+  app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+  app.commandLine.appendSwitch('enable-features', 'UseOzonePlatform,WaylandWindowDecorations');
 }
 
 app.whenReady().then(() => {

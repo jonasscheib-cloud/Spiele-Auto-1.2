@@ -73,8 +73,9 @@ func main() {
 
 	// 1. Prefer packaged standalone Electron Desktop App (runs without Node.js)
 	packagedApps := []string{
+		filepath.Join(dir, "windows-app", "Spiele-Auto-1.6-Windows-Portable.exe"),
 		filepath.Join(dir, "windows-app", "Spiele-Auto-1.5-Windows-Portable.exe"),
-		filepath.Join(dir, "release", "win-unpacked", "Spiele Auto 1.5.exe"),
+		filepath.Join(dir, "release", "win-unpacked", "Spiele Auto 1.6.exe"),
 	}
 	for _, appExe := range packagedApps {
 		if fileExists(appExe) {
@@ -91,7 +92,7 @@ func main() {
 	if !fileExists(electronMain) {
 		showError(
 			"Spiele Auto — Desktop-App fehlt",
-			"Weder windows-app\\Spiele-Auto-1.5-Windows-Portable.exe noch electron\\main.cjs wurden im Ordner gefunden:\n\n"+dir,
+			"Weder windows-app\\Spiele-Auto-1.6-Windows-Portable.exe noch electron\\main.cjs wurden im Ordner gefunden:\n\n"+dir,
 		)
 		os.Exit(1)
 	}

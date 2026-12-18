@@ -9,13 +9,18 @@ if exist "%SCRIPT_DIR%\scripts\setup-desktop-shortcut.ps1" (
 )
 
 REM 1. Eigenstaendige Electron-Desktop-App (Portable EXE) bevorzugen
+if exist "%SCRIPT_DIR%\windows-app\Spiele-Auto-1.6-Windows-Portable.exe" (
+    start "" /D "%SCRIPT_DIR%" "%SCRIPT_DIR%\windows-app\Spiele-Auto-1.6-Windows-Portable.exe"
+    goto :eof
+)
+
 if exist "%SCRIPT_DIR%\windows-app\Spiele-Auto-1.5-Windows-Portable.exe" (
     start "" /D "%SCRIPT_DIR%" "%SCRIPT_DIR%\windows-app\Spiele-Auto-1.5-Windows-Portable.exe"
     goto :eof
 )
 
-if exist "%SCRIPT_DIR%\release\win-unpacked\Spiele Auto 1.5.exe" (
-    start "" /D "%SCRIPT_DIR%" "%SCRIPT_DIR%\release\win-unpacked\Spiele Auto 1.5.exe"
+if exist "%SCRIPT_DIR%\release\win-unpacked\Spiele Auto 1.6.exe" (
+    start "" /D "%SCRIPT_DIR%" "%SCRIPT_DIR%\release\win-unpacked\Spiele Auto 1.6.exe"
     goto :eof
 )
 
