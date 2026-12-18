@@ -1,121 +1,286 @@
 {
   "meta": {
-    "name": "4200m x 4200m Open-World Map (Complete Zones 0-6)",
-    "version": "1.5.0",
+    "name": "4200m x 4200m Open-World Map (Master Blueprint Zones 1-6)",
+    "version": "1.6.0",
     "worldSize": 4200,
     "width": 4200,
     "length": 4200,
     "diagonal": 5940,
     "areaKm2": 17.64,
     "scaleMetersPerUnit": 1,
-    "waterLevel": -1.6,
+    "waterLevel": 0,
+    "seabedDepth": -25,
     "gridSpacing": 500,
     "emptyBaseTerrain": true,
     "bounds": {
+      "start": [0, 0],
+      "end": [4200, 4200],
+      "corners": {
+        "NW": [0, 0],
+        "NO": [4200, 0],
+        "SO": [4200, 4200],
+        "SW": [0, 4200]
+      },
       "xMin": 0,
       "xMax": 4200,
       "yMin": 0,
       "yMax": 4200
     },
     "playerSpawn": {
-      "x": 620,
-      "y": 2620
-    }
+      "x": 960,
+      "y": 2060
+    },
+    "mainIslandCoastline": [
+      [220, 3820],
+      [480, 3960],
+      [860, 4040],
+      [1280, 4080],
+      [1760, 4020],
+      [2280, 3940],
+      [2740, 3780],
+      [3180, 3540],
+      [3620, 3240],
+      [3860, 2980],
+      [3760, 2780],
+      [3320, 2560],
+      [2920, 2240],
+      [2640, 1860],
+      [2320, 1560],
+      [1940, 1320],
+      [1580, 960],
+      [1240, 520],
+      [820, 380],
+      [540, 620],
+      [380, 1120],
+      [260, 1580],
+      [180, 2100],
+      [200, 2860],
+      [220, 3820]
+    ]
   },
   "zones": [
     {
       "id": "zone_1_mountain_nw",
-      "name": "Zone 1: Berg & Mountain Area",
+      "name": "Zone 1: Berg & Gebirge",
       "type": "mountain",
+      "start": [0, 2600],
+      "end": [1200, 3800],
+      "corners": {
+        "NW": [0, 2600],
+        "NO": [1200, 2600],
+        "SO": [1200, 3800],
+        "SW": [0, 3800]
+      },
       "x": 0,
       "y": 2600,
       "width": 1200,
       "length": 1200,
       "height": 410,
-      "peak": { "x": 1050, "y": 3520, "radius": 680, "height": 410 },
+      "peak": { "x": 1050, "y": 3520, "radius": 720, "height": 410 },
+      "instancingBounds": {
+        "start": [250, 2750],
+        "end": [1350, 3950],
+        "xMin": 250,
+        "xMax": 1350,
+        "yMin": 2750,
+        "yMax": 3950
+      },
       "switchbackRoad": {
         "id": "#02",
-        "name": "Mountain Switchback Pass Road",
+        "name": "Serpentinenstraße",
         "width": 8,
         "shoulderWidth": 1.8,
         "targetLength": 3450,
+        "waypointsXZY": [
+          [980, 2820, 110],
+          [760, 2940, 165],
+          [1040, 3080, 220],
+          [720, 3220, 275],
+          [1080, 3360, 330],
+          [820, 3460, 370],
+          [1050, 3520, 410]
+        ],
         "pointsXY": [
-          [620, 2620],
-          [470, 2760],
-          [780, 2860],
-          [1040, 2940],
-          [840, 3080],
-          [490, 3050],
-          [400, 3240],
-          [690, 3260],
-          [1060, 3210],
-          [1160, 3380],
-          [850, 3430],
-          [1110, 3710],
+          [980, 2820],
+          [760, 2940],
+          [1040, 3080],
+          [720, 3220],
+          [1080, 3360],
+          [820, 3460],
           [1050, 3520]
+        ]
+      },
+      "westDescentRoad": {
+        "id": "#02b",
+        "name": "Westliche Bergabfahrt",
+        "width": 8,
+        "shoulderWidth": 1.6,
+        "waypointsXZY": [
+          [620, 3340, 240],
+          [420, 3260, 140],
+          [280, 3140, 55]
+        ],
+        "pointsXY": [
+          [620, 3340],
+          [420, 3260],
+          [280, 3140]
         ]
       }
     },
     {
       "id": "zone_2_industrial_port",
-      "name": "Zone 2: Hafen / Industrial Port",
+      "name": "Zone 2: Hafen & Industrie",
       "type": "harbor",
+      "start": [0, 1400],
+      "end": [850, 2600],
+      "corners": {
+        "NW": [0, 1400],
+        "NO": [850, 1400],
+        "SO": [850, 2600],
+        "SW": [0, 2600]
+      },
       "x": 0,
       "y": 1400,
       "width": 850,
       "length": 1200,
       "height": 2.6,
-      "quayBounds": { "xMin": 220, "xMax": 850, "yMin": 1480, "yMax": 2560 },
+      "quayBounds": { "xMin": 180, "xMax": 660, "yMin": 1520, "yMax": 2520 },
+      "quayWalls": [
+        { "id": "nord_kai", "name": "Nord-Kai", "width": 6, "waypointsXZY": [[180, 2520, 2.6], [520, 2520, 2.6]] },
+        { "id": "hauptanleger_west", "name": "Hauptanleger West (L=420m)", "width": 6, "waypointsXZY": [[180, 2520, 2.6], [180, 2100, 2.6]] },
+        { "id": "liegeplatz_1", "name": "Liegeplatz 1 (L=320m)", "width": 6, "waypointsXZY": [[180, 2100, 2.6], [180, 1780, 2.6]] },
+        { "id": "liegeplatz_2", "name": "Liegeplatz 2 (L=240m)", "width": 6, "waypointsXZY": [[260, 1780, 2.6], [520, 1780, 2.6]] },
+        { "id": "sued_kai", "name": "Süd-Kai", "width": 6, "waypointsXZY": [[520, 1780, 2.6], [520, 1520, 2.6], [260, 1520, 2.6]] }
+      ],
       "berths": {
         "mainPierLength": 420,
-        "berth1": { "x": 170, "y": 2260, "length": 320, "width": 40 },
-        "berth2": { "x": 170, "y": 1780, "length": 240, "width": 36 }
+        "ships": [
+          { "id": "SHIP_1", "name": "Frachtschiff 1", "x": 95, "y": 2260, "length": 190, "width": 32, "orientation": "NS" },
+          { "id": "SHIP_2", "name": "Frachtschiff 2", "x": 105, "y": 1920, "length": 175, "width": 30, "orientation": "NS" },
+          { "id": "SHIP_3", "name": "Frachtschiff 3", "x": 390, "y": 1640, "length": 150, "width": 28, "orientation": "EW" }
+        ]
       },
       "containerYard": {
-        "x": 390,
+        "start": [85, 1985],
+        "end": [535, 2165],
+        "corners": {
+          "NW": [85, 1985],
+          "NO": [535, 1985],
+          "SO": [535, 2165],
+          "SW": [85, 2165]
+        },
+        "x": 310,
         "y": 2075,
-        "width": 180,
-        "length": 450
+        "width": 450,
+        "length": 180
       },
       "cranes": [
-        { "id": "CRANE_1", "x": 248, "y": 2360 },
-        { "id": "CRANE_2", "x": 248, "y": 2180 },
-        { "id": "CRANE_3", "x": 248, "y": 1900 },
-        { "id": "CRANE_4", "x": 248, "y": 1720 }
+        { "id": "CRANE_1", "x": 195, "y": 2420 },
+        { "id": "CRANE_2", "x": 195, "y": 2240 },
+        { "id": "CRANE_3", "x": 195, "y": 2040 },
+        { "id": "CRANE_4", "x": 195, "y": 1880 }
       ]
     },
     {
       "id": "zone_3_urban_center",
-      "name": "Zone 3: Urban Center / Stadt",
+      "name": "Zone 3: Stadt / Urban Center",
       "type": "city",
+      "start": [600, 1500],
+      "end": [1900, 2500],
+      "corners": {
+        "NW": [600, 1500],
+        "NO": [1900, 1500],
+        "SO": [1900, 2500],
+        "SW": [600, 2500]
+      },
       "x": 600,
       "y": 1500,
       "width": 1300,
       "length": 1000,
-      "height": 2.8,
-      "gridBounds": { "xMin": 850, "xMax": 1860, "yMin": 1540, "yMax": 2460 },
-      "streetsX": [850, 1040, 1200, 1500, 1680, 1860],
-      "streetsY": [1540, 1940, 2110, 2280],
-      "boulevardY": 1940,
+      "height": 3.0,
+      "gridBounds": { "xMin": 620, "xMax": 1680, "yMin": 1520, "yMax": 2480 },
+      "fillBounds": {
+        "start": [680, 1540],
+        "end": [1620, 2440],
+        "xMin": 680,
+        "xMax": 1620,
+        "yMin": 1540,
+        "yMax": 2440
+      },
+      "streetsX": [660, 960, 1260, 1560],
+      "streetsY": [1760, 2060, 2320],
+      "boulevardY": 2060,
       "streetWidth": 18,
-      "boulevardWidth": 24,
+      "boulevardWidth": 22,
+      "streets": [
+        {
+          "id": "nord_hauptstrasse",
+          "name": "Nord-Hauptstraße",
+          "width": 20,
+          "waypointsXZY": [[620, 2320, 3], [1180, 2320, 3], [1680, 2320, 3]]
+        },
+        {
+          "id": "zentrale_hauptachse",
+          "name": "Zentrale Hauptachse",
+          "width": 22,
+          "waypointsXZY": [[620, 2060, 3], [1180, 2060, 3], [1680, 2060, 3], [2040, 2380, 3]]
+        },
+        {
+          "id": "sued_hauptstrasse",
+          "name": "Süd-Hauptstraße",
+          "width": 18,
+          "waypointsXZY": [[640, 1760, 3], [1180, 1760, 3], [1640, 1760, 3]]
+        },
+        {
+          "id": "west_stadtstrasse",
+          "name": "West-Stadtstraße",
+          "width": 18,
+          "waypointsXZY": [[660, 1540, 3], [660, 2060, 3], [660, 2480, 3]]
+        },
+        {
+          "id": "innenstadt_ns_1",
+          "name": "Innenstadt-Nord-Süd 1",
+          "width": 16,
+          "waypointsXZY": [[960, 1540, 3], [960, 2060, 3], [960, 2480, 3]]
+        },
+        {
+          "id": "innenstadt_ns_2",
+          "name": "Innenstadt-Nord-Süd 2",
+          "width": 16,
+          "waypointsXZY": [[1260, 1540, 3], [1260, 2060, 3], [1260, 2480, 3]]
+        },
+        {
+          "id": "ost_stadtstrasse",
+          "name": "Ost-Stadtstraße",
+          "width": 18,
+          "waypointsXZY": [[1560, 1520, 3], [1560, 2060, 3], [1560, 2420, 3]]
+        }
+      ],
       "buildingTypes": [
-        { "id": "B1", "name": "Moderne Apartmentblocks", "width": 30, "length": 30, "height": 42, "wallColor": "#dbe3ec", "roofColor": "#475569", "roofStyle": "flat_parapet", "windowColor": "#fef08a" },
-        { "id": "B2", "name": "Reihenhäuser / Wohnzeilen", "width": 35, "length": 25, "height": 15, "wallColor": "#fef3c7", "roofColor": "#b91c1c", "roofStyle": "pitched", "windowColor": "#fde68a" },
-        { "id": "B3", "name": "Gewerbe- & Büroblocks", "width": 45, "length": 35, "height": 34, "wallColor": "#cbd5e1", "roofColor": "#334155", "roofStyle": "flat_ac", "windowColor": "#7dd3fc" },
-        { "id": "B4", "name": "Industrie- & Lagerhallen", "width": 50, "length": 38, "height": 18, "wallColor": "#94a3b8", "roofColor": "#1e293b", "roofStyle": "awning", "windowColor": "#bae6fd" },
-        { "id": "B5", "name": "Vorstadthäuser / Einfamilienhäuser", "width": 25, "length": 20, "height": 11, "wallColor": "#f8fafc", "roofColor": "#c2410c", "roofStyle": "hip", "windowColor": "#fef9c3" },
-        { "id": "B6", "name": "Mehrstöckige Bürokomplexe", "width": 50, "length": 42, "height": 52, "wallColor": "#b8c4d0", "roofColor": "#1e293b", "roofStyle": "stepped", "windowColor": "#38bdf8" },
-        { "id": "B7", "name": "Niedrige Klinker- / Backsteingebäude", "width": 40, "length": 30, "height": 16, "wallColor": "#b45309", "roofColor": "#78350f", "roofStyle": "flat_parapet", "windowColor": "#fde047" },
-        { "id": "B8", "name": "Glas- & Hochhäuser", "width": 55, "length": 45, "height": 76, "wallColor": "#64748b", "roofColor": "#0f172a", "roofStyle": "stepped", "windowColor": "#38bdf8" },
-        { "id": "B9", "name": "Eckgeschäfte / Einzelhandel", "width": 30, "length": 30, "height": 14, "wallColor": "#f1f5f9", "roofColor": "#0f766e", "roofStyle": "awning", "windowColor": "#fef08a" },
-        { "id": "B10", "name": "Duplex-Villen / Stadthäuser", "width": 35, "length": 30, "height": 16, "wallColor": "#fde68a", "roofColor": "#2563eb", "roofStyle": "pitched", "windowColor": "#fef9c3" }
+        { "id": "B1", "name": "Apartmentblock", "width": 30, "length": 30, "height": 42, "wallColor": "#dbe3ec", "roofColor": "#475569", "roofStyle": "flat_parapet", "windowColor": "#fef08a" },
+        { "id": "B2", "name": "Reihenhaus", "width": 35, "length": 25, "height": 15, "wallColor": "#fef3c7", "roofColor": "#b91c1c", "roofStyle": "pitched", "windowColor": "#fde68a" },
+        { "id": "B3", "name": "Büroblock", "width": 45, "length": 35, "height": 34, "wallColor": "#cbd5e1", "roofColor": "#334155", "roofStyle": "flat_ac", "windowColor": "#7dd3fc" },
+        { "id": "B4", "name": "Gewerbehalle", "width": 60, "length": 40, "height": 18, "wallColor": "#94a3b8", "roofColor": "#1e293b", "roofStyle": "awning", "windowColor": "#bae6fd" },
+        { "id": "B5", "name": "Vorstadthaus", "width": 25, "length": 20, "height": 11, "wallColor": "#f8fafc", "roofColor": "#c2410c", "roofStyle": "hip", "windowColor": "#fef9c3" },
+        { "id": "B6", "name": "Hochhaus", "width": 50, "length": 45, "height": 54, "wallColor": "#b8c4d0", "roofColor": "#1e293b", "roofStyle": "stepped", "windowColor": "#38bdf8" },
+        { "id": "B7", "name": "Backstein", "width": 40, "length": 30, "height": 16, "wallColor": "#b45309", "roofColor": "#78350f", "roofStyle": "flat_parapet", "windowColor": "#fde047" },
+        { "id": "B8", "name": "Glasturm", "width": 55, "length": 45, "height": 76, "wallColor": "#64748b", "roofColor": "#0f172a", "roofStyle": "stepped", "windowColor": "#38bdf8" },
+        { "id": "B9", "name": "Eckgeschäft", "width": 30, "length": 30, "height": 14, "wallColor": "#f1f5f9", "roofColor": "#0f766e", "roofStyle": "awning", "windowColor": "#fef08a" },
+        { "id": "B10", "name": "Duplex-Villa", "width": 35, "length": 30, "height": 16, "wallColor": "#fde68a", "roofColor": "#2563eb", "roofStyle": "pitched", "windowColor": "#fef9c3" }
       ]
     },
     {
       "id": "zone_4_airport",
-      "name": "Zone 4: Flughafen / Airport",
+      "name": "Zone 4: Flughafen & Leuchtturm",
       "type": "airport",
+      "start": [1800, 2600],
+      "end": [3600, 3600],
+      "corners": {
+        "NW": [1800, 2600],
+        "NO": [3600, 2600],
+        "SO": [3600, 3600],
+        "SW": [1800, 3600]
+      },
       "x": 1800,
       "y": 2600,
       "width": 1800,
@@ -124,126 +289,168 @@
       "runway": {
         "name": "Runway 09/27",
         "x1": 2140,
-        "y1": 3420,
-        "x2": 3340,
-        "y2": 2700,
+        "y1": 3380,
+        "midX": 2660,
+        "midY": 3120,
+        "x2": 3180,
+        "y2": 2860,
         "width": 45,
+        "targetLength": 1400,
         "taxiwayWidth": 22,
         "apronWidth": 280,
-        "apronLength": 620
+        "apronLength": 620,
+        "waypointsXZY": [
+          [2140, 3380, 3.1],
+          [2660, 3120, 3.1],
+          [3180, 2860, 3.1]
+        ]
+      },
+      "apron": {
+        "start": [2100, 2750],
+        "end": [2720, 3030],
+        "corners": {
+          "NW": [2100, 2750],
+          "NO": [2720, 2750],
+          "SO": [2720, 3030],
+          "SW": [2100, 3030]
+        },
+        "x": 2410,
+        "y": 2890,
+        "width": 620,
+        "length": 280
       },
       "mainRoadToCity": {
-        "name": "Stadt-Flughafen Hauptstraße",
+        "name": "Zufahrtsstraße Stadt -> Flughafen",
         "width": 16,
         "targetLength": 1480,
+        "waypointsXZY": [
+          [1560, 2060, 3.0],
+          [1860, 2380, 3.0],
+          [2120, 2660, 3.1],
+          [2280, 2780, 3.1]
+        ],
         "pointsXY": [
-          [1860, 1940],
-          [2240, 2240],
-          [2520, 2560],
-          [2420, 2860],
-          [2160, 2940]
+          [1560, 2060],
+          [1860, 2380],
+          [2120, 2660],
+          [2280, 2780]
         ]
       }
     },
     {
       "id": "zone_5_swamp_sw",
-      "name": "Zone 5: Sumpf & Wetlands (Südwesten)",
+      "name": "Zone 5: Sumpf & Feuchtgebiet",
       "type": "swamp",
+      "start": [600, 200],
+      "end": [1800, 1300],
+      "corners": {
+        "NW": [600, 200],
+        "NO": [1800, 200],
+        "SO": [1800, 1300],
+        "SW": [600, 1300]
+      },
       "x": 600,
       "y": 200,
       "width": 1200,
       "length": 1100,
       "height": -1.8,
       "basins": [
-        { "x": 1060, "y": 1080, "rx": 320, "ry": 240, "depth": 3.6 },
-        { "x": 820, "y": 1220, "rx": 200, "ry": 150, "depth": 2.8 },
-        { "x": 1380, "y": 880, "rx": 210, "ry": 155, "depth": 3.2 }
+        { "x": 1060, "y": 1040, "rx": 240, "ry": 180, "depth": 3.4 },
+        { "x": 1340, "y": 780, "rx": 220, "ry": 170, "depth": 3.6 },
+        { "x": 1160, "y": 640, "rx": 190, "ry": 140, "depth": 3.0 }
       ],
       "riverPath": [
-        [620, 2980],
-        [720, 2650],
-        [840, 2280],
-        [980, 1900],
-        [1080, 1520],
-        [1140, 1180],
-        [1280, 880],
-        [1520, 620]
+        [720, 1520],
+        [1080, 1180],
+        [1340, 780],
+        [1460, 480]
       ],
-      "riverWidth": 52,
+      "riverWidth": 72,
       "estuary": {
         "id": "#32",
-        "name": "River Estuary & Tidal Marsh",
+        "name": "Fluss & Mündung #32",
         "width": 110,
+        "waypointsXZY": [
+          [720, 1520, -1.5],
+          [1080, 1180, -1.8],
+          [1340, 780, -2.2],
+          [1460, 480, -2.6]
+        ],
         "pointsXY": [
-          [1140, 1020],
-          [1170, 840],
-          [1240, 660],
-          [1340, 500]
+          [720, 1520],
+          [1080, 1180],
+          [1340, 780],
+          [1460, 480]
         ]
       },
       "swamplandBridge": {
         "id": "#31",
         "name": "Swampland Bridge",
-        "x1": 1110,
-        "y1": 1230,
-        "x2": 1290,
-        "y2": 1230,
+        "start": [1330, 634],
+        "end": [1510, 646],
+        "corners": {
+          "NW": [1330, 634],
+          "NO": [1510, 634],
+          "SO": [1510, 646],
+          "SW": [1330, 646]
+        },
+        "x1": 1330,
+        "y1": 640,
+        "x2": 1510,
+        "y2": 640,
         "width": 12,
-        "deckY": 3.0
+        "deckY": 3.2,
+        "waypointsXZY": [
+          [1330, 640, 3.2],
+          [1510, 640, 3.2]
+        ]
       },
       "accessRoadToCity": {
-        "name": "Sumpf-Zufahrtsstraße (Stadt ↔ Sumpf)",
+        "name": "Zufahrtsstraße Stadt -> Sumpf",
         "width": 14,
         "targetLength": 920,
+        "waypointsXZY": [
+          [1260, 1540, 3.0],
+          [1320, 1220, 2.2],
+          [1220, 920, 1.8]
+        ],
         "pointsXY": [
-          [1200, 1540],
-          [1080, 1340],
-          [1110, 1230],
-          [1290, 1230],
-          [1440, 1120],
-          [1560, 950]
+          [1260, 1540],
+          [1320, 1220],
+          [1220, 920]
         ]
       },
       "boardwalks": [
         {
-          "id": "#30a",
-          "name": "West Marsh Boardwalk",
-          "width": 5.5,
-          "deckY": 1.4,
-          "pointsXY": [
-            [930, 1100],
-            [1010, 960],
-            [960, 810]
-          ]
-        },
-        {
-          "id": "#30b",
-          "name": "Central Estuary Boardwalk",
-          "width": 5.5,
-          "deckY": 1.4,
-          "pointsXY": [
-            [1160, 840],
-            [1330, 840]
-          ]
-        },
-        {
-          "id": "#30c",
-          "name": "Southern Outpost Boardwalk",
-          "width": 5.5,
-          "deckY": 1.6,
-          "pointsXY": [
-            [970, 580],
-            [940, 420]
-          ]
-        },
-        {
-          "id": "#30d",
-          "name": "Southern Islet Footbridge",
+          "id": "#30",
+          "name": "Holzstege / Marsh Boardwalk (L=740m)",
           "width": 5.0,
-          "deckY": 1.5,
+          "deckY": 1.6,
+          "waypointsXZY": [
+            [940, 1060, 1.6],
+            [1120, 940, 1.6],
+            [1280, 760, 1.6],
+            [1060, 620, 1.6]
+          ],
           "pointsXY": [
-            [1040, 330],
-            [1130, 320]
+            [940, 1060],
+            [1120, 940],
+            [1280, 760],
+            [1060, 620]
+          ]
+        },
+        {
+          "id": "#33_pier",
+          "name": "Southern Outpost Steg",
+          "width": 4.5,
+          "deckY": 1.5,
+          "waypointsXZY": [
+            [860, 460, 1.5],
+            [920, 380, 1.5]
+          ],
+          "pointsXY": [
+            [860, 460],
+            [920, 380]
           ]
         }
       ],
@@ -252,177 +459,279 @@
           "name": "West Swamp Offroad Trail",
           "width": 8,
           "pointsXY": [
-            [1080, 1340],
-            [860, 1180],
-            [780, 980],
-            [840, 760],
-            [970, 580],
-            [1180, 620],
-            [1340, 740],
-            [1480, 860],
-            [1560, 950]
+            [1220, 920],
+            [1040, 880],
+            [880, 760],
+            [860, 560],
+            [860, 460]
           ]
         }
       ]
     },
     {
       "id": "zone_6_island_se",
-      "name": "Zone 6: Insel / Resort Island (Südosten)",
+      "name": "Zone 6: Insel & Hauptbrücke",
       "type": "island",
+      "start": [2500, 200],
+      "end": [3600, 1100],
+      "corners": {
+        "NW": [2500, 200],
+        "NO": [3600, 200],
+        "SO": [3600, 1100],
+        "SW": [2500, 1100]
+      },
       "x": 2500,
       "y": 200,
       "width": 1100,
       "length": 900,
       "height": 5.5,
-      "cx": 3080,
-      "cy": 670,
-      "rx": 500,
-      "ry": 260,
-      "angle": -0.56,
+      "cx": 3340,
+      "cy": 540,
+      "rx": 380,
+      "ry": 310,
+      "angle": -0.22,
       "mainBridge": {
         "id": "#41",
-        "name": "Main Island Bridge (Inselbrücke)",
-        "x1": 2320,
-        "y1": 1450,
-        "x2": 2920,
-        "y2": 848,
+        "name": "Hauptbrücke (L=850m, W=18m)",
+        "x1": 2540,
+        "y1": 1240,
+        "yStart": 12,
+        "midX": 2860,
+        "midY": 940,
+        "yMid": 22,
+        "x2": 3180,
+        "y2": 640,
+        "yEnd": 8,
         "width": 18,
         "lanesWidth": 14,
         "sidewalkWidth": 4,
-        "baseY": 3.0,
-        "archH": 9.5,
-        "spans": 5
+        "baseY": 10.0,
+        "archH": 12.0,
+        "spans": 5,
+        "waypointsXZY": [
+          [2540, 1240, 12],
+          [2860, 940, 22],
+          [3180, 640, 8]
+        ]
       },
       "mainlandApproach": {
         "name": "Inselbrücke Zufahrt (Festland)",
         "width": 16,
+        "waypointsXZY": [
+          [1560, 1760, 3.0],
+          [1940, 1560, 4.5],
+          [2280, 1380, 7.5],
+          [2540, 1240, 12.0]
+        ],
         "pointsXY": [
-          [1860, 1940],
-          [2090, 1700],
-          [2320, 1450]
+          [1560, 1760],
+          [1940, 1560],
+          [2280, 1380],
+          [2540, 1240]
         ]
       },
       "coastalLoopRoad": {
-        "name": "Insel Küsten-Loop-Straße",
+        "name": "Insel-Küstenstraße (Loop L=950m)",
         "width": 12,
         "targetLength": 950,
         "closed": true,
+        "waypointsXZY": [
+          [3180, 640, 8.0],
+          [3260, 760, 5.0],
+          [3440, 740, 5.0],
+          [3560, 560, 5.0],
+          [3480, 360, 5.0],
+          [3300, 320, 5.0],
+          [3140, 440, 5.0],
+          [3120, 580, 6.0],
+          [3180, 640, 8.0]
+        ],
         "pointsXY": [
-          [2920, 848],
-          [3095, 855],
-          [3215, 765],
-          [3145, 635],
-          [2995, 595],
-          [2890, 675],
-          [2920, 848]
+          [3180, 640],
+          [3260, 760],
+          [3440, 740],
+          [3560, 560],
+          [3480, 360],
+          [3300, 320],
+          [3140, 440],
+          [3120, 580],
+          [3180, 640]
         ]
       },
       "marina": {
         "id": "#42",
         "name": "Ferry Pier & Marina",
-        "x": 2760,
-        "y": 620,
+        "start": [2970, 622.5],
+        "end": [3190, 737.5],
+        "corners": {
+          "NW": [2970, 622.5],
+          "NO": [3190, 622.5],
+          "SO": [3190, 737.5],
+          "SW": [2970, 737.5]
+        },
+        "x": 3080,
+        "y": 680,
         "width": 220,
         "length": 115,
         "mainPierLength": 140,
-        "mainPierWidth": 12
+        "mainPierWidth": 12,
+        "pierWaypointsXZY": [
+          [3080, 680, 2.4],
+          [2960, 760, 2.4]
+        ]
       },
       "villas": [
-        { "id": "#40-1",  "x": 2840, "y": 540, "width": 18, "length": 15, "height": 7.5, "color": "#fef3c7", "roof": "#c2410c", "rotY": 0.56 },
-        { "id": "#40-2",  "x": 2910, "y": 510, "width": 18, "length": 15, "height": 7.0, "color": "#f8fafc", "roof": "#b91c1c", "rotY": 0.45 },
-        { "id": "#40-3",  "x": 2990, "y": 500, "width": 19, "length": 15, "height": 8.0, "color": "#e0f2fe", "roof": "#0369a1", "rotY": 0.25 },
-        { "id": "#40-4",  "x": 3075, "y": 520, "width": 18, "length": 15, "height": 7.5, "color": "#fef9c3", "roof": "#ea580c", "rotY": 0.15 },
-        { "id": "#40-5",  "x": 3165, "y": 555, "width": 20, "length": 16, "height": 8.5, "color": "#f1f5f9", "roof": "#991b1b", "rotY": -0.35 },
-        { "id": "#40-6",  "x": 3255, "y": 615, "width": 22, "length": 16, "height": 9.0, "color": "#fce7f3", "roof": "#be185d", "rotY": -0.56 },
-        { "id": "#40-7",  "x": 3330, "y": 715, "width": 19, "length": 15, "height": 8.0, "color": "#ffedd5", "roof": "#c2410c", "rotY": -0.78 },
-        { "id": "#40-8",  "x": 3350, "y": 805, "width": 18, "length": 15, "height": 7.5, "color": "#f8fafc", "roof": "#0f766e", "rotY": -1.1 },
-        { "id": "#40-9",  "x": 3260, "y": 875, "width": 19, "length": 15, "height": 7.8, "color": "#fef3c7", "roof": "#b45309", "rotY": 0.45 },
-        { "id": "#40-10", "x": 3180, "y": 905, "width": 18, "length": 15, "height": 7.2, "color": "#ecfeff", "roof": "#0284c7", "rotY": 0.3 },
-        { "id": "#40-11", "x": 3085, "y": 910, "width": 18, "length": 15, "height": 7.5, "color": "#f8fafc", "roof": "#c2410c", "rotY": 0.12 },
-        { "id": "#40-12", "x": 3090, "y": 705, "width": 22, "length": 18, "height": 9.2, "color": "#fff7ed", "roof": "#9a3412", "rotY": -0.56 }
+        { "id": "#40-1", "x": 3180, "y": 520, "width": 20, "length": 16, "height": 8.0, "color": "#fef3c7", "roof": "#c2410c", "rotY": 0.45 },
+        { "id": "#40-2", "x": 3260, "y": 440, "width": 20, "length": 16, "height": 7.8, "color": "#f8fafc", "roof": "#b91c1c", "rotY": 0.25 },
+        { "id": "#40-3", "x": 3340, "y": 380, "width": 22, "length": 16, "height": 8.5, "color": "#e0f2fe", "roof": "#0369a1", "rotY": 0.05 },
+        { "id": "#40-4", "x": 3440, "y": 440, "width": 20, "length": 16, "height": 8.0, "color": "#fef9c3", "roof": "#ea580c", "rotY": -0.35 },
+        { "id": "#40-5", "x": 3480, "y": 560, "width": 22, "length": 16, "height": 8.8, "color": "#f1f5f9", "roof": "#991b1b", "rotY": -0.65 },
+        { "id": "#40-6", "x": 3380, "y": 660, "width": 20, "length": 16, "height": 8.2, "color": "#fce7f3", "roof": "#be185d", "rotY": -1.1 },
+        { "id": "#40-7", "x": 3240, "y": 620, "width": 20, "length": 16, "height": 7.6, "color": "#ffedd5", "roof": "#0f766e", "rotY": 0.65 }
       ]
     }
   ],
   "islets": [
-    { "id": "ISLET_NW1", "x": 920, "y": 3200, "width": 110, "length": 70, "height": 12 },
-    { "id": "ISLET_NE1", "x": 3760, "y": 3180, "width": 190, "length": 130, "height": 14 },
-    { "id": "ISLET_E2", "x": 3980, "y": 2380, "width": 95, "length": 60, "height": 10 },
-    { "id": "ISLET_E1", "x": 3920, "y": 2180, "width": 240, "length": 140, "height": 15 },
-    { "id": "ISLET_S7", "x": 2250, "y": 1150, "width": 230, "length": 150, "height": 16 },
-    { "id": "ISLET_S6", "x": 1950, "y": 1250, "width": 60, "length": 40, "height": 8 },
+    { "id": "ISLET_NE1", "x": 3920, "y": 3280, "width": 160, "length": 110, "height": 12 },
+    { "id": "ISLET_E1", "x": 3940, "y": 2360, "width": 180, "length": 120, "height": 13 },
     { "id": "ISLET_S4", "x": 1980, "y": 560, "width": 160, "length": 110, "height": 12 },
-    { "id": "ISLET_S3", "x": 1640, "y": 320, "width": 210, "length": 130, "height": 11 },
-    { "id": "ISLET_S2", "x": 1320, "y": 310, "width": 140, "length": 90, "height": 10 },
-    { "id": "ISLET_S1", "x": 960, "y": 320, "width": 180, "length": 120, "height": 12 },
-    { "id": "ISLET_SE_A", "x": 3280, "y": 340, "width": 240, "length": 140, "height": 9 },
-    { "id": "ISLET_SE_B", "x": 3520, "y": 460, "width": 120, "length": 80, "height": 8 },
-    { "id": "ISLET_SE_C", "x": 3720, "y": 640, "width": 190, "length": 110, "height": 10 },
-    { "id": "ISLET_SE_D", "x": 3840, "y": 760, "width": 85, "length": 50, "height": 7 }
+    { "id": "ISLET_S3", "x": 1680, "y": 310, "width": 190, "length": 120, "height": 11 },
+    { "id": "ISLET_SE_A", "x": 3760, "y": 380, "width": 160, "length": 100, "height": 9 },
+    { "id": "ISLET_SE_B", "x": 3840, "y": 720, "width": 140, "length": 90, "height": 9 }
   ],
   "objects": [
     {
       "id": "#01",
       "zone": "zone_1_mountain_nw",
       "type": "summit_radio_mast",
-      "name": "Mountain Summit & Radio Mast",
+      "name": "Mountain Summit & Sendeturm",
+      "start": [1040, 3510],
+      "end": [1060, 3530],
+      "corners": {
+        "NW": [1040, 3510],
+        "NO": [1060, 3510],
+        "SO": [1060, 3530],
+        "SW": [1040, 3530]
+      },
       "x": 1050,
       "y": 3520,
-      "width": 28,
-      "length": 28,
-      "height": 42
+      "width": 20,
+      "length": 20,
+      "height": 45,
+      "summitY": 410
     },
     {
       "id": "#03",
       "zone": "zone_1_mountain_nw",
       "type": "viewpoint_lodge_watchtower",
-      "name": "Viewpoint Lodge & Watchtower",
+      "name": "Viewpoint Lodge / Hütte",
+      "start": [1106, 3731],
+      "end": [1134, 3749],
+      "corners": {
+        "NW": [1106, 3731],
+        "NO": [1134, 3731],
+        "SO": [1134, 3749],
+        "SW": [1106, 3749]
+      },
       "x": 1120,
       "y": 3740,
-      "width": 32,
-      "length": 14,
-      "height": 18
+      "width": 28,
+      "length": 18,
+      "height": 18,
+      "elevationY": 290
     },
     {
       "id": "#04",
       "zone": "zone_2_industrial_port",
       "type": "port_terminal",
-      "name": "Port Terminal (Verwaltung & Abfertigung)",
-      "x": 390,
-      "y": 2430,
+      "name": "Port Terminal",
+      "start": [185, 2342.5],
+      "end": [295, 2417.5],
+      "corners": {
+        "NW": [185, 2342.5],
+        "NO": [295, 2342.5],
+        "SO": [295, 2417.5],
+        "SW": [185, 2417.5]
+      },
+      "x": 240,
+      "y": 2380,
       "width": 110,
       "length": 75,
       "height": 18
     },
     {
-      "id": "#05",
+      "id": "#05A",
       "zone": "zone_2_industrial_port",
       "type": "port_warehouses",
-      "name": "Port Warehouses (Hafenhallen)",
-      "x": 640,
-      "y": 2240,
+      "name": "#05 Hafenhalle A",
+      "start": [357.5, 2320],
+      "end": [522.5, 2400],
+      "corners": {
+        "NW": [357.5, 2320],
+        "NO": [522.5, 2320],
+        "SO": [522.5, 2400],
+        "SW": [357.5, 2400]
+      },
+      "x": 440,
+      "y": 2360,
       "width": 165,
       "length": 80,
-      "height": 20
+      "height": 16
+    },
+    {
+      "id": "#05B",
+      "zone": "zone_2_industrial_port",
+      "type": "port_warehouses",
+      "name": "#05 Hafenhalle B",
+      "start": [365, 2142.5],
+      "end": [515, 2217.5],
+      "corners": {
+        "NW": [365, 2142.5],
+        "NO": [515, 2142.5],
+        "SO": [515, 2217.5],
+        "SW": [365, 2217.5]
+      },
+      "x": 440,
+      "y": 2180,
+      "width": 150,
+      "length": 75,
+      "height": 16
     },
     {
       "id": "#06",
       "zone": "zone_2_industrial_port",
       "type": "port_authority",
-      "name": "Port Authority & Cranes",
-      "x": 540,
-      "y": 1740,
-      "width": 52,
-      "length": 38,
-      "height": 24
+      "name": "Port Authority",
+      "start": [537.5, 2022.5],
+      "end": [582.5, 2057.5],
+      "corners": {
+        "NW": [537.5, 2022.5],
+        "NO": [582.5, 2022.5],
+        "SO": [582.5, 2057.5],
+        "SW": [537.5, 2057.5]
+      },
+      "x": 560,
+      "y": 2040,
+      "width": 45,
+      "length": 35,
+      "height": 28
     },
     {
       "id": "#W3",
       "zone": "zone_2_industrial_port",
       "type": "workshop",
       "garageId": "port-garage",
-      "name": "Port Garage (Hafenwerkstatt)",
-      "x": 780,
-      "y": 1540,
+      "name": "Hafenwerkstatt",
+      "start": [592.5, 1600],
+      "end": [647.5, 1640],
+      "corners": {
+        "NW": [592.5, 1600],
+        "NO": [647.5, 1600],
+        "SO": [647.5, 1640],
+        "SW": [592.5, 1640]
+      },
+      "x": 620,
+      "y": 1620,
       "width": 55,
       "length": 40,
       "height": 14
@@ -431,18 +740,35 @@
       "id": "#10",
       "zone": "zone_3_urban_center",
       "type": "hospital",
-      "name": "Krankenhaus (Hospital)",
+      "name": "Krankenhaus",
+      "start": [1360, 1832.5],
+      "end": [1480, 1927.5],
+      "corners": {
+        "NW": [1360, 1832.5],
+        "NO": [1480, 1832.5],
+        "SO": [1480, 1927.5],
+        "SW": [1360, 1927.5]
+      },
       "x": 1420,
       "y": 1880,
       "width": 120,
       "length": 95,
-      "height": 35
+      "height": 35,
+      "helipad": { "x": 1470, "y": 1840 }
     },
     {
       "id": "#11",
       "zone": "zone_3_urban_center",
       "type": "police",
-      "name": "Polizeistation (Police Station)",
+      "name": "Polizeistation",
+      "start": [1212.5, 2120],
+      "end": [1287.5, 2180],
+      "corners": {
+        "NW": [1212.5, 2120],
+        "NO": [1287.5, 2120],
+        "SO": [1287.5, 2180],
+        "SW": [1212.5, 2180]
+      },
       "x": 1250,
       "y": 2150,
       "width": 75,
@@ -453,23 +779,39 @@
       "id": "#12",
       "zone": "zone_3_urban_center",
       "type": "fire_station",
-      "name": "Feuerwehr (Fire Station)",
+      "name": "Feuerwehr",
+      "start": [1090, 2157.5],
+      "end": [1150, 2202.5],
+      "corners": {
+        "NW": [1090, 2157.5],
+        "NO": [1150, 2157.5],
+        "SO": [1150, 2202.5],
+        "SW": [1090, 2202.5]
+      },
       "x": 1120,
       "y": 2180,
       "width": 60,
       "length": 45,
-      "height": 16
+      "height": 14
     },
     {
       "id": "#13",
       "zone": "zone_3_urban_center",
       "type": "dealership",
-      "name": "Autohaus (Car Dealership)",
+      "name": "Autohaus",
+      "start": [910, 2132.5],
+      "end": [990, 2187.5],
+      "corners": {
+        "NW": [910, 2132.5],
+        "NO": [990, 2132.5],
+        "SO": [990, 2187.5],
+        "SW": [910, 2187.5]
+      },
       "x": 950,
       "y": 2160,
       "width": 80,
       "length": 55,
-      "height": 15
+      "height": 14
     },
     {
       "id": "#14",
@@ -477,12 +819,20 @@
       "type": "enterable",
       "theme": "cityhall",
       "enterable": true,
-      "name": "Rathaus (City Hall)",
+      "name": "Rathaus",
+      "start": [1095, 1917.5],
+      "end": [1185, 1982.5],
+      "corners": {
+        "NW": [1095, 1917.5],
+        "NO": [1185, 1917.5],
+        "SO": [1185, 1982.5],
+        "SW": [1095, 1982.5]
+      },
       "x": 1140,
-      "y": 2050,
+      "y": 1950,
       "width": 90,
       "length": 65,
-      "height": 22
+      "height": 24
     },
     {
       "id": "#15",
@@ -490,12 +840,20 @@
       "type": "enterable",
       "theme": "mall",
       "enterable": true,
-      "name": "Shopping Mall (Einkaufszentrum)",
+      "name": "Shopping Mall",
+      "start": [1280, 1665],
+      "end": [1420, 1775],
+      "corners": {
+        "NW": [1280, 1665],
+        "NO": [1420, 1665],
+        "SO": [1420, 1775],
+        "SW": [1280, 1775]
+      },
       "x": 1350,
       "y": 1720,
       "width": 140,
       "length": 110,
-      "height": 18
+      "height": 22
     },
     {
       "id": "#16",
@@ -504,11 +862,19 @@
       "theme": "bank",
       "enterable": true,
       "name": "Bank / Vault",
+      "start": [1215, 1800],
+      "end": [1265, 1840],
+      "corners": {
+        "NW": [1215, 1800],
+        "NO": [1265, 1800],
+        "SO": [1265, 1840],
+        "SW": [1215, 1840]
+      },
       "x": 1240,
       "y": 1820,
       "width": 50,
       "length": 40,
-      "height": 16
+      "height": 20
     },
     {
       "id": "#17",
@@ -516,7 +882,15 @@
       "type": "enterable",
       "theme": "hotel",
       "enterable": true,
-      "name": "Grand Hotel & Apartments",
+      "name": "Grand Hotel",
+      "start": [1377.5, 1585],
+      "end": [1462.5, 1655],
+      "corners": {
+        "NW": [1377.5, 1585],
+        "NO": [1462.5, 1585],
+        "SO": [1462.5, 1655],
+        "SW": [1377.5, 1655]
+      },
       "x": 1420,
       "y": 1620,
       "width": 85,
@@ -528,11 +902,19 @@
       "zone": "zone_3_urban_center",
       "type": "workshop",
       "garageId": "city-garage",
-      "name": "Hauptwerkstatt (City Garage)",
+      "name": "Hauptwerkstatt",
+      "start": [857.5, 2002.5],
+      "end": [902.5, 2037.5],
+      "corners": {
+        "NW": [857.5, 2002.5],
+        "NO": [902.5, 2002.5],
+        "SO": [902.5, 2037.5],
+        "SW": [857.5, 2037.5]
+      },
       "x": 880,
       "y": 2020,
-      "width": 44,
-      "length": 34,
+      "width": 45,
+      "length": 35,
       "height": 13
     },
     {
@@ -541,10 +923,18 @@
       "type": "workshop",
       "garageId": "northeast-garage",
       "name": "Nord-Ost-Werkstatt",
+      "start": [1497.5, 2102.5],
+      "end": [1542.5, 2137.5],
+      "corners": {
+        "NW": [1497.5, 2102.5],
+        "NO": [1542.5, 2102.5],
+        "SO": [1542.5, 2137.5],
+        "SW": [1497.5, 2137.5]
+      },
       "x": 1520,
       "y": 2120,
-      "width": 44,
-      "length": 34,
+      "width": 45,
+      "length": 35,
       "height": 13
     },
     {
@@ -552,8 +942,16 @@
       "zone": "zone_4_airport",
       "type": "airport_terminal",
       "name": "Main Terminal",
-      "x": 2440,
-      "y": 2920,
+      "start": [2190, 2807.5],
+      "end": [2370, 2872.5],
+      "corners": {
+        "NW": [2190, 2807.5],
+        "NO": [2370, 2807.5],
+        "SO": [2370, 2872.5],
+        "SW": [2190, 2872.5]
+      },
+      "x": 2280,
+      "y": 2840,
       "width": 180,
       "length": 65,
       "height": 24
@@ -563,8 +961,16 @@
       "zone": "zone_4_airport",
       "type": "control_tower",
       "name": "Control Tower",
-      "x": 2320,
-      "y": 3000,
+      "start": [2422.5, 2872.5],
+      "end": [2457.5, 2907.5],
+      "corners": {
+        "NW": [2422.5, 2872.5],
+        "NO": [2457.5, 2872.5],
+        "SO": [2457.5, 2907.5],
+        "SW": [2422.5, 2907.5]
+      },
+      "x": 2440,
+      "y": 2890,
       "width": 35,
       "length": 35,
       "height": 45
@@ -574,30 +980,54 @@
       "zone": "zone_4_airport",
       "type": "main_hangar",
       "name": "Main Hangar",
-      "x": 2150,
-      "y": 3130,
+      "start": [2055, 2942.5],
+      "end": [2185, 3017.5],
+      "corners": {
+        "NW": [2055, 2942.5],
+        "NO": [2185, 2942.5],
+        "SO": [2185, 3017.5],
+        "SW": [2055, 3017.5]
+      },
+      "x": 2120,
+      "y": 2980,
       "width": 130,
       "length": 75,
-      "height": 24
+      "height": 20
     },
     {
       "id": "#23",
       "zone": "zone_4_airport",
       "type": "secondary_hangar",
       "name": "Secondary Hangar",
-      "x": 2000,
-      "y": 3240,
+      "start": [1935, 3108.5],
+      "end": [2025, 3171.5],
+      "corners": {
+        "NW": [1935, 3108.5],
+        "NO": [2025, 3108.5],
+        "SO": [2025, 3171.5],
+        "SW": [1935, 3171.5]
+      },
+      "x": 1980,
+      "y": 3140,
       "width": 90,
       "length": 63,
-      "height": 20
+      "height": 16
     },
     {
       "id": "#24",
       "zone": "zone_4_airport",
       "type": "lighthouse",
-      "name": "Lighthouse (Ostklippe)",
-      "x": 3540,
-      "y": 2740,
+      "name": "Leuchtturm auf Ostklippe",
+      "start": [3747.5, 2907.5],
+      "end": [3772.5, 2932.5],
+      "corners": {
+        "NW": [3747.5, 2907.5],
+        "NO": [3772.5, 2907.5],
+        "SO": [3772.5, 2932.5],
+        "SW": [3747.5, 2932.5]
+      },
+      "x": 3760,
+      "y": 2920,
       "width": 25,
       "length": 25,
       "height": 22
@@ -606,20 +1036,28 @@
       "id": "#30",
       "zone": "zone_5_swamp_sw",
       "type": "marsh_boardwalk",
-      "name": "Marsh Boardwalk & Schlammwege (L=740m)",
-      "x": 1010,
-      "y": 960,
+      "name": "Holzstege / Marsh Boardwalk (L=740m)",
+      "x": 1120,
+      "y": 860,
       "width": 740,
-      "length": 6,
-      "height": 2
+      "length": 5,
+      "height": 1.6
     },
     {
       "id": "#31",
       "zone": "zone_5_swamp_sw",
       "type": "swampland_bridge",
       "name": "Swampland Bridge (180m x 12m)",
-      "x": 1200,
-      "y": 1230,
+      "start": [1330, 634],
+      "end": [1510, 646],
+      "corners": {
+        "NW": [1330, 634],
+        "NO": [1510, 634],
+        "SO": [1510, 646],
+        "SW": [1330, 646]
+      },
+      "x": 1420,
+      "y": 640,
       "width": 180,
       "length": 12,
       "height": 8
@@ -628,53 +1066,78 @@
       "id": "#32",
       "zone": "zone_5_swamp_sw",
       "type": "river_estuary",
-      "name": "River Estuary (W=110m)",
-      "x": 1180,
-      "y": 820,
+      "name": "Fluss & Mündung (W=110m)",
+      "x": 1200,
+      "y": 980,
       "width": 110,
-      "length": 340,
+      "length": 1100,
       "height": 0
     },
     {
       "id": "#33",
       "zone": "zone_5_swamp_sw",
       "type": "southern_outpost",
-      "name": "Southern Outpost & Wachturm",
-      "x": 930,
-      "y": 360,
+      "name": "Southern Outpost",
+      "start": [837.5, 442.5],
+      "end": [882.5, 477.5],
+      "corners": {
+        "NW": [837.5, 442.5],
+        "NO": [882.5, 442.5],
+        "SO": [882.5, 477.5],
+        "SW": [837.5, 477.5]
+      },
+      "x": 860,
+      "y": 460,
       "width": 45,
       "length": 35,
-      "height": 14
+      "height": 14,
+      "pierEnd": [920, 380]
     },
     {
       "id": "#40",
       "zone": "zone_6_island_se",
       "type": "coastal_village",
-      "name": "Coastal Village (#40-1 bis #40-12)",
-      "x": 3120,
-      "y": 690,
-      "width": 480,
-      "length": 360,
+      "name": "Resort-Villen (#40-1 bis #40-7)",
+      "start": [3160, 360],
+      "end": [3500, 680],
+      "corners": {
+        "NW": [3160, 360],
+        "NO": [3500, 360],
+        "SO": [3500, 680],
+        "SW": [3160, 680]
+      },
+      "x": 3330,
+      "y": 520,
+      "width": 340,
+      "length": 320,
       "height": 9
     },
     {
       "id": "#41",
       "zone": "zone_6_island_se",
       "type": "main_island_bridge",
-      "name": "Main Island Bridge (850m x 18m)",
-      "x": 2620,
-      "y": 1149,
+      "name": "Hauptbrücke (L=850m, W=18m)",
+      "x": 2860,
+      "y": 940,
       "width": 850,
       "length": 18,
-      "height": 13
+      "height": 22
     },
     {
       "id": "#42",
       "zone": "zone_6_island_se",
       "type": "ferry_pier_marina",
       "name": "Ferry Pier & Marina (220m x 115m)",
-      "x": 2760,
-      "y": 620,
+      "start": [2970, 622.5],
+      "end": [3190, 737.5],
+      "corners": {
+        "NW": [2970, 622.5],
+        "NO": [3190, 622.5],
+        "SO": [3190, 737.5],
+        "SW": [2970, 737.5]
+      },
+      "x": 3080,
+      "y": 680,
       "width": 220,
       "length": 115,
       "height": 8
@@ -685,8 +1148,16 @@
       "type": "workshop",
       "garageId": "island-service",
       "name": "Island Service / Tankstelle & Werkstatt",
-      "x": 2990,
-      "y": 780,
+      "start": [3297, 683],
+      "end": [3343, 717],
+      "corners": {
+        "NW": [3297, 683],
+        "NO": [3343, 683],
+        "SO": [3343, 717],
+        "SW": [3297, 717]
+      },
+      "x": 3320,
+      "y": 700,
       "width": 46,
       "length": 34,
       "height": 11

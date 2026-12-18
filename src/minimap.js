@@ -15,6 +15,7 @@ import {
 import {
   WORLD_SIZE,
   HALF_WORLD,
+  WATER_LEVEL,
   HIGHWAY_HALF_W,
   CONNECTOR_HALF_W,
   RUNWAY,
@@ -36,6 +37,7 @@ import {
   SMALL_ISLAND,
   WOODEN_BRIDGES,
   MOUNTAIN_ROAD_PTS,
+  MOUNTAIN_WEST_DESCENT_PTS,
   getIslandMask,
   getTerrainHeight,
   isInCityBounds,
@@ -165,7 +167,7 @@ export class Minimap {
         if (margin > -70 && margin <= 0) {
           r = 62; g = 158; b = 204; // Shallow turquoise coast
         } else if (margin > 0) {
-          if (h < -1.65) {
+          if (h < WATER_LEVEL - 0.05) {
             r = 56; g = 104; b = 82; // Swamp / river water
           } else if (wx >= PORT_AREA.xMin && wx <= PORT_AREA.xMax && wz >= PORT_AREA.zMin && wz <= PORT_AREA.zMax) {
             r = 124; g = 136; b = 150; // Zone 2 Industrial Port concrete
@@ -197,15 +199,18 @@ export class Minimap {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(off, 0, 0, size, size);
 
-    // 2. Zone 4 Diagonal Runway 09/27 (1400m x 45m), Apron & 1480m Main Road to City
+    // 2. Zone 4 Exact Apron, Diagonal Runway 09/27 (1400m x 45m) & 1480m Main Road to City
+    if (RUNWAY.apronBounds) {
+      const ab = RUNWAY.apronBounds;
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(toMap(ab.minX), toMap(ab.minZ), sc(ab.width), sc(ab.length));
+    }
     const rCx = (RUNWAY.x1 + RUNWAY.x2) / 2;
     const rCz = (RUNWAY.z1 + RUNWAY.z2) / 2;
     const rwCanvasAng = Math.atan2(RUNWAY.z2 - RUNWAY.z1, RUNWAY.x2 - RUNWAY.x1);
     ctx.save();
     ctx.translate(toMap(rCx), toMap(rCz));
     ctx.rotate(rwCanvasAng);
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(-sc(RUNWAY.apronLength / 2), sc(65), sc(RUNWAY.apronLength), sc(RUNWAY.apronWidth));
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(-sc(RUNWAY_LENGTH / 2), -sc(RUNWAY.halfW), sc(RUNWAY_LENGTH), sc(RUNWAY.halfW * 2));
     ctx.restore();
@@ -225,42 +230,50 @@ export class Minimap {
       ctx.restore();
     }
 
-    // 3. Zone 3 City Street Grid
-    if (CITY_STREETS_X.length > 0 && CITY_STREETS_Z.length > 0) {
-      const cb = CITY_GRID.bounds;
-      ctx.fillStyle = '#334155';
-      for (const sx of CITY_STREETS_X) {
-        ctx.fillRect(toMap(sx - CITY_STREET_HALF_W), toMap(cb.zMin), sc(CITY_STREET_HALF_W * 2), sc(cb.zMax - cb.zMin));
+    // 3. Zone 3 City Street Network (7 named streets from blueprint)
+    if (CITY_GRID.streets && CITY_GRID.streets.length > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#334155';
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (const st of CITY_GRID.streets) {
+        if (!st.pointsWorld || st.pointsWorld.length < 2) continue;
+        ctx.lineWidth = Math.max(1.8, sc(st.width));
+        ctx.beginPath();
+        st.pointsWorld.forEach(([px, pz], idx) => {
+          if (idx === 0) ctx.moveTo(toMap(px), toMap(pz));
+          else ctx.lineTo(toMap(px), toMap(pz));
+        });
+        ctx.stroke();
       }
-      for (const sz of CITY_STREETS_Z) {
-        const hw = Math.abs(sz - CITY_GRID.boulevardZ) < 1 ? CITY_GRID.boulevardHalfW : CITY_STREET_HALF_W;
-        ctx.fillRect(toMap(cb.xMin), toMap(sz - hw), sc(cb.xMax - cb.xMin), sc(hw * 2));
-      }
+      ctx.restore();
     }
 
-    // 4. Buildings footprint (Zones 1-4)
+    // 4. Buildings footprint (Zones 1-6)
     ctx.fillStyle = '#94a3b8';
     for (const b of buildings) {
       ctx.fillRect(toMap(b.x - b.w / 2), toMap(b.z - b.d / 2), Math.max(1.5, sc(b.w)), Math.max(1.5, sc(b.d)));
     }
 
-    // 5. Zone 1: #02 Mountain Switchback Pass Road
-    if (MOUNTAIN_ROAD_PTS.length >= 2) {
-      ctx.save();
-      ctx.strokeStyle = '#a89070';
-      ctx.lineWidth = Math.max(2.2, sc(12));
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      MOUNTAIN_ROAD_PTS.forEach(([px, pz], idx) => {
-        if (idx === 0) ctx.moveTo(toMap(px), toMap(pz));
-        else ctx.lineTo(toMap(px), toMap(pz));
-      });
-      ctx.stroke();
-      ctx.strokeStyle = '#374151';
-      ctx.lineWidth = Math.max(1.4, sc(8));
-      ctx.stroke();
-      ctx.restore();
+    // 5. Zone 1: #02 Serpentinenstraße & Westliche Bergabfahrt
+    for (const mtnPts of [MOUNTAIN_ROAD_PTS, MOUNTAIN_WEST_DESCENT_PTS]) {
+      if (mtnPts && mtnPts.length >= 2) {
+        ctx.save();
+        ctx.strokeStyle = '#a89070';
+        ctx.lineWidth = Math.max(2.2, sc(12));
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        mtnPts.forEach(([px, pz], idx) => {
+          if (idx === 0) ctx.moveTo(toMap(px), toMap(pz));
+          else ctx.lineTo(toMap(px), toMap(pz));
+        });
+        ctx.stroke();
+        ctx.strokeStyle = '#374151';
+        ctx.lineWidth = Math.max(1.4, sc(8));
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // 5b. Zone 5: Swamp Access Road (920m), Mud Tracks, #30 Boardwalks (740m) & #31 Swampland Bridge (180x12m)
@@ -372,13 +385,13 @@ export class Minimap {
       ctx.restore();
     }
 
-    // #42 Ferry Pier (140m)
+    // #42 Ferry Pier (140m toward (2960, 760))
     ctx.save();
     ctx.strokeStyle = '#b47b44';
     ctx.lineWidth = Math.max(2.0, sc(ISLAND_MARINA.mainPierWidth));
     ctx.beginPath();
-    ctx.moveTo(toMap(ISLAND_MARINA.x + 12), toMap(ISLAND_MARINA.z));
-    ctx.lineTo(toMap(ISLAND_MARINA.x - ISLAND_MARINA.mainPierLength), toMap(ISLAND_MARINA.z));
+    ctx.moveTo(toMap(ISLAND_MARINA.x), toMap(ISLAND_MARINA.z));
+    ctx.lineTo(toMap(ISLAND_MARINA.pierTarget.x), toMap(ISLAND_MARINA.pierTarget.z));
     ctx.stroke();
     ctx.restore();
 

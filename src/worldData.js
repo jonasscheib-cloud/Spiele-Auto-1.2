@@ -7,6 +7,7 @@
 // ============================================================================
 import {
   MAP_METRICS,
+  MAIN_ISLAND_COASTLINE_XY,
   CITY_GRID,
   MOUNTAIN_CONFIG,
   SWAMP_CONFIG,
@@ -32,7 +33,8 @@ export { xyToWorld, worldToXY };
 
 export const WORLD_SIZE = MAP_METRICS.worldSize; // 4200 m
 export const HALF_WORLD = MAP_METRICS.halfWorld; // 2100 m
-export const WATER_LEVEL = MAP_METRICS.waterLevel; // -1.6 m
+export const WATER_LEVEL = MAP_METRICS.waterLevel; // 0 m
+export const SEABED_DEPTH = MAP_METRICS.seabedDepth; // -25 m
 export const ISLAND_RADIUS = 1650;
 
 // Compatibility exports
@@ -52,7 +54,7 @@ export const RUNWAY_ANGLE = Math.atan2(RW_DX, RW_DZ);
 export const SWAMP_LAKES = SWAMP_CONFIG.basins;
 export const LAKE = SWAMP_LAKES[0];
 export const MUD_PITS = [];
-export const VILLAGE_CENTER = { x: 1350, z: 2260 };
+export const VILLAGE_CENTER = { x: 1180, z: WORLD_SIZE - 2060 };
 export const VILLAGE_ROAD_Z = CITY_GRID.boulevardZ;
 export const CITY_STREETS_X = CITY_GRID.streetsX;
 export const CITY_STREETS_Z = CITY_GRID.streetsZ;
@@ -66,6 +68,18 @@ export const SMALL_ISLAND = RESORT_ISLAND_CONFIG;
 export const WOODEN_BRIDGES = [];
 export const SW_ISLETS = ISLETS_CONFIG;
 export const MOUNTAIN_ROAD_PTS = MOUNTAIN_CONFIG.serpentinePts;
+export const MOUNTAIN_WEST_DESCENT_PTS = MOUNTAIN_CONFIG.westDescentPts;
+
+// Exact quadratic elevation profile for #41 Main Bridge: Start Y=12m -> Mid Y=22m -> End Y=8m
+export function getMainBridgeDeckY(t) {
+  const mb = MAIN_BRIDGE;
+  const y0 = mb.yStart ?? 12;
+  const yMid = mb.yMid ?? 22;
+  const y1 = mb.yEnd ?? 8;
+  const yCtrl = 2 * yMid - 0.5 * (y0 + y1);
+  const u = 1 - t;
+  return u * u * y0 + 2 * u * t * yCtrl + t * t * y1;
+}
 
 // Distance from point (x,z) to segment (x1,z1)-(x2,z2)
 export function distToSegment(x, z, x1, z1, x2, z2) {
@@ -136,17 +150,55 @@ export function distToPolyline(x, z, pts, maxDist = Infinity) {
   return { dist: bestDistSq < Infinity ? Math.sqrt(bestDistSq) : Infinity, t: bestT, segIdx: bestSegIdx, px: bestPx, pz: bestPz };
 }
 
-// Smooth union helper for organic coastal lobes
-function smin(a, b, k = 140) {
-  const h = Math.max(k - Math.abs(a - b), 0) / k;
-  return Math.min(a, b) - h * h * k * 0.25;
+// Exact signed distance to a closed 2D polygon in Plan (X, Y) coordinates.
+// Returns > 0 inside polygon (land), <= 0 outside polygon (ocean).
+const _coastPoly = MAIN_ISLAND_COASTLINE_XY;
+const _coastN = _coastPoly.length > 1 ? _coastPoly.length - 1 : 0;
+let _coastMinX = Infinity, _coastMaxX = -Infinity, _coastMinY = Infinity, _coastMaxY = -Infinity;
+for (let i = 0; i < _coastN; i++) {
+  const [cx, cy] = _coastPoly[i];
+  if (cx < _coastMinX) _coastMinX = cx;
+  if (cx > _coastMaxX) _coastMaxX = cx;
+  if (cy < _coastMinY) _coastMinY = cy;
+  if (cy > _coastMaxY) _coastMaxY = cy;
 }
-function smax(a, b, k = 140) {
-  return -smin(-a, -b, k);
+
+function signedDistanceToMainCoastline(px, py) {
+  if (_coastN < 3) return -999;
+  let inside = false;
+  let minDistSq = Infinity;
+  for (let i = 0, j = _coastN - 1; i < _coastN; j = i++) {
+    const xi = _coastPoly[i][0], yi = _coastPoly[i][1];
+    const xj = _coastPoly[j][0], yj = _coastPoly[j][1];
+
+    // Ray-casting point-in-polygon test
+    if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+
+    // Distance squared to polygon edge (xj,yj)-(xi,yi)
+    const dx = xi - xj;
+    const dy = yi - yj;
+    const lenSq = dx * dx + dy * dy;
+    let t = 0;
+    if (lenSq > 0.0001) {
+      t = ((px - xj) * dx + (py - yj) * dy) / lenSq;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+    }
+    const cx = xj + t * dx;
+    const cy = yj + t * dy;
+    const ddx = px - cx;
+    const ddy = py - cy;
+    const dSq = ddx * ddx + ddy * ddy;
+    if (dSq < minDistSq) minDistSq = dSq;
+  }
+  const dist = Math.sqrt(minDistSq);
+  return inside ? dist : -dist;
 }
 
 // ============================================================================
-// Raw Coastline & Island Mask matching the 4200m x 4200m Terrain Blueprint
+// Exact Coastline & Island Mask matching the 4200m x 4200m Master Blueprint
 // Returns { margin (>0 = land, <=0 = ocean), islandId: 'main'|'small'|'islet'|'ocean' }
 // ============================================================================
 export function getIslandMask(x, z) {
@@ -154,60 +206,30 @@ export function getIslandMask(x, z) {
   const px = x;
   const py = WORLD_SIZE - z;
 
-  // 1. Main Island composed of smooth organic lobes matching the blueprint silhouette:
-  // Center body
-  const angC = Math.atan2(py - 2350, px - 1950);
-  const waveC = Math.sin(angC * 3 + 0.4) * 75 + Math.cos(angC * 5 - 0.8) * 45 + Math.sin(angC * 7 + 1.1) * 24;
-  let mainMargin = 1320 + waveC - Math.hypot((px - 1950) * 0.94, (py - 2350) * 1.04);
+  // 1. Main Island exact blueprint coastline polygon
+  let mainMargin = -999;
+  if (px >= _coastMinX - 240 && px <= _coastMaxX + 240 && py >= _coastMinY - 240 && py <= _coastMaxY + 240) {
+    mainMargin = signedDistanceToMainCoastline(px, py);
+  }
 
-  // North Peninsula (X: 2100..2800, Y: 3500..4050)
-  const northLobe = 560 - Math.hypot((px - 2420) * 1.05, (py - 3640) * 0.9);
-  mainMargin = smax(mainMargin, northLobe, 180);
-
-  // Zone 1: NW Mountain Massif Lobe covering X: 250..1400, Y: 2600..3850 (#01 Summit & #03 Lodge)
-  const nwLobe = 780 - Math.hypot((px - 1040) * 0.95, (py - 3320) * 1.0);
-  mainMargin = smax(mainMargin, nwLobe, 180);
-
-  // West Coastal Plain Lobe (X: 200..850, Y: 1850..3050)
-  const westLobe = 480 - Math.hypot((px - 560) * 1.12, (py - 2560) * 0.85);
-  mainMargin = smax(mainMargin, westLobe, 160);
-
-  // East Headland / Cape (X: 3200..3950, Y: 2100..3100)
-  const eastLobe = 520 - Math.hypot((px - 3440) * 0.85, (py - 2520) * 1.15);
-  mainMargin = smax(mainMargin, eastLobe, 180);
-
-  // SW Swamp Peninsula (X: 600..1850, Y: 600..1600)
-  const swLobe = 640 - Math.hypot((px - 1180) * 0.96, (py - 1140) * 1.04);
-  mainMargin = smax(mainMargin, swLobe, 160);
-
-  // Carve out SE Ocean Bay between Main Island and Detached Island (X: 2300..3200, Y: 1100..2000)
-  const seBayCarve =
-    Math.exp(-Math.pow((px - 2780) / 520, 2) - Math.pow((py - 1460) / 480, 2)) * 740;
-  mainMargin -= seBayCarve;
-
-  // Carve out Western Harbor Cove south of quay
-  const westCoveCarve =
-    Math.exp(-Math.pow((px - 520) / 240, 2) - Math.pow((py - 1400) / 160, 2)) * 280;
-  mainMargin -= westCoveCarve;
-
-  // Zone 2: Flat Industrial Port Quay Peninsula (X: 220..850, Y: 1480..2560)
+  // Zone 2: Industrial Port Quay land support (X: 180..660, PlanZ: 1520..2520)
   const portDistX = Math.max(PORT_AREA.xMin - x, x - PORT_AREA.xMax, 0);
   const portDistZ = Math.max(PORT_AREA.zMin - z, z - PORT_AREA.zMax, 0);
-  const portMargin = 24 - Math.hypot(portDistX, portDistZ);
+  const portMargin = 14 - Math.hypot(portDistX, portDistZ);
   mainMargin = Math.max(mainMargin, portMargin);
 
-  // Zone 4: Airport Runway plateau & East Lighthouse Cliff (#24) land support
+  // Zone 4: Airport Runway & East Lighthouse Cliff (#24) land support
   const rwSeg = distToSegment(x, z, RUNWAY.x1, RUNWAY.z1, RUNWAY.x2, RUNWAY.z2);
-  const rwMargin = 260 - rwSeg.dist;
+  const rwMargin = 180 - rwSeg.dist;
   mainMargin = Math.max(mainMargin, rwMargin);
-  const lhMargin = 210 - Math.hypot(x - LIGHTHOUSE_LOC.x, z - LIGHTHOUSE_LOC.z);
+  const lhMargin = 110 - Math.hypot(x - LIGHTHOUSE_LOC.x, z - LIGHTHOUSE_LOC.z);
   mainMargin = Math.max(mainMargin, lhMargin);
 
-  // Zone 6: Mainland abutment land support for #41 Main Island Bridge (start at X:2320, Y:1450)
-  const brStartMargin = 145 - Math.hypot(x - MAIN_BRIDGE.x1, z - MAIN_BRIDGE.z1);
+  // Zone 6: Mainland abutment land support for #41 Main Island Bridge (start at X:2540, PlanZ:1240)
+  const brStartMargin = 135 - Math.hypot(x - MAIN_BRIDGE.x1, z - MAIN_BRIDGE.z1);
   mainMargin = Math.max(mainMargin, brStartMargin);
 
-  // 2. Zone 6: Detached SE Island (X: 2500..3600+, Y: 200..1100)
+  // 2. Zone 6: Detached SE Resort Island (around X:3340, PlanZ:540)
   const sdx = x - SMALL_ISLAND.cx;
   const sdz = z - SMALL_ISLAND.cz;
   const ca = Math.cos(-SMALL_ISLAND.angle);
@@ -216,8 +238,8 @@ export function getIslandMask(x, z) {
   const lz = sdx * sa + sdz * ca;
   const sAng = Math.atan2(lz, lx);
   const sNorm = Math.hypot(lx / SMALL_ISLAND.rx, lz / SMALL_ISLAND.rz);
-  const sWave = 1 + Math.sin(sAng * 3 + 0.5) * 0.06 + Math.cos(sAng * 5) * 0.035;
-  const smallMargin = (sWave - sNorm) * 280;
+  const sWave = 1 + Math.sin(sAng * 3 + 0.5) * 0.05 + Math.cos(sAng * 5) * 0.03;
+  const smallMargin = (sWave - sNorm) * 260;
 
   // 3. Coastal Islets from map_config.json
   let isletMargin = -999;
@@ -255,14 +277,13 @@ export function getLakeDepthFactor(x, z) {
       if (f > maxF) maxF = f;
     }
   }
-  // Winding river channel from NW plain down into SW swamp estuary
+  // Winding river channel & #32 River Estuary (W = 110 m)
   const rw = SWAMP_CONFIG.riverWidth;
   const rSeg = distToPolyline(x, z, SWAMP_CONFIG.riverPath, rw * 1.35);
   if (rSeg.dist < rw * 1.35) {
     const rf = Math.max(0, Math.min(1, (rw * 1.25 - rSeg.dist) / (rw * 0.65)));
     if (rf > maxF) maxF = rf;
   }
-  // #32 River Estuary & Tidal Marsh (W = 110 m)
   const est = SWAMP_CONFIG.estuary;
   if (est && est.pointsWorld.length >= 2) {
     const halfW = est.width * 0.5;
@@ -275,7 +296,7 @@ export function getLakeDepthFactor(x, z) {
   return maxF;
 }
 
-// Zone 6: #41 Main Island Bridge (L = 850m, W = 18m)
+// Zone 6: #41 Main Island Bridge (L = 850m, W = 18m: Start Y=12m -> Mid Y=22m -> End Y=8m)
 export function getMainBridgeInfo(x, z) {
   const mb = MAIN_BRIDGE;
   if (!mb || mb.halfW <= 0) return { onBridge: false, deckY: 0, t: 0, dist: Infinity };
@@ -288,8 +309,7 @@ export function getMainBridgeInfo(x, z) {
   }
   const seg = distToSegment(x, z, mb.x1, mb.z1, mb.x2, mb.z2);
   if (seg.dist <= mb.halfW + 0.6) {
-    const arch = Math.sin(seg.t * Math.PI) * mb.archH;
-    return { onBridge: true, deckY: mb.baseY + arch, t: seg.t, dist: seg.dist };
+    return { onBridge: true, deckY: getMainBridgeDeckY(seg.t), t: seg.t, dist: seg.dist };
   }
   return { onBridge: false, deckY: 0, t: 0, dist: Infinity };
 }
@@ -297,7 +317,7 @@ export function getMainBridgeInfo(x, z) {
 // Zone 5: #31 Swampland Bridge (180m x 12m) & #30 Marsh Boardwalks (L=740m)
 export function getWoodenBridgeInfo(x, z) {
   // Fast Zone 5 bounding box early-out
-  if (x < 850 || x > 1420 || z < 2850 || z > 3950) {
+  if (x < 780 || x > 1560 || z < 2850 || z > 3950) {
     return { onBridge: false, kind: null, deckY: 0, t: 0, dist: Infinity };
   }
   // #31 Swampland Bridge
@@ -307,7 +327,7 @@ export function getWoodenBridgeInfo(x, z) {
     const arch = Math.sin(sbSeg.t * Math.PI) * 1.1;
     return { onBridge: true, kind: 'swampland_bridge', deckY: sb.deckY + arch, t: sbSeg.t, dist: sbSeg.dist };
   }
-  // #30 Marsh Boardwalks
+  // #30 Marsh Boardwalks & #33 Outpost Pier
   for (let i = 0; i < SWAMP_BOARDWALKS.length; i++) {
     const bw = SWAMP_BOARDWALKS[i];
     if (bw.pointsWorld.length < 2) continue;
@@ -362,22 +382,25 @@ export function isOnConnectorRoad(x, z) {
   return false;
 }
 export function isOnMountainRoad(x, z) {
-  if (MOUNTAIN_ROAD_PTS.length < 2) return false;
   const lim = MOUNTAIN_CONFIG.roadWidth / 2 + MOUNTAIN_CONFIG.shoulderWidth;
-  return distToPolyline(x, z, MOUNTAIN_ROAD_PTS, lim).dist <= lim;
+  if (MOUNTAIN_ROAD_PTS.length >= 2 && distToPolyline(x, z, MOUNTAIN_ROAD_PTS, lim).dist <= lim) {
+    return true;
+  }
+  if (MOUNTAIN_WEST_DESCENT_PTS.length >= 2 && distToPolyline(x, z, MOUNTAIN_WEST_DESCENT_PTS, lim).dist <= lim) {
+    return true;
+  }
+  return false;
 }
 export function isOnVillageRoad(x, z) {
   return isOnMountainRoad(x, z);
 }
 export function isOnCityStreet(x, z) {
-  const b = CITY_GRID.bounds;
-  if (x < b.xMin || x > b.xMax || z < b.zMin || z > b.zMax) return false;
-  for (const sx of CITY_STREETS_X) {
-    if (Math.abs(x - sx) <= CITY_STREET_HALF_W) return true;
-  }
-  for (const sz of CITY_STREETS_Z) {
-    const hw = Math.abs(sz - CITY_GRID.boulevardZ) < 1 ? CITY_GRID.boulevardHalfW : CITY_STREET_HALF_W;
-    if (Math.abs(z - sz) <= hw) return true;
+  // Check all 7 named city streets (including Zentrale Hauptachse diagonal NE extension)
+  if (x >= 600 && x <= 2070 && z >= 1690 && z <= 2700 && CITY_GRID.streets) {
+    for (let i = 0; i < CITY_GRID.streets.length; i++) {
+      const st = CITY_GRID.streets[i];
+      if (distToPolyline(x, z, st.pointsWorld, st.halfW).dist <= st.halfW) return true;
+    }
   }
   return false;
 }
@@ -388,14 +411,17 @@ export function isOnForestTrail(x, z) {
   return isOnSwampMudTrack(x, z);
 }
 export function isOnAirportTarmac(x, z) {
+  // Exact Apron rectangle (start [2100, 2750] to end [2720, 3030])
+  const ab = RUNWAY.apronBounds;
+  if (ab && x >= ab.minX && x <= ab.maxX && z >= ab.minZ && z <= ab.maxZ) return true;
   const rx = x - RUNWAY.x1;
   const rz = z - RUNWAY.z1;
   const along = rx * RUNWAY_DIR_X + rz * RUNWAY_DIR_Z;
   const side = rx * RUNWAY_PERP_X + rz * RUNWAY_PERP_Z;
   if (along >= -30 && along <= RUNWAY_LENGTH + 30 && Math.abs(side) <= RUNWAY.halfW + 8) return true;
-  // Parallel Taxiway (W=22m) & Apron (620m x 280m) on SW side
-  if (along >= 120 && along <= RUNWAY_LENGTH - 120 && side >= 55 && side <= 340) return true;
-  if (side >= 0 && side <= 80 && (Math.abs(along - 240) <= 18 || Math.abs(along - 700) <= 18 || Math.abs(along - 1140) <= 18)) return true;
+  // Parallel Taxiway (W=22m) & connecting taxiways on SW side
+  if (along >= 100 && along <= RUNWAY_LENGTH - 100 && side >= 55 && side <= 105) return true;
+  if (side >= 0 && side <= 95 && (Math.abs(along - 220) <= 18 || Math.abs(along - 580) <= 18 || Math.abs(along - 940) <= 18)) return true;
   return false;
 }
 export function isInCityBounds(x, z) {
@@ -411,29 +437,36 @@ export function getMudFactor(x, z) {
 }
 
 // ============================================================================
-// Deterministic Base Terrain Heightmap (0..4200 m) + Zones 1, 2, 3, 4 & 5
+// Deterministic Base Terrain Heightmap (0..4200 m) + Zones 1-6
+// Sea level: Y = 0 m | Seabed down to Y = -25 m
 // getRawTerrainHeight() keeps river/swamp depressed beneath bridges & boardwalks;
 // getTerrainHeight() lifts vehicles & players cleanly onto bridge/boardwalk decks.
 // ============================================================================
 export function getRawTerrainHeight(x, z) {
-  if (isOnPortQuay(x, z)) return 2.6;
+  if (isOnPortQuay(x, z)) return HARBOR_CONFIG.height ?? 2.6;
   if (isInCityBounds(x, z)) return CITY_GRID.height;
   if (isOnAirportTarmac(x, z)) return RUNWAY.elevation;
 
   const { margin, islandId } = getIslandMask(x, z);
-  if (margin <= -95) return -10.0;
+  if (margin <= -180) return SEABED_DEPTH;
 
   let baseH = 2.6;
-  if (margin < 105) {
-    const u = Math.max(0, Math.min(1, (105 - margin) / 200));
-    baseH = 2.6 - u * u * 12.6;
+  if (margin < 0) {
+    const u = Math.min(1, -margin / 180);
+    baseH = SEABED_DEPTH * (u * u * (3 - 2 * u));
+  } else if (margin < 95) {
+    const u = margin / 95;
+    baseH = 2.6 * Math.sqrt(u);
   }
 
   if (islandId === 'small') {
     const gentle =
-      Math.max(0, Math.min(1, (margin - 55) / 110)) *
-      (2.4 + Math.sin(x * 0.005) * Math.cos(z * 0.005) * 1.6);
-    return baseH + gentle;
+      Math.max(0, Math.min(1, (margin - 45) / 110)) *
+      (2.8 + Math.sin(x * 0.005) * Math.cos(z * 0.005) * 1.4);
+    // Smoothly elevate island bridge landing around (3180, 640) toward Y = 8m
+    const brEndDist = Math.hypot(x - MAIN_BRIDGE.x2, z - MAIN_BRIDGE.z2);
+    const brEndLift = brEndDist < 90 ? (1 - brEndDist / 90) * (1 - brEndDist / 90) * 3.0 : 0;
+    return baseH + gentle + brEndLift;
   }
 
   if (islandId === 'islet') {
@@ -441,26 +474,28 @@ export function getRawTerrainHeight(x, z) {
     return baseH + mound;
   }
 
-  // SW Swamp & River Basin depression
+  // SW Swamp & River Basin depression (water surface at Y = 0 m, riverbed down to -3.8 m)
   const lakeF = getLakeDepthFactor(x, z);
-  const lakeDrop = lakeF > 0 ? -lakeF * 4.6 : 0;
+  const lakeDrop = lakeF > 0 ? -lakeF * 5.6 : 0;
 
-  // Zone 1: NW Mountain Massif (#01 Summit at X:1050, Y:3520, h=410m)
+  // Zone 1: NW Mountain Massif (#01 Summit at X:1050, PlanZ:3520, Y=410m; #03 Lodge Y~290m)
   let mountainH = 0;
   const mdx = x - MOUNTAIN_PEAK.x;
   const mdz = z - MOUNTAIN_PEAK.z;
   const mDist = Math.hypot(mdx, mdz);
-  if (mDist < MOUNTAIN_PEAK.radius && margin > 20) {
+  if (mDist < MOUNTAIN_PEAK.radius && margin > 10) {
     const t = 1 - mDist / MOUNTAIN_PEAK.radius;
     const ridge =
-      Math.sin(x * 0.013 + z * 0.009) * 20 +
-      Math.cos(x * 0.021 - z * 0.018) * 11 +
-      Math.sin(Math.atan2(mdz, mdx) * 5) * 14;
-    const rawMtn = Math.pow(t, 1.5) * (MOUNTAIN_PEAK.height - baseH) + ridge * t * t;
-    const roadSeg = MOUNTAIN_ROAD_PTS.length >= 2 ? distToPolyline(x, z, MOUNTAIN_ROAD_PTS) : { dist: Infinity };
-    if (roadSeg.dist < 22) {
-      const smoothCone = Math.pow(t, 1.42) * (MOUNTAIN_PEAK.height - baseH);
-      const blend = Math.max(0, Math.min(1, (roadSeg.dist - 8) / 14));
+      Math.sin(x * 0.013 + z * 0.009) * 18 +
+      Math.cos(x * 0.021 - z * 0.018) * 10 +
+      Math.sin(Math.atan2(mdz, mdx) * 5) * 12;
+    const smoothCone = Math.pow(t, 1.18) * (MOUNTAIN_PEAK.height - baseH);
+    const rawMtn = smoothCone + ridge * t * t;
+    const roadSeg = MOUNTAIN_ROAD_PTS.length >= 2 ? distToPolyline(x, z, MOUNTAIN_ROAD_PTS, 26) : { dist: Infinity };
+    const westSeg = MOUNTAIN_WEST_DESCENT_PTS.length >= 2 ? distToPolyline(x, z, MOUNTAIN_WEST_DESCENT_PTS, 26) : { dist: Infinity };
+    const minRoadDist = Math.min(roadSeg.dist, westSeg.dist);
+    if (minRoadDist < 24) {
+      const blend = Math.max(0, Math.min(1, (minRoadDist - 8) / 16));
       mountainH = Math.max(0, smoothCone * (1 - blend) + rawMtn * blend);
     } else {
       mountainH = Math.max(0, rawMtn);
@@ -470,18 +505,26 @@ export function getRawTerrainHeight(x, z) {
   // Zone 4: #24 East Lighthouse Cliff elevation (~14m headland)
   let lhH = 0;
   const lDist = Math.hypot(x - LIGHTHOUSE_LOC.x, z - LIGHTHOUSE_LOC.z);
-  if (lDist < 170 && margin > 20) {
-    const lt = 1 - lDist / 170;
+  if (lDist < 150 && margin > 10) {
+    const lt = 1 - lDist / 150;
     lhH = lt * lt * 13.5;
   }
 
-  // Gentle natural terrain undulation on flat grasslands (flat under connector road)
-  let rollH = 0;
-  if (margin > 60 && lakeF < 0.05 && mountainH < 2 && lhH < 0.5 && !isOnConnectorRoad(x, z)) {
-    rollH = Math.sin(x * 0.0035) * Math.cos(z * 0.0035) * 1.8;
+  // Zone 6: Mainland Bridge Abutment Ramp lifting terrain gently toward #41 Start (Y = 12m)
+  let brRampH = 0;
+  const brStartDist = Math.hypot(x - MAIN_BRIDGE.x1, z - MAIN_BRIDGE.z1);
+  if (brStartDist < 130 && margin > 0) {
+    const bt = 1 - brStartDist / 130;
+    brRampH = bt * bt * ((MAIN_BRIDGE.yStart ?? 12) - baseH);
   }
 
-  return baseH + mountainH + lhH + rollH + lakeDrop;
+  // Gentle natural terrain undulation on flat grasslands
+  let rollH = 0;
+  if (margin > 60 && lakeF < 0.05 && mountainH < 2 && lhH < 0.5 && brRampH < 0.5 && !isOnConnectorRoad(x, z)) {
+    rollH = Math.sin(x * 0.0035) * Math.cos(z * 0.0035) * 1.6;
+  }
+
+  return baseH + mountainH + lhH + brRampH + rollH + lakeDrop;
 }
 
 export function getTerrainHeight(x, z) {
