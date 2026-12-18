@@ -506,7 +506,7 @@ function syncFreeFlyHud(tel) {
   if (!elFreeFlyHud || !elFreeFlyToggleBtn || !elFreeFlyToggleLabel) return;
   elFreeFlyHud.classList.toggle('hidden', !tel.active);
   elFreeFlyToggleBtn.classList.toggle('active', tel.active);
-  elFreeFlyToggleLabel.textContent = tel.active ? 'FREE FLY: AN' : 'FREE FLY: AUS';
+  elFreeFlyToggleLabel.textContent = 'Free Fly';
   if (elFreeFlyNoclipBtn) {
     elFreeFlyNoclipBtn.classList.toggle('active', tel.noclip);
     elFreeFlyNoclipBtn.textContent = tel.noclip ? 'NO-CLIP: AN' : 'NO-CLIP: AUS';
