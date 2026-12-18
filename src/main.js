@@ -2,7 +2,8 @@ import './style.css';
 import * as THREE from 'three';
 import { buildWorld } from './worldBuilder.js';
 import { EMPTY_BASE_TERRAIN } from './mapConfig.js';
-import { getSurfaceInfo, getTerrainHeight, boxColliders, orientedBoxColliders, circleColliders } from './worldData.js';
+import { getSurfaceInfo, getTerrainHeight, resolveCollisions, WORLD_SIZE, WATER_LEVEL, boxColliders, orientedBoxColliders, circleColliders } from './worldData.js';
+import { FreeFlyController } from './freeFly.js';
 import { Vehicle, VEHICLE_PRESETS, ParticleSystem } from './vehicles.js';
 import { PlayerCharacter } from './player.js';
 import { TrafficAndPlanes } from './trafficAndPlanes.js';
@@ -168,6 +169,12 @@ const elBigMapRouteBadge = document.getElementById('bigmap-route-badge');
 const elJobHud = document.getElementById('job-hud');
 const startOverlay = document.getElementById('start-overlay');
 const startBtn = document.getElementById('start-btn');
+const elFreeFlyHud = document.getElementById('freefly-hud');
+const elFreeFlyToggleBtn = document.getElementById('freefly-toggle-btn');
+const elFreeFlyToggleLabel = document.getElementById('freefly-toggle-label');
+const elFreeFlyNoclipBtn = document.getElementById('freefly-noclip-btn');
+const elFreeFlyLandBtn = document.getElementById('freefly-land-btn');
+const elFreeFlyTelemetry = document.getElementById('freefly-telemetry');
 
 // Build crisp circular 0-300 km/h analog speedometer scale (matching target HUD design)
 (function initSpeedometerDial() {
@@ -494,7 +501,117 @@ function getTargetVehicleForSpawn() {
   return findNearestVehicle(player.pos, 15) || vehicles.find((v) => garageSystem.isVehicleOwned(v.preset.id)) || vehicles[0];
 }
 
+let _hudLastFreeFlyTel = '';
+function syncFreeFlyHud(tel) {
+  if (!elFreeFlyHud || !elFreeFlyToggleBtn || !elFreeFlyToggleLabel) return;
+  elFreeFlyHud.classList.toggle('hidden', !tel.active);
+  elFreeFlyToggleBtn.classList.toggle('active', tel.active);
+  elFreeFlyToggleLabel.textContent = tel.active ? 'FREE FLY: AN' : 'FREE FLY: AUS';
+  if (elFreeFlyNoclipBtn) {
+    elFreeFlyNoclipBtn.classList.toggle('active', tel.noclip);
+    elFreeFlyNoclipBtn.textContent = tel.noclip ? 'NO-CLIP: AN' : 'NO-CLIP: AUS';
+  }
+}
+
+function snapCameraToSubject() {
+  if (activeVehicle) {
+    const v = activeVehicle;
+    camYaw = v.yaw + Math.PI;
+    camPitch = 0.25;
+    camPosSmooth.set(
+      v.pos.x + Math.sin(camYaw) * Math.cos(camPitch) * 9.8,
+      v.pos.y + Math.sin(camPitch) * 9.8 + 1.8,
+      v.pos.z + Math.cos(camYaw) * Math.cos(camPitch) * 9.8
+    );
+    camLookSmooth.set(v.pos.x, v.pos.y + 1.4, v.pos.z);
+  } else {
+    camPosSmooth.set(
+      player.pos.x + Math.sin(camYaw) * Math.cos(camPitch) * 5.6,
+      player.pos.y + Math.sin(camPitch) * 5.6 + 1.6,
+      player.pos.z + Math.cos(camYaw) * Math.cos(camPitch) * 5.6
+    );
+    camLookSmooth.set(player.pos.x, player.pos.y + 1.45, player.pos.z);
+  }
+}
+
+const freeFly = new FreeFlyController({
+  camera,
+  canvas,
+  scene,
+  worldSize: WORLD_SIZE,
+  waterLevel: WATER_LEVEL,
+  getTerrainHeight,
+  resolveCollisions,
+  isBlocked: () => !started || isAnyModalOpen(),
+  onStateChange: syncFreeFlyHud,
+  onToast: showToast,
+  onExit: ({ position, yaw, landHere }) => {
+    if (landHere) {
+      const safeX = THREE.MathUtils.clamp(position.x, 20, WORLD_SIZE - 20);
+      const safeZ = THREE.MathUtils.clamp(position.z, 20, WORLD_SIZE - 20);
+      if (activeVehicle) {
+        const ref = new THREE.Vector3(safeX, getTerrainHeight(safeX, safeZ), safeZ);
+        activeVehicle.spawnOnNearestRoad(ref);
+        showToast('Free-Fly beendet — Fahrzeug sicher auf Straße platziert');
+      } else {
+        const safeY = Math.max(getTerrainHeight(safeX, safeZ), WATER_LEVEL - 1.1);
+        player.pos.set(safeX, safeY, safeZ);
+        resolveCollisions(player.pos, player.collisionRadius);
+        player.pos.y = Math.max(getTerrainHeight(player.pos.x, player.pos.z), WATER_LEVEL - 1.1);
+        player.velX = 0;
+        player.velY = 0;
+        player.velZ = 0;
+        player.yaw = yaw;
+        player.onGround = true;
+        player.group.position.copy(player.pos);
+        player.group.rotation.y = player.yaw;
+        showToast('Free-Fly beendet — sicher am Boden gelandet');
+      }
+    }
+    snapCameraToSubject();
+  },
+});
+
+function toggleFreeFlyMode() {
+  if (!started || isAnyModalOpen()) return;
+  const nowActive = freeFly.toggle();
+  if (nowActive) {
+    // Clear vehicle/player movement keys so car/character stays put
+    input.forward = false;
+    input.backward = false;
+    input.left = false;
+    input.right = false;
+    input.handbrake = false;
+    input.boost = false;
+    input.refuel = false;
+    showToast('Free-Fly: AN (V zum Beenden · K: No-Clip · Enter: Landen)');
+  } else {
+    showToast('Free-Fly: AUS');
+  }
+}
+
+elFreeFlyToggleBtn?.addEventListener('click', (e) => {
+  toggleFreeFlyMode();
+  e.currentTarget.blur();
+});
+
+elFreeFlyNoclipBtn?.addEventListener('click', (e) => {
+  const nc = freeFly.toggleNoclip();
+  showToast(`Free-Fly No-Clip: ${nc ? 'AN' : 'AUS (Kollision aktiv)'}`);
+  e.currentTarget.blur();
+});
+
+elFreeFlyLandBtn?.addEventListener('click', (e) => {
+  freeFly.exit({ landHere: true });
+  e.currentTarget.blur();
+});
+
 document.getElementById('spawn-road-btn').addEventListener('click', (e) => {
+  if (freeFly.active) {
+    freeFly.exit({ landHere: true });
+    e.currentTarget.blur();
+    return;
+  }
   const v = getTargetVehicleForSpawn();
   const refPos = activeVehicle ? activeVehicle.pos : player.pos;
   v.spawnOnNearestRoad(refPos);
@@ -520,7 +637,7 @@ function safeRequestPointerLock() {
 }
 
 canvas.addEventListener('mousedown', (e) => {
-  if (!started || isAnyModalOpen()) return;
+  if (!started || isAnyModalOpen() || freeFly.active) return;
   if (!activeVehicle && firstPersonOnFoot && document.pointerLockElement !== canvas) {
     safeRequestPointerLock();
   }
@@ -533,7 +650,7 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('mouseup', () => { isDraggingMouse = false; });
 
 window.addEventListener('mousemove', (e) => {
-  if (!started || isAnyModalOpen()) return;
+  if (!started || isAnyModalOpen() || freeFly.active) return;
   if (document.pointerLockElement === canvas) {
     camYaw -= e.movementX * 0.0026;
     const minPitch = !activeVehicle && firstPersonOnFoot ? -1.1 : 0.06;
@@ -554,7 +671,7 @@ window.addEventListener('mousemove', (e) => {
 window.addEventListener(
   'wheel',
   (e) => {
-    if (!started || isAnyModalOpen()) return;
+    if (!started || isAnyModalOpen() || freeFly.active) return;
     camDistZoom = THREE.MathUtils.clamp(camDistZoom + e.deltaY * 0.0008, 0.65, 1.7);
   },
   { passive: true }
@@ -612,6 +729,30 @@ window.addEventListener('keydown', (e) => {
     if (!settingsOpen) startBtn.click();
     return;
   }
+  if (e.code === 'KeyV') {
+    if (!e.repeat && started && !isAnyModalOpen()) {
+      toggleFreeFlyMode();
+    }
+    return;
+  }
+  if (freeFly.active) {
+    // Allow global utility shortcuts (map, rain, debug grid, time) while flying;
+    // flight movement keys are handled by FreeFlyController.
+    if (e.code === 'KeyN' && !e.repeat && started) weatherSystem.toggleRain();
+    else if (e.code === 'KeyM' && !e.repeat && started) {
+      if (bigMapOpen) closeBigMap();
+      else openBigMap();
+    } else if (e.code === 'F3') {
+      e.preventDefault();
+      if (!e.repeat && world.toggleDebugGrid) {
+        const on = world.toggleDebugGrid();
+        showToast(`Debug-Raster (500 m): ${on ? 'EIN' : 'AUS'}`);
+      }
+    } else if (e.code === 'KeyT') {
+      dayNight.advanceTime(2);
+    }
+    return;
+  }
   switch (e.code) {
     case 'KeyW': case 'ArrowUp': input.forward = true; break;
     case 'KeyS': case 'ArrowDown': input.backward = true; break;
@@ -620,16 +761,6 @@ window.addEventListener('keydown', (e) => {
     case 'Space': input.handbrake = true; break;
     case 'ShiftLeft': case 'ShiftRight': input.boost = true; break;
     case 'KeyG': input.refuel = true; break;
-    case 'KeyV':
-      if (!e.repeat && started && !activeVehicle && !isAnyModalOpen()) {
-        firstPersonOnFoot = !firstPersonOnFoot;
-        player.setFirstPerson(firstPersonOnFoot);
-        camPitch = firstPersonOnFoot ? 0 : 0.28;
-        if (!firstPersonOnFoot && document.pointerLockElement && document.exitPointerLock) {
-          document.exitPointerLock();
-        }
-      }
-      break;
     case 'KeyN':
       if (!e.repeat && started) weatherSystem.toggleRain();
       break;
@@ -746,7 +877,18 @@ window.addEventListener('keydown', (e) => {
       dayNight.advanceTime(2);
       break;
     case 'KeyC':
-      if (!e.repeat) cameraMode = (cameraMode + 1) % 3;
+      if (!e.repeat && started && !isAnyModalOpen()) {
+        if (activeVehicle) {
+          cameraMode = (cameraMode + 1) % 3;
+        } else {
+          firstPersonOnFoot = !firstPersonOnFoot;
+          player.setFirstPerson(firstPersonOnFoot);
+          camPitch = firstPersonOnFoot ? 0 : 0.28;
+          if (!firstPersonOnFoot && document.pointerLockElement && document.exitPointerLock) {
+            document.exitPointerLock();
+          }
+        }
+      }
       break;
     case 'KeyR':
       if (!e.repeat && activeVehicle) activeVehicle.resetUpright();
@@ -893,10 +1035,11 @@ function animate(now) {
   lastTime = now;
   const nowSec = now * 0.001;
 
-  const focusPosPre = activeVehicle ? activeVehicle.pos : player.pos;
+  const isFreeFly = freeFly.active;
+  const focusPosPre = isFreeFly ? freeFly.position : (activeVehicle ? activeVehicle.pos : player.pos);
   const nightFactor = dayNight.update(dt, focusPosPre, weatherSystem.isRaining);
 
-  const controlsPaused = !started || isAnyModalOpen() || raceSystem.isFrozenForCountdown();
+  const controlsPaused = !started || isAnyModalOpen() || raceSystem.isFrozenForCountdown() || isFreeFly;
   let currentSurf = null;
   for (const v of vehicles) {
     const isCtrl = !controlsPaused && v === activeVehicle;
@@ -905,13 +1048,13 @@ function animate(now) {
   }
 
   // Track distance driven for persistent stats
-  if (started && activeVehicle && Math.abs(activeVehicle.speed) > 0.5) {
+  if (started && !isFreeFly && activeVehicle && Math.abs(activeVehicle.speed) > 0.5) {
     saveManager.addDistance(Math.abs(activeVehicle.speed) * dt);
   }
   saveManager.update(dt);
 
   // Live hold-to-refuel at gas stations (key G or holding button in modal)
-  gasSystem.updateRefuel(dt, activeVehicle, started && input.refuel);
+  gasSystem.updateRefuel(dt, activeVehicle, started && !isFreeFly && input.refuel);
 
   sound.updateDriving(activeVehicle, input, controlsPaused);
 
@@ -929,9 +1072,14 @@ function animate(now) {
     }
   }
 
-  const focusPos = activeVehicle ? activeVehicle.pos : player.pos;
-  const focusYaw = activeVehicle ? activeVehicle.yaw : player.yaw;
-  const focusVel = activeVehicle ? activeVehicle.vel : null;
+  let ffTelemetry = null;
+  if (isFreeFly) {
+    ffTelemetry = freeFly.update(dt);
+  }
+
+  const focusPos = isFreeFly ? freeFly.position : (activeVehicle ? activeVehicle.pos : player.pos);
+  const focusYaw = isFreeFly ? freeFly.getHeadingYaw() : (activeVehicle ? activeVehicle.yaw : player.yaw);
+  const focusVel = isFreeFly ? freeFly.velocity : (activeVehicle ? activeVehicle.vel : null);
   if (!currentSurf) currentSurf = getSurfaceInfo(focusPos.x, focusPos.z);
 
   world.update(dt, nightFactor, nowSec, focusPos);
@@ -948,7 +1096,9 @@ function animate(now) {
   weatherSystem.update(dt, focusPos);
   raceSystem.update(dt, nowSec, activeVehicle);
   particles.update(dt);
-  updateCamera(dt, nowSec);
+  if (!isFreeFly) {
+    updateCamera(dt, nowSec);
+  }
 
   // Hide shared job-hud if no job/patrol/tow/time-trial is active
   if (!jobsSystem.activeJob && !policeSystem.activePatrolJob && !towSystem.activeTow && !timeTrialSystem.activeTrial) {
@@ -961,12 +1111,23 @@ function animate(now) {
     elMoney.textContent = garageSystem.money.toLocaleString('de-DE');
   }
 
-  const showCrosshair = started && !activeVehicle && firstPersonOnFoot && !isAnyModalOpen();
+  if (ffTelemetry && elFreeFlyTelemetry) {
+    const modeTag = ffTelemetry.boost ? ' · BOOST' : ffTelemetry.slow ? ' · FEIN' : '';
+    const telStr = `H: ${ffTelemetry.y} m · ${ffTelemetry.speedMultiplier.toFixed(1)}×${modeTag} · X: ${ffTelemetry.x} Z: ${ffTelemetry.z}`;
+    if (telStr !== _hudLastFreeFlyTel) {
+      _hudLastFreeFlyTel = telStr;
+      elFreeFlyTelemetry.textContent = telStr;
+    }
+  }
+
+  const showCrosshair = started && !isFreeFly && !activeVehicle && firstPersonOnFoot && !isAnyModalOpen();
   elCrosshair.classList.toggle('hidden', !showCrosshair);
 
-  const kmh = activeVehicle
-    ? Math.round(Math.abs(activeVehicle.speed) * 3.6)
-    : Math.round(playerSpeed * 3.6);
+  const kmh = isFreeFly && ffTelemetry
+    ? ffTelemetry.speedKmh
+    : activeVehicle
+      ? Math.round(Math.abs(activeVehicle.speed) * 3.6)
+      : Math.round(playerSpeed * 3.6);
   if (kmh !== _hudLastKmh) {
     _hudLastKmh = kmh;
     elSpeedVal.textContent = kmh;
@@ -976,7 +1137,7 @@ function animate(now) {
 
   // Contextual Interaction Prompts & Crosshair Highlight
   let promptLabel = null;
-  if (started && !isAnyModalOpen() && raceSystem.state === 'idle') {
+  if (started && !isFreeFly && !isAnyModalOpen() && raceSystem.state === 'idle') {
     const nearDealer = propsSystem.findNearbyDealer(focusPos);
     const nearHouse = nearDealer ? null : propsSystem.findNearbyHouse(focusPos);
     if (nearDealer) {
@@ -1037,7 +1198,7 @@ function animate(now) {
     }
   }
 
-  if (activeVehicle) {
+  if (activeVehicle && !isFreeFly) {
     elVehicleGauges.classList.remove('hidden');
 
     const fuelPct = Math.round((activeVehicle.fuel / activeVehicle.fuelCapacity) * 100);

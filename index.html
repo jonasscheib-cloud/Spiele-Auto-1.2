@@ -43,8 +43,27 @@
     <!-- Center: Race Countdown -->
     <div id="race-countdown" class="hidden">3</div>
 
-    <!-- Top Right: Options & Spawn on Road Action Bar -->
+    <!-- Top Center: Free-Fly HUD Banner (visible when Free-Fly is active) -->
+    <div id="freefly-hud" class="panel hidden">
+      <div class="freefly-hud-top">
+        <span class="freefly-badge">FREE FLY: AN</span>
+        <button id="freefly-noclip-btn" class="freefly-chip active" title="No-Clip umschalten (K)">NO-CLIP: AN</button>
+        <span id="freefly-telemetry" class="freefly-telemetry">H: 0 m · 1.0× · X: 0 Z: 0</span>
+        <button id="freefly-land-btn" class="freefly-chip" title="Hier sicher auf Boden/Straße landen (Enter)">Hier landen</button>
+      </div>
+      <div class="freefly-hud-hints">
+        <kbd>WASD</kbd> Flug · <kbd>Space</kbd>/<kbd>E</kbd> Hoch · <kbd>Q</kbd>/<kbd>Strg</kbd> Runter · <kbd>Shift</kbd> Boost · <kbd>Alt</kbd>/Rad Fein · <kbd>K</kbd> No-Clip · <kbd>V</kbd> Aus
+      </div>
+    </div>
+
+    <!-- Top Right: Options, Free-Fly & Spawn on Road Action Bar -->
     <div id="top-actions">
+      <button id="freefly-toggle-btn" class="top-action-btn" title="Free-Fly Modus umschalten (V)">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="3 11 22 2 13 21 11 13 3 11" />
+        </svg>
+        <span id="freefly-toggle-label">FREE FLY: AUS</span>
+      </button>
       <button id="settings-btn" class="top-action-btn" title="Optionen (P / Esc)">
         <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3" />
@@ -388,8 +407,8 @@
             <div class="ctrl-item"><kbd>R</kbd><span data-i18n="ctrlSpawnRoad">Auf Straße spawnen</span></div>
             <div class="ctrl-item"><kbd>E</kbd><span data-i18n="ctrlE">Interagieren / Abschleppen / Jobs</span></div>
             <div class="ctrl-item"><kbd>F</kbd><span data-i18n="ctrlF">Ein- / Aussteigen</span></div>
-            <div class="ctrl-item"><kbd>C</kbd><span data-i18n="ctrlCamera">Kamera / Cockpit wechseln</span></div>
-            <div class="ctrl-item"><kbd>V</kbd><span data-i18n="ctrlV">First-Person (zu Fuß)</span></div>
+            <div class="ctrl-item"><kbd>C</kbd><span data-i18n="ctrlCamera">Kamera / Cockpit / First-Person</span></div>
+            <div class="ctrl-item"><kbd>V</kbd><span data-i18n="ctrlV">Free-Fly-Modus (AN / AUS)</span></div>
             <div class="ctrl-item"><kbd>G</kbd><span data-i18n="ctrlG">Gedrückt halten: Live-Tanken</span></div>
             <div class="ctrl-item"><kbd>L / Q / Y / H</kbd><span data-i18n="ctrlLights">Licht · Blinker · Warnbl.</span></div>
             <div class="ctrl-item"><kbd>N</kbd><span data-i18n="ctrlRain">Regen umschalten</span></div>
